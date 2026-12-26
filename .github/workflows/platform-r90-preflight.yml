@@ -96,20 +96,29 @@ jobs:
         working-directory: ${{ steps.release.outputs.backend }}
         run: npm run migrate
 
-      - name: Add response details to integration assertions
+      - name: Inspect API routes and add safe HTTP response diagnostics
         working-directory: ${{ steps.release.outputs.backend }}
         shell: bash
         run: |
+          set -euo pipefail
+          echo "=== Route definitions and static fallbacks ==="
+          grep -RniE 'health/live|health/ready|/health|auth/register|express\.static|sendFile|app\.get|router\.(get|post)|app\.use' src --include='*.js' | head -240 || true
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path('tests/postgres.integration.test.js')
           s = p.read_text()
-          s, count = re.subn(r'assert\.equal\((\w+)\.status,\s*200\)', r'assert.equal(\1.status,200,JSON.stringify(await \1.clone().json()))', s)
-          print(f'Added response diagnostics to {count} HTTP assertions')
-          if count == 0:
-              raise SystemExit('No HTTP 200 assertions matched; refusing an uninstrumented run')
+          old = "assert.equal((await live.json()).status,'alive')"
+          new = """const liveText=await live.text();console.log('[HTTP RESPONSE] GET /health/live',JSON.stringify({status:live.status,contentType:live.headers.get('content-type'),body:liveText.slice(0,1200)}));assert.match(live.headers.get('content-type')||'',/application\\/json/i,'/health/live must return JSON');const liveData=JSON.parse(liveText);assert.equal(liveData.status,'alive')"""
+          if old not in s:
+              raise SystemExit('Could not locate /health/live JSON parse; refusing to patch')
+          s = s.replace(old,new,1)
+          old2 = "assert.equal(reg.status,201);const created=await reg.json();"
+          new2 = """console.log('[HTTP RESPONSE] POST /v1/auth/register',JSON.stringify({status:reg.status,contentType:reg.headers.get('content-type'),body:(await reg.clone().text()).slice(0,1200)}));assert.equal(reg.status,201);const regText=await reg.text();assert.match(reg.headers.get('content-type')||'',/application\\/json/i,'/v1/auth/register must return JSON');const created=JSON.parse(regText);"""
+          if old2 not in s:
+              raise SystemExit('Could not locate registration response parse; refusing to patch')
+          s = s.replace(old2,new2,1)
           p.write_text(s)
+          print('Instrumented /health/live and /v1/auth/register with status, content-type, and text body diagnostics')
           PY
 
       - name: Run live PostgreSQL integration suite
