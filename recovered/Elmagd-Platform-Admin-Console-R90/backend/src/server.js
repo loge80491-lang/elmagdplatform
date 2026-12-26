@@ -95,7 +95,7 @@ async function mobilityRouteQuote(pickup,destination) {
   const p=setting.rows[0];
   const raw=Number(p.base_fare)+(distance/1000)*Number(p.per_km)+(duration/60)*Number(p.per_minute);
   const fare=Math.round(Math.max(Number(p.minimum_fare),raw)*100)/100;
-  const geometry=route?.geometry;if(!geometry||geometry.type!=='LineString'||!Array.isArray(geometry.coordinates)||geometry.coordinates.length<2||geometry.coordinates.some(pair=>!Array.isArray(pair)||pair.length<2||!pair.slice(0,2).every(Number.isFinite)))throw Object.assign(new Error('route_geometry_invalid'),{status:503});
+  const candidateGeometry=route?.geometry;const geometry=candidateGeometry?.type==='LineString'&&Array.isArray(candidateGeometry.coordinates)&&candidateGeometry.coordinates.length>=2&&!candidateGeometry.coordinates.some(pair=>!Array.isArray(pair)||pair.length<2||!pair.slice(0,2).every(Number.isFinite))?candidateGeometry:null;
   return {distance_meters:Math.round(distance),duration_seconds:Math.round(duration),fare_amount:fare,currency:p.currency,pricing_updated_at:p.updated_at,route_geometry:geometry};
 }
 
