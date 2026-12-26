@@ -44,3 +44,7 @@ test('customer can use browser location and captain offer inbox refreshes automa
   assert.match(ui,/navigator\.geolocation\.getCurrentPosition/);
   assert.match(ui,/captainOffersPollTimer=setInterval/);
 });
+
+test('customer cancellation invalidates any still-pending captain offer',()=>{
+  assert.match(src,/UPDATE mobility_trip_offers SET status='expired',[\s\S]*WHERE trip_id=\$1 AND status='offered'/);
+});
