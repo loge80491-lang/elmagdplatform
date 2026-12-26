@@ -68,3 +68,19 @@ Do not run these steps until the previously agreed final backend/Neon stage:
 - GitHub Actions run `52016744679` passed syntax/unit tests, PostgreSQL release checks, and container build.
 - PR preflight run `52016748746` passed.
 - No storage provider, bucket, credentials, CORS, Neon migration, backend deployment, or production activation has been performed.
+
+
+## R114 — immutable submitted-object finalization
+
+The upload-intent key is temporary and remains writable only for the short lifetime of its signed POST policy. The completion route now:
+
+1. Verifies the temporary object's HEAD metadata, exact declared size, file signature, and SHA-256.
+2. Generates a fresh server-only object key under the authenticated applicant and document type.
+3. Copies the verified bytes to that new key using a server-authenticated S3-compatible PUT with the configured server-side encryption.
+4. Reads back the finalized object's HEAD metadata and confirms exact size and MIME type.
+5. In a short database transaction, locks the pending metadata row, confirms its state and original temporary key have not changed, then atomically switches `object_key` to the finalized key and marks the document submitted.
+6. Deletes the temporary upload object after the database commit. A failed transaction attempts to delete the newly finalized object. Failed best-effort cleanup is not treated as successful deletion; configure provider lifecycle cleanup for abandoned temporary objects and monitor storage for orphaned objects.
+
+The applicant's original signed POST policy cannot write to the new finalized key. Admin preview and review use the finalized key after submission. Keep the bucket private and retain server-side encryption. The server's storage credentials must have only the bucket/object permissions needed for signed reads, HEAD, PUT finalization, and DELETE cleanup; do not grant public access.
+
+R114 does not provision a storage provider or credentials and does not activate this flow in production. Complete the isolated staging provider-policy and lifecycle tests before enabling uploads.
