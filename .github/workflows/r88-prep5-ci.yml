@@ -59,7 +59,7 @@ jobs:
           p = Path('tests/postgres.integration.test.js')
           s = p.read_text()
           needle = "const acceptedTrip=await request("
-          inject = "const preAccept=await pool.query('SELECT t.state AS trip_state,t.captain_id,a.kind AS captain_kind,a.state AS captain_state FROM mobility_trips t JOIN actors a ON a.id=$2 WHERE t.id=$1',[trip.id,captain.actor.id]);console.log('PRE_ACCEPT_DIAGNOSTIC',JSON.stringify(preAccept.rows[0]));const acceptedTrip=await request("
+          inject = "console.log('CAPTAIN_TOKEN_ID_CHECK',JSON.stringify({applicationId:captain.actor.id,tokenSubject:JSON.parse(Buffer.from(captain.session.token.split('.')[1],'base64url').toString()).sub}));const preAccept=await pool.query('SELECT t.state AS trip_state,t.captain_id,a.kind AS captain_kind,a.state AS captain_state FROM mobility_trips t JOIN actors a ON a.id=$2 WHERE t.id=$1',[trip.id,captain.actor.id]);console.log('PRE_ACCEPT_DIAGNOSTIC',JSON.stringify(preAccept.rows[0]));const acceptedTrip=await request("
           if needle not in s: raise SystemExit('diagnostic insertion point not found')
           s = s.replace(needle, inject, 1)
           s = s.replace("assert.equal(acceptedTrip.status,200);", "assert.equal(acceptedTrip.status,200,await acceptedTrip.clone().text());", 1)
