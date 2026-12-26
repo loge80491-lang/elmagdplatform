@@ -50,11 +50,7 @@ jobs:
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "root=$root" >> "$GITHUB_OUTPUT"
 
-      - name: Install backend dependencies
-        working-directory: ${{ steps.release.outputs.backend }}
-        run: npm install --no-audit --no-fund
-
-      - name: Run syntax, unit, migration-plan and release checks
+      - name: Run syntax, unit, migration-plan and release checks (before optional driver install)
         working-directory: ${{ steps.release.outputs.backend }}
         run: |
           npm run check
@@ -62,5 +58,5 @@ jobs:
           npm run migrate:plan
           npm run release-check
 
-      - name: Build API container
+      - name: Build API container (installs production dependencies inside Docker)
         run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
