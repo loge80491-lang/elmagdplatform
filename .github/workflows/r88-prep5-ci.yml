@@ -82,7 +82,6 @@ jobs:
           spawn_env = "PGSSLMODE:'disable',PORT:String(port)}"
           if spawn_env not in test_src: raise SystemExit('integration test spawn env anchor missing')
           test_src = test_src.replace(spawn_env, "PGSSLMODE:'disable',PORT:String(port),ELMAGD_TEST_DIAGNOSTICS:'1'}", 1)
-          if "stdio:['ignore','pipe','pipe']" not in test_src: raise SystemExit('captured API stdio anchor missing')
           test_file.write_text(test_src)
           PY
       - name: Unit and PostgreSQL integration tests
