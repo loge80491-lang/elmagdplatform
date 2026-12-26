@@ -65,13 +65,13 @@ function createDocumentStorage(env=process.env,fetchImpl=globalThis.fetch){
       {'x-amz-credential':credential},
       {'x-amz-date':amzDate},
       {'x-amz-server-side-encryption':cfg.encryption},
-      ['content-length-range',byteSize,byteSize]
+      ['content-length-range',1,MAX_BYTES+64*1024]
     ];
     if(cfg.kmsKeyId){fields['x-amz-server-side-encryption-aws-kms-key-id']=cfg.kmsKeyId;conditions.push({'x-amz-server-side-encryption-aws-kms-key-id':cfg.kmsKeyId});}
     const policy=Buffer.from(JSON.stringify({expiration:expires,conditions})).toString('base64');
     fields.policy=policy;
     fields['x-amz-signature']=hmac(signingKey(cfg.secretKey,date,cfg.region),policy,'hex');
-    return {url:target.origin+target.pathname,method:'POST',fields,expiresIn:cfg.ttl,contentLengthRange:{min:byteSize,max:byteSize}};
+    return {url:target.origin+target.pathname,method:'POST',fields,expiresIn:cfg.ttl,contentLengthRange:{min:1,max:MAX_BYTES+64*1024}};
   },
   presignGet(key){return presign('GET',key,{expires:60});},
   async headObject(key){const r=await signedRead('HEAD',key);if(!r.ok)throw Object.assign(new Error(r.status===404?'document_object_missing':'document_storage_unavailable'),{status:r.status===404?409:503});return {size:Number(r.headers.get('content-length')),contentType:r.headers.get('content-type')||''};},
