@@ -27,9 +27,11 @@ test('admin queue explains why captain approval is withheld',()=>{
 });
 
 test('generic admin state changes cannot approve or reactivate captains',()=>{
-  const route=server.match(/const actorState=path\\.match[\\s\\S]*?const actorApproval=/);
-  assert.ok(route,'admin actor-state route must remain present');
-  assert.match(route[0],/kind IN \\('courier','carrier','merchant'\\) AND \\$2 IN \\('approved','suspended','inactive'\\)/);
-  assert.match(route[0],/kind='captain' AND \\$2 IN \\('suspended','inactive'\\)/);
-  assert.doesNotMatch(route[0],/kind IN \\('captain','courier','carrier','merchant'\\) AND \\$2 IN \\('approved'/);
+  const start=server.indexOf('const actorState=');
+  const end=server.indexOf('const actorApproval=',start);
+  assert.ok(start>=0 && end>start,'admin actor-state route must remain present');
+  const route=server.slice(start,end);
+  assert.ok(route.includes("kind IN ('courier','carrier','merchant') AND $2 IN ('approved','suspended','inactive')"));
+  assert.ok(route.includes("kind='captain' AND $2 IN ('suspended','inactive')"));
+  assert.ok(!route.includes("kind IN ('captain','courier','carrier','merchant') AND $2 IN ('approved'"));
 });
