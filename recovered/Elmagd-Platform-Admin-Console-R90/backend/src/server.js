@@ -93,6 +93,7 @@ async function route(req,res) {
   if(method==='POST'&&path==='/v1/auth/login'&&!(await enforceRateLimit(req,res,'login',10,15*60*1000)))return;
   if(method==='POST'&&path==='/v1/auth/register'&&!(await enforceRateLimit(req,res,'register',5,60*60*1000)))return;
   if(method==='POST'&&path==='/v1/partners/applications'&&!(await enforceRateLimit(req,res,'partner_application',5,60*60*1000)))return;
+  if(method==='POST'&&path==='/v1/mobility/trips'&&!(await enforceRateLimit(req,res,'mobility_trip_create',8,60*1000)))return;
   if(method==='GET'&&/^\/v1\/track\//.test(path)&&!(await enforceRateLimit(req,res,'public_tracking',60,60*1000)))return;
   const staticFiles={'/':'home.html','/admin':'admin.html','/admin-live.js':'admin-live.js','/admin-live.css':'admin-live.css','/portal':'portal.html','/portal.js':'portal.js','/portal.css':'portal.css','/track':'track.html','/track.js':'track.js','/track.css':'track.css'};
   if(method==='GET' && staticFiles[path]){const file=pathModule.join(__dirname,'..','public',staticFiles[path]);const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};const data=fs.readFileSync(file);res.writeHead(200,{'content-type':types[pathModule.extname(file)]||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(data);return;}
