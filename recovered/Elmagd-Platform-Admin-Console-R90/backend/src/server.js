@@ -412,17 +412,34 @@ async function route(req,res) {
     const {matchesFileSignature,sha256}=require('./document-storage');
     if(!matchesFileSignature(doc.expected_content_type,file.bytes))throw Object.assign(new Error('document_file_signature_invalid'),{status:400});
     const digest=sha256(file.bytes);
-    const result=await withTransaction(async c=>{
-      const locked=await c.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2 FOR UPDATE`,[doc.id,a.sub]);
-      if(!locked.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
-      const current=locked.rows[0];
-      if(current.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
-      if(current.object_key!==doc.object_key||current.expected_content_type!==doc.expected_content_type||Number(current.byte_size)!==Number(doc.byte_size))throw Object.assign(new Error('document_state_changed'),{status:409});
-      const updated=await c.query(`UPDATE partner_documents SET state='submitted',checksum_sha256=$3,submitted_at=now(),updated_at=now() WHERE id=$1 AND applicant_actor_id=$2 AND state='upload_pending' RETURNING id,document_type,expected_content_type,byte_size,state,submitted_at`,[doc.id,a.sub,digest]);
-      if(!updated.rowCount)throw Object.assign(new Error('document_state_changed'),{status:409});
-      await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'captain.document_submitted',$3)`,[doc.id,a.sub,JSON.stringify({document_type:doc.document_type})]);
-      return updated.rows[0];
-    });
+    // Finalize into a fresh server-only key. The captain's short-lived POST policy can
+    // still overwrite the temporary key, but it can never mutate the reviewed object.
+    const finalizedKey=a.sub+'/'+doc.document_type+'/'+crypto.randomUUID();
+    await storage.putObject(finalizedKey,doc.expected_content_type,file.bytes);
+    const finalizedHead=await storage.headObject(finalizedKey);
+    if(finalizedHead.size!==file.size||finalizedHead.contentType.split(';')[0].trim().toLowerCase()!==doc.expected_content_type){
+      try{await storage.deleteObject(finalizedKey);}catch{}
+      throw Object.assign(new Error('document_finalization_verification_failed'),{status:503});
+    }
+    let result;
+    try{
+      result=await withTransaction(async c=>{
+        const locked=await c.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2 FOR UPDATE`,[doc.id,a.sub]);
+        if(!locked.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
+        const current=locked.rows[0];
+        if(current.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
+        if(current.object_key!==doc.object_key||current.expected_content_type!==doc.expected_content_type||Number(current.byte_size)!==Number(doc.byte_size))throw Object.assign(new Error('document_state_changed'),{status:409});
+        const updated=await c.query(`UPDATE partner_documents SET object_key=$4,state='submitted',checksum_sha256=$3,submitted_at=now(),updated_at=now() WHERE id=$1 AND applicant_actor_id=$2 AND state='upload_pending' RETURNING id,document_type,expected_content_type,byte_size,state,submitted_at`,[doc.id,a.sub,digest,finalizedKey]);
+        if(!updated.rowCount)throw Object.assign(new Error('document_state_changed'),{status:409});
+        await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'captain.document_submitted',$3)`,[doc.id,a.sub,JSON.stringify({document_type:doc.document_type})]);
+        return updated.rows[0];
+      });
+    }catch(error){
+      try{await storage.deleteObject(finalizedKey);}catch{}
+      throw error;
+    }
+    try{await storage.deleteObject(doc.object_key);}catch{/* private temporary object is covered by provider lifecycle cleanup */}
+
     return json(res,200,{document:result});
   }
   if(method==='GET'&&path==='/v1/admin/captain-documents'){
