@@ -101,13 +101,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "=== Route definitions and static fallbacks ==="
-          grep -RniE 'health/live|health/ready|/health|auth/register|express\.static|sendFile|app\.get|router\.(get|post)|app\.use' src --include='*.js' | head -240 || true
+          echo "=== Trip acceptance implementation and database function ==="
+          grep -RniE 'accept_mobility_trip|trip_unavailable|mobility/trips/.*/accept|/accept|conflict' src migrations --include='*.js' --include='*.sql' | head -260 || true
+          echo "=== API server route and error handling ==="
+          sed -n '1,240p' src/server.js
           python3 - <<'PY'
           from pathlib import Path
           p = Path('tests/postgres.integration.test.js')
           s = p.read_text()
           trace = """\nconst __nativeFetch = globalThis.fetch;\nglobalThis.fetch = async (input, init = {}) => {\n  const response = await __nativeFetch(input, init);\n  const requestUrl = typeof input === 'string' || input instanceof URL ? String(input) : input.url;\n  const method = (init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase();\n  const body = await response.clone().text().catch(() => '[unreadable body]');\n  const safeBody = body.replace(/("(?:token|access_token|refresh_token|password|secret)"\\s*:\\s*")[^"]*"/gi, '$1[REDACTED]"');\n  console.log('[HTTP TRACE]', JSON.stringify({method, url: new URL(requestUrl).pathname, status: response.status, contentType: response.headers.get('content-type'), body: safeBody.slice(0, 1200)}));\n  return response;\n};\n"""
+          spawn_old = "stdio:'ignore'"
+          spawn_new = "stdio:['ignore','pipe','pipe']"
+          if spawn_old not in s:
+              raise SystemExit('Could not locate API child stdio; refusing to patch')
+          s = s.replace(spawn_old, spawn_new, 1)
+          child_marker = "const base=\x60http://127.0.0.1:\x24{port}\x60;let ready=false;try{"
+          child_new = "const base=\x60http://127.0.0.1:\x24{port}\x60;child.stdout.on('data',b=>console.log('[API STDOUT]',b.toString().slice(0,1200)));child.stderr.on('data',b=>console.log('[API STDERR]',b.toString().slice(0,1200)));let ready=false;try{"
+          if child_marker not in s:
+              raise SystemExit('Could not locate API child startup; refusing to patch')
+          s = s.replace(child_marker, child_new, 1)
           marker = "'use strict';"
           if marker not in s:
               raise SystemExit('Could not locate strict-mode marker; refusing to patch')
