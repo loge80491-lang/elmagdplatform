@@ -39,3 +39,8 @@ test('admin fare override is restricted to open trips and audited',()=>{
   assert.match(src,/trip_not_open_for_fare_override/);
   assert.match(src,/trip\.fare_overridden/);
 });
+
+test('routing configuration and coordinates reject blank or unsafe values',()=>{
+  assert.match(src,/rawCoordinates\.some\(v=>v===null\|\|v===undefined\|\|String\(v\)\.trim\(\)===''/);
+  assert.match(src,/baseUrl\.username\|\|baseUrl\.password/);
+});
