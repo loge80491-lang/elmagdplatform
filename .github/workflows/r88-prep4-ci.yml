@@ -1,4 +1,4 @@
-name: R88 PREP4 CI
+name: R88 source archive CI
 on:
   push:
     branches:
@@ -33,10 +33,10 @@ jobs:
       MIGRATION_CONFIRM_DATABASE: elmagd_test
     steps:
       - uses: actions/checkout@v4
-      - name: Extract PREP4 release archive
+      - name: Extract R88 source archive
         run: |
           mkdir -p .ci-source
-          unzip -q Elmagd-Platform-Admin-Console-R88-HF1-DEPLOY-PREP4.zip -d .ci-source
+          unzip -q Elmagd-Platform-Admin-Console-R88.zip -d .ci-source
       - name: Install API dependencies
         working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
         run: npm install --no-audit --no-fund
