@@ -390,9 +390,9 @@ async function route(req,res) {
     const {ALLOWED_TYPES,MAX_BYTES}=require('./document-storage');
     if(!['identity_document','vehicle_document','driving_license'].includes(type)||!ALLOWED_TYPES.has(contentType)||!Number.isSafeInteger(size)||size<1||size>MAX_BYTES)return json(res,400,{error:'document_upload_constraints_invalid'});
     const id=crypto.randomUUID(),objectKey=a.sub+'/'+type+'/'+crypto.randomUUID();
-    const signed=captainDocumentStorage().presignPut(objectKey,contentType,size);
+    const signed=captainDocumentStorage().presignPost(objectKey,contentType,size);
     const q=await pool.query(`INSERT INTO partner_documents(applicant_actor_id,document_type,object_key,expected_content_type,byte_size) VALUES($1,$2,$3,$4,$5) RETURNING id,document_type,expected_content_type,byte_size,state,created_at`,[a.sub,type,objectKey,contentType,size]);
-    return json(res,201,{document:q.rows[0],upload:{url:signed.url,method:'PUT',headers:signed.headers,expires_in_seconds:signed.expiresIn}});
+    return json(res,201,{document:q.rows[0],upload:{url:signed.url,method:signed.method,fields:signed.fields,file_field:'file',content_length_range:signed.contentLengthRange,expires_in_seconds:signed.expiresIn}});
   }
   const captainDocumentComplete=path.match(/^\/v1\/captain\/documents\/([0-9a-f-]+)\/complete$/i);
   if(method==='POST'&&captainDocumentComplete){
