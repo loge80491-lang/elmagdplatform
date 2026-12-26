@@ -98,6 +98,23 @@ async function route(req,res) {
   if(method==='POST'&&projectState){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const next=clean(b.state);if(!['under_review','quoted','approved','in_progress','completed','cancelled'].includes(next))return json(res,400,{error:'invalid_project_state'});const project=await withTransaction(async c=>{const q=await c.query(`UPDATE platform_projects SET state=$2,updated_at=now() WHERE id=$1 AND ((state='requested' AND $2 IN ('under_review','cancelled')) OR (state='under_review' AND $2 IN ('quoted','approved','cancelled')) OR (state='quoted' AND $2 IN ('approved','cancelled')) OR (state='approved' AND $2 IN ('in_progress','cancelled')) OR (state='in_progress' AND $2 IN ('completed','cancelled'))) RETURNING id,service_group,category,title,state,updated_at`,[projectState[1],next]);if(!q.rowCount)throw Object.assign(new Error('project_not_found_or_closed'),{status:409});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('projects',$1,$2,$3,$4)`,[q.rows[0].id,a.sub,`project.${next}`,JSON.stringify({state:next})]);return q.rows[0];});return json(res,200,{project});}
   if(method==='GET'&&path==='/v1/notifications'){const a=await needAuth(req,res);if(!a)return;const q=await pool.query(`SELECT e.id,e.service_code,e.record_id,e.event_type,e.payload,e.created_at FROM service_events e WHERE (e.service_code='mobility' AND EXISTS(SELECT 1 FROM mobility_trips t WHERE t.id=e.record_id AND (t.customer_id=$1 OR t.captain_id=$1))) OR (e.service_code='carrier_delivery' AND EXISTS(SELECT 1 FROM carrier_shipments s WHERE s.id=e.record_id AND (s.carrier_id=$1 OR s.courier_id=$1))) OR (e.service_code='marketplace' AND EXISTS(SELECT 1 FROM marketplace_orders o JOIN marketplace_stores st ON st.id=o.store_id WHERE o.id=e.record_id AND (o.customer_id=$1 OR o.courier_id=$1 OR st.merchant_id=$1))) OR (e.service_code='projects' AND EXISTS(SELECT 1 FROM platform_projects p WHERE p.id=e.record_id AND p.owner_id=$1)) OR (e.service_code='platform' AND e.actor_id=$1) ORDER BY e.created_at DESC LIMIT 100`,[a.sub]);return json(res,200,{notifications:q.rows});}
   if(method==='GET' && path==='/v1/me') {const a=await needAuth(req,res); if(!a)return; const q=await pool.query(`SELECT id,kind,display_name,phone_e164,email,state,created_at FROM actors WHERE id=$1`,[a.sub]); return json(res,200,{actor:q.rows[0]||null});}
+
+  if(method==='POST'&&path==='/v1/captain/availability'){
+    const a=await needAuth(req,res,['captain']);if(!a)return;
+    const b=await body(req);const online=b.online;
+    if(typeof online!=='boolean')return json(res,400,{error:'online_boolean_required'});
+    let lat=null,lng=null;
+    if(online){
+      lat=Number(b.latitude);lng=Number(b.longitude);
+      if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180)return json(res,400,{error:'valid_location_required'});
+    }
+    const q=await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at)
+      VALUES($1,$2,$3,$4,now())
+      ON CONFLICT(captain_id) DO UPDATE SET is_online=EXCLUDED.is_online,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,last_seen_at=now(),updated_at=now()
+      RETURNING captain_id,is_online,latitude,longitude,last_seen_at`,[a.sub,online,lat,lng]);
+    return json(res,200,{availability:q.rows[0]});
+  }
+
   if(method==='POST' && path==='/v1/mobility/trips'){
     const a=await needAuth(req,res,['customer']); if(!a)return; const b=await body(req); if(!b.pickup||!b.destination)return json(res,400,{error:'pickup_and_destination_required'});
     const c=await pool.connect(); try{await c.query('BEGIN'); const out=await withIdempotency(c,a.sub,req.headers['idempotency-key'],b,async()=>{const q=await c.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,$2,$3) RETURNING id,state,created_at`,[a.sub,b.pickup,b.destination]); await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type) VALUES('mobility',$1,$2,'trip.requested')`,[q.rows[0].id,a.sub]);return q.rows[0];}); await c.query('COMMIT'); return json(res,201,{trip:out});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
