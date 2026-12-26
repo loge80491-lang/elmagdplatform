@@ -1,0 +1,36 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'..');
+const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
+const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+const migration=fs.readFileSync(path.join(root,'015_mobility_nearest_dispatch.sql'),'utf8');
+
+test('trip creation requires valid pickup coordinates for proximity dispatch',()=>{
+  assert.match(src,/pickup_coordinates_required/);
+  assert.match(src,/dispatch_mobility_trip\(\$1\)/);
+  assert.match(ui,/pickup_latitude/);
+  assert.match(ui,/pickup_longitude/);
+});
+test('available trips are restricted to the captain with an active unexpired offer',()=>{
+  assert.match(src,/o\.captain_id=\$1 AND o\.status='offered' AND o\.expires_at>now\(\)/);
+  assert.match(src,/dispatch_expired_mobility_offers/);
+});
+test('captain can reject only their own active offer and trigger next dispatch',()=>{
+  assert.match(src,/\/v1\/mobility\/trips\/\(\[0-9a-f-\]\+\)\/offer/);
+  assert.match(src,/status='declined'.*captain_id=\$2/s);
+  assert.match(src,/dispatch_mobility_trip\(\$1\)/);
+  assert.match(ui,/data-reject-offer/);
+});
+test('nearest dispatch selects fresh approved online captains without active trips',()=>{
+  assert.match(migration,/a\.state='approved'/);
+  assert.match(migration,/p\.is_online=true AND p\.last_seen_at>now\(\)-interval '90 seconds'/);
+  assert.match(migration,/ORDER BY[\s\S]*LIMIT 1[\s\S]*FOR UPDATE OF p SKIP LOCKED/);
+  assert.match(migration,/expires_at>now\(\)/);
+});
+test('acceptance requires the captain-specific unexpired offer',()=>{
+  assert.match(migration,/captain_offer_not_active/);
+  assert.match(migration,/status='accepted'/);
+});
