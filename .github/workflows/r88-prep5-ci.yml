@@ -83,6 +83,9 @@ jobs:
           # FROM-function invokes it once and exposes the returned composite columns.
           test_src = test_src.replace("SELECT (accept_mobility_trip($1,$2)).state state", "SELECT * FROM accept_mobility_trip($1,$2)")
           test_src = test_src.replace("SELECT (accept_mobility_trip($1,$2)).state", "SELECT * FROM accept_mobility_trip($1,$2)")
+          reg_anchor = "const regBody=await reg.text();"
+          if reg_anchor not in test_src: raise SystemExit('registration response capture anchor missing')
+          test_src = test_src.replace(reg_anchor, "const regBody=await reg.text();console.error('R88_REGISTER_DIAGNOSTIC',JSON.stringify({status:reg.status,body:regBody,server:serverOutput.slice(-12000)}));", 1)
           spawn_env = "PGSSLMODE:'disable',PORT:String(port)}"
           if spawn_env not in test_src: raise SystemExit('integration test spawn env anchor missing')
           test_src = test_src.replace(spawn_env, "PGSSLMODE:'disable',PORT:String(port),ELMAGD_TEST_DIAGNOSTICS:'1'}", 1)
