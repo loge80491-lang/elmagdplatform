@@ -1,10 +1,10 @@
-# Draft-only isolated staging blueprint. Do not provision until release review is complete.
+# Isolated staging API only. Uses the dedicated Neon staging branch; never points to production.
 services:
   - type: web
     name: elmagd-platform-api-staging
     runtime: node
     plan: free
-    rootDir: backend
+    rootDir: recovered/Elmagd-Platform-Admin-Console-R90/backend
     buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /health/ready
@@ -13,17 +13,10 @@ services:
       - key: NODE_ENV
         value: staging
       - key: DATABASE_URL
-        fromDatabase:
-          name: elmagd-platform-staging-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: PGSSLMODE
         value: require
-
-databases:
-  - name: elmagd-platform-staging-db
-    databaseName: elmagd_platform_staging
-    user: elmagd_platform_staging
-    plan: free
-    postgresMajorVersion: "16"
+      - key: OSRM_BASE_URL
+        sync: false
