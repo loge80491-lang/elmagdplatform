@@ -1,23 +1,31 @@
-name: Export R90 source for verified continuation
+name: Recover R90 source into working branch
 on:
   push:
     branches:
       - ops/export-r90-source
 permissions:
-  contents: read
+  contents: write
 jobs:
-  export:
+  recover:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ops/export-r90-source
       - name: Extract archived R90 source
         run: |
-          mkdir -p /tmp/r90-source
-          unzip -q Elmagd-Platform-Admin-Console-R90.zip -d /tmp/r90-source
-          find /tmp/r90-source -maxdepth 3 -type f | sort | head -200
-      - uses: actions/upload-artifact@v4
-        with:
-          name: r90-source-extracted
-          path: /tmp/r90-source/
-          if-no-files-found: error
-          retention-days: 1
+          mkdir -p recovered
+          unzip -q Elmagd-Platform-Admin-Console-R90.zip -d recovered
+          test -f recovered/Elmagd-Platform-Admin-Console-R90/package.json
+          find recovered/Elmagd-Platform-Admin-Console-R90 -maxdepth 2 -type f | sort | head -100
+      - name: Commit recovered source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recovered/Elmagd-Platform-Admin-Console-R90
+          if git diff --cached --quiet; then
+            echo "No recovered source changes"
+          else
+            git commit -m "chore: recover unpacked R90 source for development"
+            git push origin HEAD:ops/export-r90-source
+          fi
