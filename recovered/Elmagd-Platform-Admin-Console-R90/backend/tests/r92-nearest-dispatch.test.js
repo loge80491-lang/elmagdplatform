@@ -9,7 +9,7 @@ const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'015_mobility_nearest_dispatch.sql'),'utf8');
 
 test('trip creation requires valid pickup coordinates for proximity dispatch',()=>{
-  assert.match(src,/pickup_coordinates_required/);
+  assert.match(src,/valid_route_coordinates_required/);
   assert.match(src,/dispatch_mobility_trip\(\$1\)/);
   assert.match(ui,/pickup_latitude/);
   assert.match(ui,/pickup_longitude/);
