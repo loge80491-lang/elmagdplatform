@@ -11,6 +11,7 @@ test('captain partner applications accept only validated vehicle profile fields'
   for(const field of ['vehicle_type','vehicle_model','vehicle_year','vehicle_plate','service_area'])assert.ok(server.includes(field));
   assert.match(server,/kind==='captain'/);
   assert.match(server,/captain_vehicle_profile_incomplete/);
+  assert.ok(server.includes('!/^\\\\d{4}$/'), 'vehicle year must use a four-digit validator');
   assert.match(server,/JSON\.stringify\(profile\)/);
 });
 
