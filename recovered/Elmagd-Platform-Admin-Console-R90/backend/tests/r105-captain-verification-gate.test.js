@@ -21,7 +21,7 @@ test('captain approval is blocked until document verification exists',()=>{
 });
 
 test('admin queue explains why captain approval is withheld',()=>{
-  assert.match(admin,/لا يمكن اعتماد الكابتن قبل تفعيل رفع مستندات الهوية والمركبة والتحقق منها/);
+  assert.match(admin,/لا يمكن اعتماد الكابتن إلا بعد التحقق من مستندي الهوية والمركبة من قائمة مراجعة المستندات/);
   assert.match(admin,/isCaptain\?'':/);
   assert.match(admin,/data-reject-actor/);
 });
