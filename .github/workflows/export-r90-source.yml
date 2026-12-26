@@ -1,0 +1,23 @@
+name: Export R90 source for verified continuation
+on:
+  push:
+    branches:
+      - ops/export-r90-source
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract archived R90 source
+        run: |
+          mkdir -p /tmp/r90-source
+          unzip -q Elmagd-Platform-Admin-Console-R90.zip -d /tmp/r90-source
+          find /tmp/r90-source -maxdepth 3 -type f | sort | head -200
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r90-source-extracted
+          path: /tmp/r90-source/
+          if-no-files-found: error
+          retention-days: 1
