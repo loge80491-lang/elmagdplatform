@@ -1,0 +1,55 @@
+name: R90 recovered source validation
+on:
+  push:
+    branches:
+      - ops/export-r90-source
+    paths:
+      - "recovered/Elmagd-Platform-Admin-Console-R90/backend/**"
+      - ".github/workflows/r90-recovered-validation.yml"
+  pull_request:
+    paths:
+      - "recovered/Elmagd-Platform-Admin-Console-R90/backend/**"
+      - ".github/workflows/r90-recovered-validation.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: elmagd_test
+          POSTGRES_USER: elmagd
+          POSTGRES_PASSWORD: elmagd_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://elmagd:elmagd_ci_password@localhost:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd:elmagd_ci_password@localhost:5432/elmagd_test
+      JWT_SECRET: ci-only-secret-012345678901234567890123456789
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: 5432
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm install --ignore-scripts
+      - name: Syntax and unit tests
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm run check && npm test
+      - name: Apply migrations and PostgreSQL release checks
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm run migrate && npm run release-check
+      - name: Build API container
+        run: docker build -t elmagd-platform-api:r90-recovered recovered/Elmagd-Platform-Admin-Console-R90/backend
