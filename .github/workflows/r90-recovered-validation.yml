@@ -53,6 +53,6 @@ jobs:
         run: npm run check && npm test
       - name: PostgreSQL release checks
         working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
-        run: npm run release-check
+        run: env -u TEST_DATABASE_URL npm run release-check
       - name: Build API container
         run: docker build -t elmagd-platform-api:r90-recovered recovered/Elmagd-Platform-Admin-Console-R90/backend
