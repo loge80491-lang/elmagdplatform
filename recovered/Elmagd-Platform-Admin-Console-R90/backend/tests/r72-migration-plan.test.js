@@ -17,7 +17,8 @@ test('migration plan runs without DATABASE_URL and does not connect to PostgreSQ
   assert.match(result.stdout, /schema\.sql/);
   assert.match(result.stdout, /014_mobility_captain_presence\.sql/);
   assert.match(result.stdout, /016_mobility_route_fares\.sql/);
-  assert.match(result.stdout, /Total: 16 migrations\. No changes were made\./);
+  assert.match(result.stdout, /017_mobility_pickup_code\.sql/);
+  assert.match(result.stdout, /Total: 17 migrations\. No changes were made\./);
 });
 
 test('migration planning is exposed as an npm script and documented as read-only', () => {
