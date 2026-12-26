@@ -20,3 +20,16 @@ test('captain document object-store network reads happen before the database tra
   assert.match(transaction,/FOR UPDATE/);
   assert.match(transaction,/document_state_changed/);
 });
+
+test('submitted captain documents are copied to a server-only immutable key',()=>{
+  const start=server.indexOf('const captainDocumentComplete=path.match(');
+  const end=server.indexOf("if(method==='GET'&&path==='/v1/admin/captain-documents')",start);
+  const route=server.slice(start,end);
+  const finalize=route.indexOf('await storage.putObject(finalizedKey,doc.expected_content_type,file.bytes)');
+  const tx=route.indexOf('result=await withTransaction(async c=>');
+  assert.ok(finalize>=0&&tx>finalize,'immutable object is written before database submission');
+  assert.match(route,/const finalizedKey=a\.sub\+'\/'\+doc\.document_type\+'\/'\+crypto\.randomUUID\(\)/);
+  assert.match(route,/SET object_key=\$4,state='submitted'/);
+  assert.match(route,/await storage\.deleteObject\(doc\.object_key\)/);
+  assert.ok(route.indexOf('await storage.deleteObject(doc.object_key)')>tx,'temporary upload key is retired after submission');
+});
