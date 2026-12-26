@@ -48,3 +48,11 @@ test('customer can use browser location and captain offer inbox refreshes automa
 test('customer cancellation invalidates any still-pending captain offer',()=>{
   assert.match(src,/UPDATE mobility_trip_offers SET status='expired',[\s\S]*WHERE trip_id=\$1 AND status='offered'/);
 });
+
+test('admin-only endpoint returns fresh approved captain locations for operations view',()=>{
+  assert.match(src,/path==='\/v1\/admin\/mobility\/captains\/online'[\s\S]*needAuth\(req,res,\['admin'\]\)/);
+  assert.match(src,/p\.last_seen_at>now\(\)-interval '90 seconds'/);
+  const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
+  assert.match(admin,/api\('\/v1\/admin\/mobility\/captains\/online'\)/);
+  assert.match(admin,/google\.com\/maps\?q=/);
+});
