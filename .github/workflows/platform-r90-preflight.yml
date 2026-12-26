@@ -54,7 +54,7 @@ jobs:
           archive="Elmagd-Platform-Admin-Console-R90.zip"
           expected="3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36"
           test -s "$archive"
-          printf '%s  %s\\n' "$expected" "$archive" | sha256sum --check -
+          printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
 
       - name: Extract and locate backend
         id: release
