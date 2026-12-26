@@ -18,6 +18,27 @@ concurrency:
 jobs:
   verify-release:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      MIGRATION_CONFIRM_HOST: 127.0.0.1
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+      PGSSLMODE: disable
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: elmagd_test
+          POSTGRES_PASSWORD: elmagd_test_password
+          POSTGRES_DB: elmagd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd_test -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -58,5 +79,17 @@ jobs:
           npm run migrate:plan
           npm run release-check
 
-      - name: Build API container (installs production dependencies inside Docker)
+      - name: Install PostgreSQL driver for disposable database integration
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: npm install --no-audit --no-fund
+
+      - name: Apply R90 migrations to disposable PostgreSQL 17
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: npm run migrate
+
+      - name: Run live PostgreSQL integration suite
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: node --test tests/postgres.integration.test.js
+
+      - name: Build API container
         run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
