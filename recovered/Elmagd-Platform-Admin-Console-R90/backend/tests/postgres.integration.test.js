@@ -104,7 +104,7 @@ const oldToken=session.token;const changedPassword=await fetch(base+'/v1/auth/ch
       const customer=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','Commission customer','active') RETURNING id`);
       const captain=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','Commission captain','approved') RETURNING id`);
       const trip=await c.query(`INSERT INTO mobility_trips(customer_id,captain_id,pickup,destination,fare_amount,state) VALUES($1,$2,'{}'::jsonb,'{}'::jsonb,100,'completed') RETURNING id`,[customer.rows[0].id,captain.rows[0].id]);
-      await c.query(`INSERT INTO service_commission_settings(service_code,rate_percent) VALUES('mobility',5)`);
+      await c.query(`UPDATE service_commission_settings SET effective_until=now() WHERE service_code='mobility' AND effective_until IS NULL`);await c.query(`UPDATE mobility_trips SET payment_state='paid',cash_received_at=now(),cash_received_by=$2 WHERE id=$1`,[trip.rows[0].id,captain.rows[0].id]);await c.query(`INSERT INTO service_commission_settings(service_code,rate_percent) VALUES('mobility',5)`);
       const first=await c.query(`SELECT (accrue_service_commission('mobility',$1)).*`,[trip.rows[0].id]);
       const second=await c.query(`SELECT (accrue_service_commission('mobility',$1)).*`,[trip.rows[0].id]);
       assert.equal(first.rows[0].id,second.rows[0].id);assert.equal(Number(first.rows[0].commission_amount),5);
