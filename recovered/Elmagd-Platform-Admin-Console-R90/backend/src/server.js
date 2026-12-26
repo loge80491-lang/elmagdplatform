@@ -34,7 +34,8 @@ function captainDocumentStorage(){
   }
   return captainDocumentStorageInstance;
 }
-\nasync function enforceRateLimit(req,res,scope,max,windowMs){return applyRateLimit({pool,req,res,json},scope,max,windowMs);}
+
+async function enforceRateLimit(req,res,scope,max,windowMs){return applyRateLimit({pool,req,res,json},scope,max,windowMs);}
 
 async function withTransaction(work) {
   const client = await pool.connect();
