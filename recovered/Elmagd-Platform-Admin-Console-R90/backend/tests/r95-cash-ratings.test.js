@@ -17,7 +17,7 @@ test('captain confirms cash only after trip completion and commission accrues on
   assert.match(src,/needAuth\(req,res,\['captain'\]\)/);
   assert.match(src,/state='completed' AND payment_method='cash' AND payment_state='pending'/);
   assert.match(src,/trip\.cash_received/);
-  assert.match(src,/accrueCommissionSafely\(c,'mobility',cashReceived\[1\]\)/);
+  assert.match(src,/accrueCommissionSafely\(c,'mobility',cashReceived\[1\]\)/);assert.match(fs.readFileSync(path.join(root,'018_mobility_cash_ratings.sql'),'utf8'),/state='completed' AND payment_state='paid'/);
 });
 test('both trip participants can rate each other once after completion',()=>{
   assert.match(migration,/UNIQUE\(trip_id,rater_id\)/);
