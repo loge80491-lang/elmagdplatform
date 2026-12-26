@@ -46,7 +46,7 @@ test('customer can use browser location and captain offer inbox refreshes automa
 });
 
 test('customer cancellation invalidates any still-pending captain offer',()=>{
-  assert.match(src,/UPDATE mobility_trip_offers SET status='expired',[\s\S]*WHERE trip_id=\$1 AND status='offered'/);
+  assert.match(src,/UPDATE mobility_trip_offers SET status='declined',[\\s\\S]*WHERE trip_id=\\$1 AND status IN \\('offered','accepted'\\)/);
 });
 
 test('admin-only endpoint returns fresh approved captain locations for operations view',()=>{
