@@ -146,7 +146,7 @@ jobs:
           p.write_text(s)
           server = Path('src/server.js')
           server_text = server.read_text()
-          route_old = "const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"
+          route_old = "const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
           route_new = """const diag=await pool.query("SELECT current_user AS db_user,current_database() AS db_name,(SELECT state FROM mobility_trips WHERE id=$1) AS trip_state,(SELECT captain_id FROM mobility_trips WHERE id=$1) AS trip_captain_id,(SELECT state FROM actors WHERE id=$2) AS captain_state,(SELECT kind FROM actors WHERE id=$2) AS captain_kind",[accept[1],a.sub]);console.log('[API ACCEPT DB PRECHECK]',JSON.stringify(diag.rows[0]));const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"""
           if route_old not in server_text:
               raise SystemExit('Could not locate acceptance SQL call; refusing to patch')
