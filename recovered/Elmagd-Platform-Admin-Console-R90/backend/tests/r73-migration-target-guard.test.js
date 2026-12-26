@@ -94,6 +94,7 @@ test('local migration target may use TLS disabled for local development', () => 
 test('local migration target without PGSSLMODE follows the shared loopback policy', () => {
   const result = spawnSync(process.execPath, [runner], { encoding: 'utf8', env: {
     ...process.env,
+    NODE_OPTIONS: testNodeOptions,
     DATABASE_URL: 'postgresql://user:secret@localhost:5432/elmagd_platform',
     PGSSLMODE: '',
     MIGRATION_CONFIRM_HOST: 'localhost', MIGRATION_CONFIRM_PORT: '5432', MIGRATION_CONFIRM_DATABASE: 'elmagd_platform'
