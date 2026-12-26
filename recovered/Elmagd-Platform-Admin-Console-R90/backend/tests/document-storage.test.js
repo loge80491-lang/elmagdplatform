@@ -30,7 +30,7 @@ test('object reads stop streaming as soon as bytes exceed the verified object si
   calls++;
   if(options.method==='HEAD')return {ok:true,status:200,headers:{get:name=>name==='content-length'?'8':name==='content-type'?'application/pdf':null}};
   const body=new ReadableStream({start(controller){controller.enqueue(new Uint8Array(9));controller.close();}});
-  return {ok:true,status:200,headers:{get:name=>name==='content-length'?'9':null},body};
+  return {ok:true,status:200,headers:{get:()=>null},body};
  };
  const storage=createDocumentStorage(env,fetchImpl);
  await assert.rejects(()=>storage.readObject(key,8),e=>e.status===400&&e.message==='document_size_mismatch');
