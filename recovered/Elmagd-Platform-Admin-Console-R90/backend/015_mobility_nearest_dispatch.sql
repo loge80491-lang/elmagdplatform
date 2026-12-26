@@ -64,6 +64,8 @@ BEGIN
       WHERE old.trip_id=p_trip_id AND old.captain_id=p.captain_id)
     AND NOT EXISTS (SELECT 1 FROM mobility_trips active
       WHERE active.captain_id=p.captain_id AND active.state IN ('accepted','arriving','in_progress'))
+    AND NOT EXISTS (SELECT 1 FROM mobility_trip_offers pending
+      WHERE pending.captain_id=p.captain_id AND pending.status='offered' AND pending.expires_at>now())
   ORDER BY
     power(sin(radians((p.latitude::double precision-v_lat)/2)),2) +
     cos(radians(v_lat))*cos(radians(p.latitude::double precision))*
