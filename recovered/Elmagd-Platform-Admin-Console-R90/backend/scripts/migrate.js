@@ -19,7 +19,8 @@ const files = [
   '011_trip_location_retention.sql',
   '012_project_quotes.sql',
   '013_shared_rate_limits.sql',
-  '014_mobility_captain_presence.sql'
+  '014_mobility_captain_presence.sql',
+  '015_mobility_nearest_dispatch.sql'
 ];
 
 function migrationPlan() {
