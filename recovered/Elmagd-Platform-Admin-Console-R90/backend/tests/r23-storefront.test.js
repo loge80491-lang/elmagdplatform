@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+test('approved marketplace stores are publicly discoverable',()=>{assert.match(src,/GET'&&path==='\/v1\/marketplace\/stores'[\s\S]{0,250}state='approved'/);});
+test('customer portal loads own orders and approved stores',()=>{assert.match(ui,/marketplace\/orders\/mine/);assert.match(ui,/marketplace\/stores'/);});
+test('customer order form sends product ID and quantity, not prices',()=>{assert.match(ui,/items:cart\.map\(x=>\(\{product_id:x\.product_id,quantity:x\.quantity\}\)\)/);assert.match(ui,/Idempotency-Key/);});

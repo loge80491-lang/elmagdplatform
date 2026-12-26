@@ -1,0 +1,3 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'postgres.integration.test.js'),'utf8');
+test('PostgreSQL API integration covers server-priced marketplace orders and stock restoration',()=>{assert.match(src,/r53-order-/);assert.match(src,/total_amount\),25/);assert.match(src,/stock\.rows\[0\]\.stock,5/);assert.match(src,/cancelAgain\.status,409/);});
+test('PostgreSQL API integration covers idempotent carrier delivery and commission',()=>{assert.match(src,/r53-shipment-/);assert.match(src,/carrier\/shipments\/assign/);assert.match(src,/commission_amount\),2/);assert.match(src,/tracking\.state,'delivered'/);});

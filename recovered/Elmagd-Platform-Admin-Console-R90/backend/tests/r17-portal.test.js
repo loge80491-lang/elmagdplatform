@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'../src/server.js'),'utf8');const ui=fs.readFileSync(path.join(__dirname,'../public/portal.js'),'utf8');
+test('trip list endpoints are scoped to customer or captain and unassigned availability',()=>{assert.match(src,/mobility\/trips\/available.*needAuth\(req,res,\['captain'\]\)/s);assert.match(src,/mobility\/trips\/mine.*needAuth\(req,res,\['customer','captain'\]\)/s);});
+test('courier and merchant lists are scoped to authenticated assignments and ownership',()=>{assert.match(src,/courier\/shipments\/mine.*courier_id=\$1/s);assert.match(src,/courier\/orders\/mine.*courier_id=\$1/s);assert.match(src,/merchant\/orders\/mine.*s\.merchant_id=\$1/s);});
+test('portal uses authenticated API workflows rather than local demo records',()=>{assert.match(ui,/v1\/mobility\/trips/);assert.match(ui,/v1\/carrier\/shipments/);assert.match(ui,/v1\/marketplace\/products/);assert.match(ui,/authorization:`Bearer/);});

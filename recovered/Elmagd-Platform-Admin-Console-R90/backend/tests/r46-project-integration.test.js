@@ -1,0 +1,2 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'postgres.integration.test.js'),'utf8');
+test('PostgreSQL API suite covers project lifecycle through HTTP',()=>{assert.match(src,/engineering\/projects/);assert.match(src,/admin\/projects/);assert.match(src,/R46 integration project/);assert.match(src,/\['under_review','quoted','approved','in_progress','completed'\]/);});

@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
+test('admin actor list is protected, excludes admin identities, and bounds results',()=>{assert.match(src,/admin\/actors.*needAuth\(req,res,\['admin'\]\)/s);assert.match(src,/kind<>'admin'/);assert.match(src,/LIMIT \$3/);});
+test('actor list validates kind and state filters',()=>{assert.match(src,/invalid_actor_kind/);assert.match(src,/invalid_actor_state/);});
+test('admin dashboard offers account suspend and reactivate actions',()=>{assert.match(ui,/admin\/actors\?limit=200/);assert.match(ui,/data-actor-state/);assert.match(ui,/accountState|\/state/);});

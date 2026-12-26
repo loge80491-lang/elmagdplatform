@@ -1,0 +1,2 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'postgres.integration.test.js'),'utf8');
+test('expected SQL errors are isolated with savepoints',()=>{for(const name of ['reject_second_captain','reject_event_update','reject_event_truncate','reject_ledger_update','reject_ledger_truncate']){assert.match(src,new RegExp(`SAVEPOINT ${name}`));assert.match(src,new RegExp(`ROLLBACK TO SAVEPOINT ${name}`));}});

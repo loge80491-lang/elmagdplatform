@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+test('merchant product list and update are scoped to owned stores',()=>{assert.match(src,/merchant\/products\/mine.*s\.merchant_id=\$1/s);assert.match(src,/s\.merchant_id=\$2 RETURNING p\.id/);});
+test('product updates validate price, stock, and state',()=>{assert.match(src,/invalid_product_fields/);assert.match(src,/\['active','inactive'\]\.includes\(state\)/);});
+test('merchant portal loads and edits products; carrier portal offers assignment lists',()=>{assert.match(ui,/merchant\/products\/mine/);assert.match(ui,/update-product/);assert.match(ui,/approvedCouriers/);assert.match(ui,/carrierShipments/);});

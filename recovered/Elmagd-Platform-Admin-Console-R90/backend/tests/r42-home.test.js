@@ -1,0 +1,3 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const html=fs.readFileSync(path.join(root,'public/home.html'),'utf8');
+test('root URL serves the standalone platform landing page',()=>{assert.match(src,/staticFiles=\{'\/':'home\.html'/);assert.match(html,/منصة المجد/);});
+test('landing page links to customer portal, tracking, and admin',()=>{assert.match(html,/href="\/portal"/);assert.match(html,/href="\/track"/);assert.match(html,/href="\/admin"/);});

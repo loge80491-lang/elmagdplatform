@@ -1,0 +1,4 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'../src/server.js'),'utf8');
+test('central overview is restricted to approved admin authentication',()=>{const i=src.indexOf("path==='/v1/admin/overview'");const block=src.slice(i,i+1800);assert.match(block,/needAuth\(req,res,\['admin'\]\)/);assert.match(block,/commission_ledger/);assert.match(block,/pending_partner_applications/);assert.match(block,/pending_stores/);});
+test('overview includes all three operational service groups',()=>{const i=src.indexOf("path==='/v1/admin/overview'");const block=src.slice(i,i+2400);assert.match(block,/mobility_trips/);assert.match(block,/carrier_shipments/);assert.match(block,/marketplace_orders/);});

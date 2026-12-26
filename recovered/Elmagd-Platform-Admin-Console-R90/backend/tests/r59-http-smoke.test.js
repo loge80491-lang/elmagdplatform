@@ -1,0 +1,2 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'postgres.integration.test.js'),'utf8');
+test('HTTP integration suite smoke-tests all public app entry points',()=>{for(const route of ['/health/live','/health/ready','/','/admin','/portal','/track'])assert.ok(src.includes(`'${route}'`)||src.includes(`"${route}"`),`missing ${route}`);assert.match(src,/content-security-policy/);assert.match(src,/x-request-id/);});

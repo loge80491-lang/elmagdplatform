@@ -1,0 +1,29 @@
+# Draft-only isolated staging blueprint. Do not provision until release review is complete.
+services:
+  - type: web
+    name: elmagd-platform-api-staging
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health/ready
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      - key: DATABASE_URL
+        fromDatabase:
+          name: elmagd-platform-staging-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PGSSLMODE
+        value: require
+
+databases:
+  - name: elmagd-platform-staging-db
+    databaseName: elmagd_platform_staging
+    user: elmagd_platform_staging
+    plan: free
+    postgresMajorVersion: "16"

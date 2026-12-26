@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'../src/server.js'),'utf8');
+test('API assigns a request ID and returns it on unhandled errors',()=>{assert.match(src,/crypto\.randomUUID\(\)/);assert.match(src,/x-request-id/);assert.match(src,/request_id:requestId/);});
+test('database errors map to safe generic codes and do not expose raw messages',()=>{assert.match(src,/23505':\[409,'conflict'\]/);assert.match(src,/23514':\[400,'invalid_data'\]/);assert.match(src,/:'internal_error'/);assert.doesNotMatch(src,/json\(res,status,\{error:e\.message\}\)/);});
+test('server logs only request ID, status, and error code',()=>{assert.match(src,/console\.error\(JSON\.stringify\(\{request_id:requestId,status,code:e\.code/);});
