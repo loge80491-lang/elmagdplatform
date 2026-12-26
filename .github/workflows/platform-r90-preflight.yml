@@ -1,0 +1,189 @@
+name: Elmagd Platform R90 preflight
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - chore/prisma-compute-preview-workflow-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-r90-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      MIGRATION_CONFIRM_HOST: 127.0.0.1
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+      PGSSLMODE: disable
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: elmagd_test
+          POSTGRES_PASSWORD: elmagd_test_password
+          POSTGRES_DB: elmagd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd_test -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify single-evaluation trip acceptance fix is already in R90 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+          archive = Path('Elmagd-Platform-Admin-Console-R90.zip')
+          old = "const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
+          new = "const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"
+          with ZipFile(archive, 'r') as package:
+              matches = [name for name in package.namelist() if name.endswith('/backend/src/server.js')]
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected exactly one backend/src/server.js, found {len(matches)}')
+              source = package.read(matches[0]).decode('utf-8')
+          if old in source or new not in source:
+              raise SystemExit('R90 archive does not contain the reviewed single-evaluation trip acceptance fix')
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          expected = Path('.r90-archive.sha256').read_text().strip()
+          if digest != expected:
+              raise SystemExit(f'R90 checksum mismatch: expected {expected}, got {digest}')
+          print(f'R90 archive fix verified; SHA256={digest}')
+          PY
+
+      - name: Verify R90 archive checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Elmagd-Platform-Admin-Console-R90.zip"
+          expected="$(cat .r90-archive.sha256)"
+          test -s "$archive"
+          printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
+
+      - name: Extract and locate backend
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/elmagd-r90"
+          unzip -q Elmagd-Platform-Admin-Console-R90.zip -d "$RUNNER_TEMP/elmagd-r90"
+          package="$(find "$RUNNER_TEMP/elmagd-r90" -type f -path '*/backend/package.json' -print -quit)"
+          test -n "$package"
+          backend="$(dirname "$package")"
+          root="$(dirname "$backend")"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+
+      - name: Inspect registration integration context
+        working-directory: ${{ steps.release.outputs.backend }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== PostgreSQL integration test ==="
+          nl -ba tests/postgres.integration.test.js | sed -n '1,100p'
+          echo "=== Registration-related source locations ==="
+          grep -RniE 'register|registration|already_exists|duplicate|/auth' src --include='*.js' | head -100 || true
+
+      - name: Run syntax, unit, migration-plan and release checks (before optional driver install)
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: |
+          npm run check
+          npm test
+          npm run migrate:plan
+          npm run release-check
+
+      - name: Install PostgreSQL driver for disposable database integration
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: npm install --no-audit --no-fund
+
+      - name: Apply R90 migrations to disposable PostgreSQL 17
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: npm run migrate
+
+      - name: Inspect API routes and add safe HTTP response diagnostics
+        working-directory: ${{ steps.release.outputs.backend }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== Backend file layout ==="
+          find . -maxdepth 4 -type f ! -path './node_modules/*' | sort | head -240
+          echo "=== All references to trip acceptance ==="
+          grep -RniE 'accept_mobility_trip|trip_unavailable' . --exclude-dir=node_modules --exclude='package-lock.json' | head -260 || true
+          echo "=== API server route and error handling ==="
+          sed -n '1,240p' src/server.js
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('tests/postgres.integration.test.js')
+          s = p.read_text()
+          trace = """\nconst __nativeFetch = globalThis.fetch;\nglobalThis.fetch = async (input, init = {}) => {\n  const response = await __nativeFetch(input, init);\n  const requestUrl = typeof input === 'string' || input instanceof URL ? String(input) : input.url;\n  const method = (init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase();\n  const body = await response.clone().text().catch(() => '[unreadable body]');\n  const safeBody = body.replace(/("(?:token|access_token|refresh_token|password|secret)"\\s*:\\s*")[^"]*"/gi, '$1[REDACTED]"');\n  console.log('[HTTP TRACE]', JSON.stringify({method, url: new URL(requestUrl).pathname, status: response.status, contentType: response.headers.get('content-type'), body: safeBody.slice(0, 1200)}));\n  return response;\n};\n"""
+          spawn_old = "stdio:'ignore'"
+          spawn_new = "stdio:['ignore','pipe','pipe']"
+          if spawn_old not in s:
+              raise SystemExit('Could not locate API child stdio; refusing to patch')
+          s = s.replace(spawn_old, spawn_new, 1)
+          child_marker = "const base=\x60http://127.0.0.1:\x24{port}\x60;let ready=false;try{"
+          child_new = "const base=\x60http://127.0.0.1:\x24{port}\x60;child.stdout.on('data',b=>console.log('[API STDOUT]',b.toString().slice(0,1200)));child.stderr.on('data',b=>console.log('[API STDERR]',b.toString().slice(0,1200)));let ready=false;try{"
+          if child_marker not in s:
+              raise SystemExit('Could not locate API child startup; refusing to patch')
+          s = s.replace(child_marker, child_new, 1)
+          marker = "'use strict';"
+          if marker not in s:
+              raise SystemExit('Could not locate strict-mode marker; refusing to patch')
+          s = s.replace(marker, marker + trace, 1)
+          probe = "const trip=(await tripRes.json()).trip;"
+          dbprobe = """const fnDef=await pool.query("SELECT pg_get_functiondef('public.accept_mobility_trip(uuid,uuid)'::regprocedure) AS definition");console.log('[ACCEPT FUNCTION DEF]',fnDef.rows[0].definition);const trg=await pool.query("SELECT t.tgname,pg_get_triggerdef(t.oid) AS definition,p.proname AS function_name FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_proc p ON p.oid=t.tgfoid WHERE n.nspname='public' AND c.relname='mobility_trips' AND NOT t.tgisinternal ORDER BY t.tgname");console.log('[TRIP TABLE TRIGGERS]',JSON.stringify(trg.rows));const policies=await pool.query("SELECT polname,polcmd,polroles::regrole[] AS roles,pg_get_expr(polqual,polrelid) AS using_expr,pg_get_expr(polwithcheck,polrelid) AS check_expr FROM pg_policy WHERE polrelid='public.mobility_trips'::regclass");console.log('[TRIP TABLE POLICIES]',JSON.stringify(policies.rows));"""
+          probe_new = probe + dbprobe
+          probe_new = "const trip=(await tripRes.json()).trip;const tripState=await pool.query('SELECT id,state,captain_id,customer_id FROM mobility_trips WHERE id=$1',[trip.id]);const captainState=await pool.query('SELECT id,kind,state FROM actors WHERE id=$1',[captain.actor.id]);console.log('[TRIP ACCEPT PRECHECK]',JSON.stringify({trip:tripState.rows[0],captain:captainState.rows[0]}));" + dbprobe
+          if probe not in s:
+              raise SystemExit('Could not locate trip pre-accept point; refusing to patch')
+          s = s.replace(probe, probe_new, 1)
+          old = "assert.equal((await live.json()).status,'alive')"
+          new = """const liveText=await live.text();console.log('[HTTP RESPONSE] GET /health/live',JSON.stringify({status:live.status,contentType:live.headers.get('content-type'),body:liveText.slice(0,1200)}));assert.match(live.headers.get('content-type')||'',/application\\/json/i,'/health/live must return JSON');const liveData=JSON.parse(liveText);assert.equal(liveData.status,'alive')"""
+          if old not in s:
+              raise SystemExit('Could not locate /health/live JSON parse; refusing to patch')
+          s = s.replace(old,new,1)
+          old2 = "assert.equal(reg.status,201);const created=await reg.json();"
+          new2 = """console.log('[HTTP RESPONSE] POST /v1/auth/register',JSON.stringify({status:reg.status,contentType:reg.headers.get('content-type'),body:(await reg.clone().text()).slice(0,1200)}));assert.equal(reg.status,201);const regText=await reg.text();assert.match(reg.headers.get('content-type')||'',/application\\/json/i,'/v1/auth/register must return JSON');const created=JSON.parse(regText);"""
+          if old2 not in s:
+              raise SystemExit('Could not locate registration response parse; refusing to patch')
+          s = s.replace(old2,new2,1)
+          p.write_text(s)
+          server = Path('src/server.js')
+          server_text = server.read_text()
+          route_old = "const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"
+          route_new = """const diag=await pool.query("SELECT current_user AS db_user,current_database() AS db_name,(SELECT state FROM mobility_trips WHERE id=$1) AS trip_state,(SELECT captain_id FROM mobility_trips WHERE id=$1) AS trip_captain_id,(SELECT state FROM actors WHERE id=$2) AS captain_state,(SELECT kind FROM actors WHERE id=$2) AS captain_kind",[accept[1],a.sub]);console.log('[API ACCEPT DB PRECHECK]',JSON.stringify(diag.rows[0]));const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"""
+          if route_old not in server_text:
+              raise SystemExit('Could not locate acceptance SQL call; refusing to patch')
+          server.write_text(server_text.replace(route_old, route_new, 1))
+          print('Instrumented /health/live and /v1/auth/register with status, content-type, and text body diagnostics')
+          PY
+
+      - name: Run live PostgreSQL integration suite
+        working-directory: ${{ steps.release.outputs.backend }}
+        env:
+          TEST_DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+        run: node --test tests/postgres.integration.test.js
+
+      - name: Build API container
+        run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
