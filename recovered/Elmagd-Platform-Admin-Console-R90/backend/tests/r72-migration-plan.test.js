@@ -16,7 +16,7 @@ test('migration plan runs without DATABASE_URL and does not connect to PostgreSQ
   assert.match(result.stdout, /read-only; no database connection opened/);
   assert.match(result.stdout, /schema\.sql/);
   assert.match(result.stdout, /014_mobility_captain_presence\.sql/);
-  assert.match(result.stdout, /016_mobility_route_fares\\.sql/);
+  assert.match(result.stdout, /016_mobility_route_fares\.sql/);
   assert.match(result.stdout, /Total: 16 migrations\. No changes were made\./);
 });
 
