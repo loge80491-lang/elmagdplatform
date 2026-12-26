@@ -16,13 +16,15 @@ jobs:
         run: |
           mkdir -p recovered
           unzip -q Elmagd-Platform-Admin-Console-R90.zip -d recovered
-          test -f recovered/Elmagd-Platform-Admin-Console-R90/package.json
-          find recovered/Elmagd-Platform-Admin-Console-R90 -maxdepth 2 -type f | sort | head -100
+          echo "Extracted files:"
+          find recovered -type f | sort | head -250
+          echo "Package manifests:"
+          find recovered -name package.json -type f
       - name: Commit recovered source
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add recovered/Elmagd-Platform-Admin-Console-R90
+          git add recovered
           if git diff --cached --quiet; then
             echo "No recovered source changes"
           else
