@@ -86,7 +86,7 @@ jobs:
               if os.path.exists(temp_name): os.unlink(temp_name)
               raise
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          Path('.r90-archive.sha256').write_text(digest + '\\n')
+          Path('.r90-archive.sha256').write_text(digest + '\n')
           print(f'R90 archive patched={changed}; SHA256={digest}')
           PY
 
