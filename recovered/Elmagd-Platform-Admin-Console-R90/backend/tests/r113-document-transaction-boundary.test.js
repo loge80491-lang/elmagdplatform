@@ -12,7 +12,7 @@ test('captain document object-store network reads happen before the database tra
   const route=server.slice(start,end);
   const head=route.indexOf('await storage.headObject(doc.object_key)');
   const read=route.indexOf('await storage.readObject(doc.object_key)');
-  const tx=route.indexOf('const result=await withTransaction(async c=>');
+  const tx=route.indexOf('result=await withTransaction(async c=>');
   assert.ok(head>=0&&read>head&&tx>read,'HEAD and GET finish before transaction begins');
   const transaction=route.slice(tx);
   assert.equal(transaction.includes('headObject('),false);
