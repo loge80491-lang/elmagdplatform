@@ -27,6 +27,19 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await c.query('SAVEPOINT reject_second_captain');await assert.rejects(()=>c.query(`SELECT (accept_mobility_trip($1,$2)).state`,[trip.rows[0].id,cap2.rows[0].id]));await c.query('ROLLBACK TO SAVEPOINT reject_second_captain');await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type) VALUES('mobility',$1,$2,'integration.audit')`,[trip.rows[0].id,cap1.rows[0].id]);const event=await c.query(`SELECT id FROM service_events WHERE event_type='integration.audit'`);await c.query('SAVEPOINT reject_event_update');await assert.rejects(()=>c.query(`UPDATE service_events SET event_type='changed' WHERE id=$1`,[event.rows[0].id]));await c.query('ROLLBACK TO SAVEPOINT reject_event_update');await c.query('SAVEPOINT reject_event_truncate');await assert.rejects(()=>c.query('TRUNCATE service_events'));await c.query('ROLLBACK TO SAVEPOINT reject_event_truncate');
     }finally{await c.query('ROLLBACK');c.release();}
   });
+  await t.test('nearest dispatch offers closest captain and advances after rejection',async()=>{
+    const c=await pool.connect();try{await c.query('BEGIN');
+      const customer=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','Dispatch integration customer','active') RETURNING id`);
+      const near=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','Nearest integration captain','approved') RETURNING id`);
+      const next=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','Next integration captain','approved') RETURNING id`);
+      await c.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now()),($2,true,30.0500,31.2400,now())`,[near.rows[0].id,next.rows[0].id]);
+      const trip=await c.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customer.rows[0].id]);
+      const first=await c.query(`SELECT (dispatch_mobility_trip($1)).captain_id captain_id`,[trip.rows[0].id]);assert.equal(first.rows[0].captain_id,near.rows[0].id);
+      await c.query(`UPDATE mobility_trip_offers SET status='declined',responded_at=now() WHERE trip_id=$1 AND captain_id=$2`,[trip.rows[0].id,near.rows[0].id]);
+      const second=await c.query(`SELECT (dispatch_mobility_trip($1)).captain_id captain_id`,[trip.rows[0].id]);assert.equal(second.rows[0].captain_id,next.rows[0].id);
+      const accepted=await c.query(`SELECT (accept_mobility_trip($1,$2)).state state`,[trip.rows[0].id,next.rows[0].id]);assert.equal(accepted.rows[0].state,'accepted');
+    }finally{await c.query('ROLLBACK');c.release();}
+  });
   await t.test('HTTP registration, login, and immediate suspension enforcement',async t=>{
     const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
     const secret='integration-test-secret-012345678901234567890123456789';const child=spawn(process.execPath,[path.join(__dirname,'../src/server.js')],{env:{...process.env,DATABASE_URL:url,JWT_SECRET:secret,PGSSLMODE:'disable',PORT:String(port)},stdio:'ignore'});
