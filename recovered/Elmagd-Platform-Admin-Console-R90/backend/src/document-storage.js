@@ -81,10 +81,36 @@ function createDocumentStorage(env=process.env,fetchImpl=globalThis.fetch){
     if(!Number.isInteger(head.size)||head.size<1||head.size>maxBytes)throw Object.assign(new Error('document_size_mismatch'),{status:400});
     const response=await signedRead('GET',key);
     if(!response.ok)throw Object.assign(new Error('document_storage_unavailable'),{status:503});
-    const declared=Number(response.headers.get('content-length'));
-    if(Number.isFinite(declared)&&declared!==head.size)throw Object.assign(new Error('document_size_mismatch'),{status:400});
-    const bytes=Buffer.from(await response.arrayBuffer());
-    if(bytes.length!==head.size||bytes.length>maxBytes)throw Object.assign(new Error('document_size_mismatch'),{status:400});
+    const declaredHeader=response.headers.get('content-length');
+    const declared=declaredHeader===null?null:Number(declaredHeader);
+    if(declared!==null&&(!Number.isSafeInteger(declared)||declared!==head.size||declared>maxBytes)) {
+      try { await response.body?.cancel(); } catch {}
+      throw Object.assign(new Error('document_size_mismatch'),{status:400});
+    }
+    const chunks=[];let total=0;
+    if(response.body&&typeof response.body.getReader==='function'){
+      const reader=response.body.getReader();
+      try {
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          const chunk=Buffer.from(value);
+          total+=chunk.length;
+          if(total>maxBytes||total>head.size){
+            try { await reader.cancel(); } catch {}
+            throw Object.assign(new Error('document_size_mismatch'),{status:400});
+          }
+          chunks.push(chunk);
+        }
+      } finally { try { reader.releaseLock(); } catch {} }
+    } else {
+      const chunk=Buffer.from(await response.arrayBuffer());
+      total=chunk.length;
+      if(total>maxBytes||total>head.size)throw Object.assign(new Error('document_size_mismatch'),{status:400});
+      chunks.push(chunk);
+    }
+    if(total!==head.size)throw Object.assign(new Error('document_size_mismatch'),{status:400});
+    const bytes=Buffer.concat(chunks,total);
     return {bytes,contentType:head.contentType,size:head.size};
   },
  });
