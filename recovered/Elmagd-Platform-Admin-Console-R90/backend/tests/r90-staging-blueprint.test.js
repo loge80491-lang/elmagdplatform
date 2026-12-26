@@ -7,14 +7,16 @@ const root=path.join(__dirname,'..','..');
 const yaml=fs.readFileSync(path.join(root,'render.staging.yaml'),'utf8');
 const guide=fs.readFileSync(path.join(root,'R90_STAGING_PREPARATION.md'),'utf8');
 
-test('staging blueprint is isolated and does not reference production resources',()=>{
+test('staging blueprint uses the isolated Neon branch and keeps secrets external',()=>{
   assert.match(yaml,/name: elmagd-platform-api-staging/);
-  assert.match(yaml,/name: elmagd-platform-staging-db/);
-  assert.match(yaml,/databaseName: elmagd_platform_staging/);
-  assert.match(yaml,/property: connectionString/);
+  assert.match(yaml,/rootDir: recovered\/Elmagd-Platform-Admin-Console-R90\/backend/);
   assert.match(yaml,/autoDeploy: false/);
-  assert.match(yaml,/value: require/);
-  assert.doesNotMatch(yaml,/DATABASE_URL:\s*sync:\s*false/);
+  assert.match(yaml,/key: DATABASE_URL\s+sync: false/);
+  assert.match(yaml,/key: JWT_SECRET\s+generateValue: true/);
+  assert.match(yaml,/key: PGSSLMODE\s+value: require/);
+  assert.match(yaml,/key: OSRM_BASE_URL\s+sync: false/);
+  assert.doesNotMatch(yaml,/name: elmagd-platform-staging-db/);
+  assert.doesNotMatch(yaml,/databaseName:/);
 });
 
 test('staging guide blocks provisioning until explicit approval and real DB validation',()=>{
