@@ -342,7 +342,7 @@ async function route(req,res) {
       pool.query(`SELECT state,count(*)::int AS count FROM carrier_shipments GROUP BY state ORDER BY state`),
       pool.query(`SELECT state,count(*)::int AS count FROM marketplace_orders GROUP BY state ORDER BY state`),
       pool.query(`SELECT service_code,count(*)::int AS entries,COALESCE(sum(gross_amount),0)::numeric(14,2) AS gross,COALESCE(sum(commission_amount),0)::numeric(14,2) AS commission,COALESCE(sum(provider_net_amount),0)::numeric(14,2) AS provider_net FROM commission_ledger GROUP BY service_code ORDER BY service_code`),
-      pool.query(`SELECT id,kind,display_name,phone_e164,email,created_at FROM actors WHERE state='pending' AND kind IN ('captain','courier','carrier','merchant') ORDER BY created_at ASC LIMIT 100`),
+      pool.query(`SELECT a.id,a.kind,a.display_name,a.phone_e164,a.email,a.created_at,COALESCE(p.profile,'{}'::jsonb) AS profile FROM actors a LEFT JOIN actor_profiles p ON p.actor_id=a.id WHERE a.state='pending' AND a.kind IN ('captain','courier','carrier','merchant') ORDER BY a.created_at ASC LIMIT 100`),
       pool.query(`SELECT s.id,s.name,s.category,s.merchant_id,s.created_at FROM marketplace_stores s WHERE s.state='pending' ORDER BY s.created_at ASC LIMIT 100`)
     ]);
     return json(res,200,{generated_at:new Date().toISOString(),actors:actors.rows,mobility:trips.rows,carrier_delivery:shipments.rows,marketplace:orders.rows,commission_ledger:ledger.rows,pending_partner_applications:applications.rows,pending_stores:stores.rows});
