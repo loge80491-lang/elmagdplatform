@@ -112,9 +112,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM actors WHERE id=p_captain_id AND kind='captain' AND state='approved') THEN
     RAISE EXCEPTION 'captain_not_approved' USING ERRCODE='42501';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM mobility_trip_offers
-      WHERE trip_id=p_trip_id AND captain_id=p_captain_id
-        AND status='offered' AND expires_at>now() FOR UPDATE) THEN
+  PERFORM 1 FROM mobility_trip_offers
+   WHERE trip_id=p_trip_id AND captain_id=p_captain_id
+     AND status='offered' AND expires_at>now()
+   FOR UPDATE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'captain_offer_not_active' USING ERRCODE='40001';
   END IF;
   UPDATE mobility_trips
