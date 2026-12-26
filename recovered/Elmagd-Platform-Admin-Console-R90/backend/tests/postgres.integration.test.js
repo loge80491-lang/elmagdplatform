@@ -91,12 +91,12 @@ const oldToken=session.token;const changedPassword=await fetch(base+'/v1/auth/ch
     const invokeExpiry=async()=>{
       const statuses=[];const req={socket:{remoteAddress:'198.51.100.43'}};const res={setHeader(){}};
       const json=(_res,status,payload)=>statuses.push({status,payload});
-      const allowed=await enforceRateLimit({pool,req,res,json},expiryScope,1,40);
+      const allowed=await enforceRateLimit({pool,req,res,json},expiryScope,1,2000);
       return {allowed,status:statuses[0]?.status};
     };
     assert.equal((await invokeExpiry()).allowed,true);
     assert.equal((await invokeExpiry()).status,429);
-    await new Promise(resolve=>setTimeout(resolve,80));
+    await new Promise(resolve=>setTimeout(resolve,2100));
     assert.equal((await invokeExpiry()).allowed,true);
   });
   await t.test('commission accrual is idempotent and ledger immutable',async()=>{
