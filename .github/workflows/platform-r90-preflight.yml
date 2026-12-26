@@ -102,7 +102,16 @@ jobs:
         run: |
           set -euo pipefail
           archive="Elmagd-Platform-Admin-Console-R90.zip"
-          expected="3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36"
+          expected="$(python3 - <<'PY'
+          from pathlib import Path
+          import re
+          text = Path('.github/workflows/platform-r90-preflight.yml').read_text()
+          match = re.search(r'expected="([0-9a-f]{64})"', text)
+          if not match:
+              raise SystemExit('Expected archive checksum not found in workflow')
+          print(match.group(1))
+          PY
+          )"
           test -s "$archive"
           printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
 
