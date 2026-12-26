@@ -1,0 +1,43 @@
+name: Prisma Compute preview (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_preview:
+        description: "Type PREVIEW to deploy this non-production branch only"
+        required: true
+        type: choice
+        options:
+          - PREVIEW
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: prisma-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: github.ref_type == 'branch' && github.ref_name != github.event.repository.default_branch && inputs.confirm_preview == 'PREVIEW'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out selected preview branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun for Prisma deploy action
+        uses: oven-sh/setup-bun@v2
+
+      - name: Deploy API preview from platform/backend
+        uses: prisma/cloud-deploy-action@v1
+        with:
+          working-directory: platform/backend
+          build-command: none
+        env:
+          PRISMA_REGION: us-east-1
