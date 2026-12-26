@@ -34,3 +34,13 @@ test('acceptance requires the captain-specific unexpired offer',()=>{
   assert.match(migration,/captain_offer_not_active/);
   assert.match(migration,/status='accepted'/);
 });
+
+test('online captain activates waiting-trip dispatch and offline captain releases pending offers',()=>{
+  assert.match(src,/if\(online\)[\s\S]*dispatch_mobility_trip\(\$1\)/);
+  assert.match(src,/status='expired'[\s\S]*dispatch_mobility_trip\(\$1\)/);
+  assert.match(migration,/pending\.status='offered' AND pending\.expires_at>now\(\)/);
+});
+test('customer can use browser location and captain offer inbox refreshes automatically',()=>{
+  assert.match(ui,/navigator\.geolocation\.getCurrentPosition/);
+  assert.match(ui,/captainOffersPollTimer=setInterval/);
+});
