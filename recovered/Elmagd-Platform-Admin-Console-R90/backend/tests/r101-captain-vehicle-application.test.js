@@ -19,5 +19,6 @@ test('vehicle details are sent only as profile metadata on partner application',
 });
 test('backend stores partner profile metadata in actor_profiles for admin review',()=>{
   assert.match(server,/INSERT INTO actor_profiles\(actor_id,profile\)/);
-  assert.match(server,/JSON\.stringify\(b\.profile\|\|\{\}\)/);
+  assert.match(server,/JSON\.stringify\(profile\)/);
+  assert.match(server,/captain_vehicle_profile_incomplete/);
 });
