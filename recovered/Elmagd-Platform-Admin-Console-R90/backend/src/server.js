@@ -17,7 +17,24 @@ async function body(req) { const chunks=[];let size=0;for await(const chunk of r
 const clean = s => typeof s==='string' ? s.trim() : '';
 function auth(req) { const h=req.headers.authorization||''; if(!h.startsWith('Bearer ')) return null; return verifyToken(h.slice(7),process.env.JWT_SECRET); }
 async function needAuth(req,res,kinds) { const token=auth(req); if(!token) {json(res,401,{error:'authentication_required'});return null;} const q=await pool.query('SELECT id,kind,display_name,phone_e164,email,state,token_version FROM actors WHERE id=$1',[token.sub]); const actor=q.rows[0]; if(!actor || actor.kind!==token.kind || actor.token_version!==token.ver) {json(res,401,{error:'invalid_session'});return null;} const allowed=actor.kind==='customer' ? actor.state==='active' : actor.state==='approved'; if(!allowed) {json(res,403,{error:actor.state==='pending'?'account_not_approved':'account_inactive'});return null;} if(kinds && !kinds.includes(actor.kind)) {json(res,403,{error:'forbidden'});return null;} return {...actor,sub:actor.id}; }
-async function enforceRateLimit(req,res,scope,max,windowMs){return applyRateLimit({pool,req,res,json},scope,max,windowMs);}
+async function needPendingCaptainAuth(req,res) {
+  const token=auth(req);
+  if(!token){json(res,401,{error:'authentication_required'});return null;}
+  const q=await pool.query('SELECT id,kind,display_name,state,token_version FROM actors WHERE id=$1',[token.sub]);
+  const actor=q.rows[0];
+  if(!actor||actor.kind!=='captain'||actor.kind!==token.kind||actor.token_version!==token.ver){json(res,401,{error:'invalid_session'});return null;}
+  if(actor.state!=='pending'){json(res,403,{error:actor.state==='approved'?'captain_document_upload_not_available':'account_inactive'});return null;}
+  return {...actor,sub:actor.id};
+}
+let captainDocumentStorageInstance;
+function captainDocumentStorage(){
+  if(!captainDocumentStorageInstance){
+    const {createDocumentStorage}=require('./document-storage');
+    captainDocumentStorageInstance=createDocumentStorage();
+  }
+  return captainDocumentStorageInstance;
+}
+\nasync function enforceRateLimit(req,res,scope,max,windowMs){return applyRateLimit({pool,req,res,json},scope,max,windowMs);}
 
 async function withTransaction(work) {
   const client = await pool.connect();
@@ -129,6 +146,11 @@ async function withIdempotency(client, actorId, key, payload, work) {
 async function route(req,res) {
   const url=new URL(req.url,'http://localhost'); const path=url.pathname; const method=req.method;
   res.setHeader('referrer-policy','strict-origin-when-cross-origin');res.setHeader('cross-origin-resource-policy','same-origin');res.setHeader('cross-origin-opener-policy','same-origin');res.setHeader('permissions-policy','geolocation=(self), camera=(), microphone=()');res.setHeader('content-security-policy',"default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self'; font-src 'self' https://unpkg.com; object-src 'none'; base-uri 'self'; frame-ancestors https://elmagdeg.com https://www.elmagdeg.com; form-action 'self'");
+  if(method==='POST'&&path==='/v1/captain/documents/upload-intent'&&!(await enforceRateLimit(req,res,'captain_document_intent',6,60*60*1000)))return;
+  if(method==='POST'&&/^\/v1\/captain\/documents\/[0-9a-f-]+\/complete$/i.test(path)&&!(await enforceRateLimit(req,res,'captain_document_complete',10,60*60*1000)))return;
+  if(method==='GET'&&path==='/v1/admin/captain-documents'&&!(await enforceRateLimit(req,res,'admin_captain_documents',60,60*1000)))return;
+  if(method==='GET'&&/^\/v1\/admin\/captain-documents\/[0-9a-f-]+\/preview$/i.test(path)&&!(await enforceRateLimit(req,res,'admin_captain_document_preview',20,60*1000)))return;
+  if(method==='POST'&&/^\/v1\/admin\/captain-documents\/[0-9a-f-]+\/review$/i.test(path)&&!(await enforceRateLimit(req,res,'admin_captain_document_review',30,60*60*1000)))return;
   if(method==='POST'&&path==='/v1/auth/login'&&!(await enforceRateLimit(req,res,'login',10,15*60*1000)))return;
   if(method==='POST'&&path==='/v1/auth/register'&&!(await enforceRateLimit(req,res,'register',5,60*60*1000)))return;
   if(method==='POST'&&path==='/v1/partners/applications'&&!(await enforceRateLimit(req,res,'partner_application',5,60*60*1000)))return;
@@ -361,6 +383,74 @@ async function route(req,res) {
   if(method==='POST'&&storeReject){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const reason=clean(b.reason);if(reason.length<3||reason.length>500)return json(res,400,{error:'review_reason_required'});const store=await withTransaction(async c=>{const q=await c.query(`UPDATE marketplace_stores SET state='inactive' WHERE id=$1 AND state='pending' RETURNING id,name,state`,[storeReject[1]]);if(!q.rowCount)throw Object.assign(new Error('store_not_pending'),{status:409});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('marketplace',$1,$2,'store.rejected',$3)`,[q.rows[0].id,a.sub,JSON.stringify({reason})]);return q.rows[0];});return json(res,200,{store});}
   const actorState=path.match(/^\/v1\/admin\/actors\/([0-9a-f-]+)\/state$/i);
   if(method==='POST'&&actorState){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const next=clean(b.state);if(!['approved','active','suspended','inactive'].includes(next))return json(res,400,{error:'invalid_account_state'});const actor=await withTransaction(async c=>{const q=await c.query(`UPDATE actors SET state=$2,updated_at=now() WHERE id=$1 AND kind<>'admin' AND state IN ('approved','active','suspended','inactive') AND ((kind='customer' AND $2 IN ('active','suspended','inactive')) OR (kind IN ('courier','carrier','merchant') AND $2 IN ('approved','suspended','inactive')) OR (kind='captain' AND $2 IN ('suspended','inactive'))) RETURNING id,kind,display_name,state`,[actorState[1],next]);if(!q.rowCount)throw Object.assign(new Error('account_not_found_or_not_managed'),{status:404});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'account.state_changed',$3)`,[q.rows[0].id,a.sub,JSON.stringify({state:next})]);return q.rows[0];});return json(res,200,{actor});}
+  if(method==='POST'&&path==='/v1/captain/documents/upload-intent'){
+    const a=await needPendingCaptainAuth(req,res);if(!a)return;
+    const b=await body(req),type=clean(b.document_type),contentType=clean(b.content_type),size=Number(b.byte_size);
+    const {ALLOWED_TYPES,MAX_BYTES}=require('./document-storage');
+    if(!['identity_document','vehicle_document','driving_license'].includes(type)||!ALLOWED_TYPES.has(contentType)||!Number.isSafeInteger(size)||size<1||size>MAX_BYTES)return json(res,400,{error:'document_upload_constraints_invalid'});
+    const id=crypto.randomUUID(),objectKey=a.sub+'/'+type+'/'+crypto.randomUUID();
+    const signed=captainDocumentStorage().presignPut(objectKey,contentType,size);
+    const q=await pool.query(`INSERT INTO partner_documents(applicant_actor_id,document_type,object_key,expected_content_type,byte_size) VALUES($1,$2,$3,$4,$5) RETURNING id,document_type,expected_content_type,byte_size,state,created_at`,[a.sub,type,objectKey,contentType,size]);
+    return json(res,201,{document:q.rows[0],upload:{url:signed.url,method:'PUT',headers:signed.headers,expires_in_seconds:signed.expiresIn}});
+  }
+  const captainDocumentComplete=path.match(/^\/v1\/captain\/documents\/([0-9a-f-]+)\/complete$/i);
+  if(method==='POST'&&captainDocumentComplete){
+    const a=await needPendingCaptainAuth(req,res);if(!a)return;
+    const result=await withTransaction(async c=>{
+      const q=await c.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2 FOR UPDATE`,[captainDocumentComplete[1],a.sub]);
+      if(!q.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
+      const doc=q.rows[0];if(doc.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
+      const storage=captainDocumentStorage(),head=await storage.headObject(doc.object_key);
+      if(head.size!==Number(doc.byte_size)||head.contentType.split(';')[0].trim().toLowerCase()!==doc.expected_content_type)throw Object.assign(new Error('document_metadata_mismatch'),{status:400});
+      const file=await storage.readObject(doc.object_key);
+      const {matchesFileSignature,sha256}=require('./document-storage');
+      if(!matchesFileSignature(doc.expected_content_type,file.bytes))throw Object.assign(new Error('document_file_signature_invalid'),{status:400});
+      const digest=sha256(file.bytes);
+      const updated=await c.query(`UPDATE partner_documents SET state='submitted',checksum_sha256=$3,submitted_at=now(),updated_at=now() WHERE id=$1 AND applicant_actor_id=$2 AND state='upload_pending' RETURNING id,document_type,expected_content_type,byte_size,state,submitted_at`,[doc.id,a.sub,digest]);
+      if(!updated.rowCount)throw Object.assign(new Error('document_state_changed'),{status:409});
+      await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'captain.document_submitted',$3)`,[doc.id,a.sub,JSON.stringify({document_type:doc.document_type})]);
+      return updated.rows[0];
+    });
+    return json(res,200,{document:result});
+  }
+  if(method==='GET'&&path==='/v1/admin/captain-documents'){
+    const a=await needAuth(req,res,['admin']);if(!a)return;
+    const state=clean(url.searchParams.get('state')||'submitted');
+    if(!['submitted','verified','rejected'].includes(state))return json(res,400,{error:'invalid_document_state'});
+    const q=await pool.query(`SELECT d.id,d.applicant_actor_id,a.display_name,d.document_type,d.expected_content_type,d.byte_size,d.checksum_sha256,d.state,d.created_at,d.submitted_at,d.reviewed_at,d.rejection_reason FROM partner_documents d JOIN actors a ON a.id=d.applicant_actor_id WHERE d.state=$1 ORDER BY d.submitted_at ASC NULLS LAST LIMIT 100`,[state]);
+    return json(res,200,{documents:q.rows});
+  }
+  const captainDocumentPreview=path.match(/^\/v1\/admin\/captain-documents\/([0-9a-f-]+)\/preview$/i);
+  if(method==='GET'&&captainDocumentPreview){
+    const a=await needAuth(req,res,['admin']);if(!a)return;
+    const q=await pool.query(`SELECT object_key,state FROM partner_documents WHERE id=$1 AND state IN ('submitted','verified','rejected')`,[captainDocumentPreview[1]]);
+    if(!q.rowCount)return json(res,404,{error:'document_not_available'});
+    const signed=captainDocumentStorage().presignGet(q.rows[0].object_key);
+    return json(res,200,{preview:{url:signed.url,expires_in_seconds:signed.expiresIn}});
+  }
+  const captainDocumentReview=path.match(/^\/v1\/admin\/captain-documents\/([0-9a-f-]+)\/review$/i);
+  if(method==='POST'&&captainDocumentReview){
+    const a=await needAuth(req,res,['admin']);if(!a)return;
+    const b=await body(req),decision=clean(b.decision),reason=clean(b.reason);
+    if(!['verified','rejected'].includes(decision)||(decision==='rejected'&&(reason.length<3||reason.length>500))||(decision==='verified'&&reason))return json(res,400,{error:'invalid_document_review'});
+    const result=await withTransaction(async c=>{
+      const q=await c.query(`SELECT d.id,d.applicant_actor_id,d.document_type,d.state,a.kind,a.state AS applicant_state FROM partner_documents d JOIN actors a ON a.id=d.applicant_actor_id WHERE d.id=$1 FOR UPDATE OF d,a`,[captainDocumentReview[1]]);
+      if(!q.rowCount||q.rows[0].kind!=='captain')throw Object.assign(new Error('document_not_found'),{status:404});
+      const doc=q.rows[0];if(doc.state!=='submitted')throw Object.assign(new Error('document_not_submitted'),{status:409});
+      const updated=await c.query(`UPDATE partner_documents SET state=$2,reviewed_at=now(),reviewer_actor_id=$3,rejection_reason=$4,updated_at=now() WHERE id=$1 AND state='submitted' RETURNING id,document_type,state,reviewed_at,rejection_reason`,[doc.id,decision,a.sub,decision==='rejected'?reason:null]);
+      await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,$3,$4)`,[doc.applicant_actor_id,a.sub,'captain.document_'+decision,JSON.stringify({document_id:doc.id,document_type:doc.document_type,reason:decision==='rejected'?reason:undefined})]);
+      let approved=false;
+      if(decision==='verified'&&doc.applicant_state==='pending'){
+        const required=await c.query(`SELECT count(DISTINCT document_type)::int AS count FROM partner_documents WHERE applicant_actor_id=$1 AND state='verified' AND document_type IN ('identity_document','vehicle_document')`,[doc.applicant_actor_id]);
+        if(required.rows[0].count===2){
+          const actor=await c.query(`UPDATE actors SET state='approved',updated_at=now() WHERE id=$1 AND kind='captain' AND state='pending' RETURNING id,kind,state`,[doc.applicant_actor_id]);
+          if(actor.rowCount){approved=true;await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'partner.approved',$3)`,[actor.rows[0].id,a.sub,JSON.stringify({kind:'captain',document_verification:true})]);}
+        }
+      }
+      return {document:updated.rows[0],captain_approved:approved};
+    });
+    return json(res,200,result);
+  }
   const actorApproval=path.match(/^\/v1\/admin\/actors\/([0-9a-f-]+)\/approve$/i);
   if(method==='POST' && actorApproval){const a=await needAuth(req,res,['admin']);if(!a)return;const actor=await withTransaction(async c=>{const pending=await c.query(`SELECT id,kind FROM actors WHERE id=$1 AND state='pending' AND kind IN ('captain','courier','carrier','merchant') FOR UPDATE`,[actorApproval[1]]);if(!pending.rowCount)throw Object.assign(new Error('application_not_pending'),{status:409});if(pending.rows[0].kind==='captain')throw Object.assign(new Error('captain_document_verification_not_available'),{status:409});const q=await c.query(`UPDATE actors SET state='approved',updated_at=now() WHERE id=$1 AND state='pending' RETURNING id,kind,display_name,state`,[actorApproval[1]]);if(!q.rowCount)throw Object.assign(new Error('application_not_pending'),{status:409});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'partner.approved',$3)`,[q.rows[0].id,a.sub,JSON.stringify({kind:q.rows[0].kind})]);return q.rows[0];});return json(res,200,{actor});}
   const storeApproval=path.match(/^\/v1\/admin\/marketplace\/stores\/([0-9a-f-]+)\/approve$/i);

@@ -47,7 +47,18 @@ function createDocumentStorage(env=process.env,fetchImpl=globalThis.fetch){
   presignPut(key,contentType,byteSize){if(!ALLOWED_TYPES.has(contentType)||!Number.isInteger(byteSize)||byteSize<1||byteSize>MAX_BYTES)throw Object.assign(new Error('document_upload_constraints_invalid'),{status:400});return presign('PUT',key,{contentType});},
   presignGet(key){return presign('GET',key,{expires:60});},
   async headObject(key){const r=await signedRead('HEAD',key);if(!r.ok)throw Object.assign(new Error(r.status===404?'document_object_missing':'document_storage_unavailable'),{status:r.status===404?409:503});return {size:Number(r.headers.get('content-length')),contentType:r.headers.get('content-type')||''};},
-  async readPrefix(key){const r=await signedRead('GET',key,'bytes=0-15');if(!r.ok&&r.status!==206)throw Object.assign(new Error('document_storage_unavailable'),{status:503});return Buffer.from(await r.arrayBuffer()).subarray(0,16);}
+  async readPrefix(key){const r=await signedRead('GET',key,'bytes=0-15');if(!r.ok&&r.status!==206)throw Object.assign(new Error('document_storage_unavailable'),{status:503});return Buffer.from(await r.arrayBuffer()).subarray(0,16);},
+  async readObject(key, maxBytes=MAX_BYTES) {
+    const head=await this.headObject(key);
+    if(!Number.isInteger(head.size)||head.size<1||head.size>maxBytes)throw Object.assign(new Error('document_size_mismatch'),{status:400});
+    const response=await signedRead('GET',key);
+    if(!response.ok)throw Object.assign(new Error('document_storage_unavailable'),{status:503});
+    const declared=Number(response.headers.get('content-length'));
+    if(Number.isFinite(declared)&&declared!==head.size)throw Object.assign(new Error('document_size_mismatch'),{status:400});
+    const bytes=Buffer.from(await response.arrayBuffer());
+    if(bytes.length!==head.size||bytes.length>maxBytes)throw Object.assign(new Error('document_size_mismatch'),{status:400});
+    return {bytes,contentType:head.contentType,size:head.size};
+  },
  });
 }
 function matchesFileSignature(type,bytes){
@@ -57,4 +68,4 @@ function matchesFileSignature(type,bytes){
  if(type==='image/png')return bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
  return false;
 }
-module.exports={createDocumentStorage,loadConfig,matchesFileSignature,ALLOWED_TYPES,MAX_BYTES};
+module.exports={createDocumentStorage,loadConfig,matchesFileSignature,ALLOWED_TYPES,MAX_BYTES,sha256};
