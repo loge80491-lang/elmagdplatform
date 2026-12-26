@@ -145,7 +145,7 @@ jobs:
           server = Path('src/server.js')
           server_text = server.read_text()
           route_old = "const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
-          route_new = "const diag=await pool.query('SELECT current_user,session_user,current_database(),current_schema(),current_setting(\\'row_security\\') row_security,(SELECT json_build_object(\\'id\\',id,\\'state\\',state,\\'captain_id\\',captain_id) FROM mobility_trips WHERE id=$1) trip,(SELECT json_build_object(\\'id\\',id,\\'kind\\',kind,\\'state\\') FROM actors WHERE id=$2) captain',[accept[1],a.sub]);console.log(\\'[API ACCEPT DB PRECHECK]\\',JSON.stringify(diag.rows[0]));const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
+          route_new = """const diag=await pool.query("SELECT current_user,session_user,current_database(),current_schema(),current_setting('row_security') AS row_security,(SELECT json_build_object('id',id,'state',state,'captain_id',captain_id) FROM mobility_trips WHERE id=$1) AS trip,(SELECT json_build_object('id',id,'kind',kind,'state') FROM actors WHERE id=$2) AS captain",[accept[1],a.sub]);console.log('[API ACCEPT DB PRECHECK]',JSON.stringify(diag.rows[0]));const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"""
           if route_old not in server_text:
               raise SystemExit('Could not locate acceptance SQL call; refusing to patch')
           server.write_text(server_text.replace(route_old, route_new, 1))
