@@ -48,6 +48,24 @@ async function accrueCommissionSafely(client, serviceCode, recordId) {
 }
 
 
+
+let mobilityGeocodeQueue=Promise.resolve(),mobilityGeocodeLastRequestAt=0;
+async function mobilityGeocode(query){
+  const task=mobilityGeocodeQueue.then(async()=>{
+    const wait=Math.max(0,1000-(Date.now()-mobilityGeocodeLastRequestAt));
+    if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+    mobilityGeocodeLastRequestAt=Date.now();
+    const target=new URL('https://nominatim.openstreetmap.org/search');
+    target.searchParams.set('format','jsonv2');target.searchParams.set('limit','5');target.searchParams.set('countrycodes','eg');target.searchParams.set('accept-language','ar');target.searchParams.set('q',query);
+    let response;try{response=await fetch(target,{headers:{accept:'application/json','user-agent':'ElmagdegPlatform/1.0 (address search)'},signal:AbortSignal.timeout(8000)});}catch{throw Object.assign(new Error('geocoding_provider_unavailable'),{status:503});}
+    if(!response.ok)throw Object.assign(new Error('geocoding_provider_unavailable'),{status:503});
+    let rows;try{rows=await response.json();}catch{throw Object.assign(new Error('geocoding_provider_invalid_response'),{status:503});}
+    return (Array.isArray(rows)?rows:[]).slice(0,5).map(x=>({latitude:Number(x.lat),longitude:Number(x.lon),display_name:String(x.display_name||'')})).filter(x=>Number.isFinite(x.latitude)&&x.latitude>=-90&&x.latitude<=90&&Number.isFinite(x.longitude)&&x.longitude>=-180&&x.longitude<=180&&x.display_name);
+  });
+  mobilityGeocodeQueue=task.then(()=>undefined,()=>undefined);
+  return task;
+}
+
 async function mobilityRouteQuote(pickup,destination) {
   const base=process.env.OSRM_BASE_URL;
   if(!base)throw Object.assign(new Error('routing_provider_not_configured'),{status:503});
@@ -62,7 +80,7 @@ async function mobilityRouteQuote(pickup,destination) {
   if(!['https:','http:'].includes(baseUrl.protocol)||baseUrl.username||baseUrl.password||baseUrl.search||baseUrl.hash||(baseUrl.protocol==='http:'&&!['localhost','127.0.0.1','::1'].includes(baseUrl.hostname)))
     throw Object.assign(new Error('routing_provider_configuration_invalid'),{status:503});
   baseUrl.pathname=baseUrl.pathname.replace(/\/$/,'');
-  const routeUrl=new URL(`${baseUrl.toString().replace(/\/$/,'')}/route/v1/driving/${pickupLng},${pickupLat};${destinationLng},${destinationLat}?overview=false&alternatives=false&steps=false`);
+  const routeUrl=new URL(`${baseUrl.toString().replace(/\/$/,'')}/route/v1/driving/${pickupLng},${pickupLat};${destinationLng},${destinationLat}?overview=full&geometries=geojson&alternatives=false&steps=false`);
   let response;
   try{response=await fetch(routeUrl,{headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});}
   catch{throw Object.assign(new Error('routing_provider_unavailable'),{status:503});}
@@ -77,7 +95,8 @@ async function mobilityRouteQuote(pickup,destination) {
   const p=setting.rows[0];
   const raw=Number(p.base_fare)+(distance/1000)*Number(p.per_km)+(duration/60)*Number(p.per_minute);
   const fare=Math.round(Math.max(Number(p.minimum_fare),raw)*100)/100;
-  return {distance_meters:Math.round(distance),duration_seconds:Math.round(duration),fare_amount:fare,currency:p.currency,pricing_updated_at:p.updated_at};
+  const geometry=route?.geometry;if(!geometry||geometry.type!=='LineString'||!Array.isArray(geometry.coordinates)||geometry.coordinates.length<2||geometry.coordinates.some(pair=>!Array.isArray(pair)||pair.length<2||!pair.slice(0,2).every(Number.isFinite)))throw Object.assign(new Error('route_geometry_invalid'),{status:503});
+  return {distance_meters:Math.round(distance),duration_seconds:Math.round(duration),fare_amount:fare,currency:p.currency,pricing_updated_at:p.updated_at,route_geometry:geometry};
 }
 
 
@@ -304,6 +323,7 @@ async function route(req,res) {
   if(method==='POST'&&setTripFare){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const amount=Number(b.amount);const currency=clean(b.currency||'EGP').toUpperCase();if(!Number.isFinite(amount)||amount<=0||amount>9999999999.99||!['EGP'].includes(currency))return json(res,400,{error:'invalid_trip_fare'});const trip=await withTransaction(async c=>{const old=await c.query(`SELECT id,fare_amount,currency FROM mobility_trips WHERE id=$1 AND state IN ('requested','offered') FOR UPDATE`,[setTripFare[1]]);if(!old.rowCount)throw Object.assign(new Error('trip_not_open_for_fare_override'),{status:409});const q=await c.query(`UPDATE mobility_trips SET fare_amount=$2,currency=$3,updated_at=now() WHERE id=$1 RETURNING id,fare_amount,currency,state,updated_at`,[setTripFare[1],amount,currency]);await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('mobility',$1,$2,'trip.fare_overridden',$3)`,[q.rows[0].id,a.sub,JSON.stringify({previous_fare:old.rows[0].fare_amount,fare_amount:q.rows[0].fare_amount,currency:q.rows[0].currency})]);return q.rows[0];});return json(res,200,{trip});}
   if(method==='GET'&&path==='/v1/admin/mobility/pricing'){const a=await needAuth(req,res,['admin']);if(!a)return;const q=await pool.query('SELECT base_fare,per_km,per_minute,minimum_fare,currency,updated_at FROM mobility_fare_settings WHERE id=1');return json(res,200,{settings:q.rows[0]||null});}
   if(method==='POST'&&path==='/v1/admin/mobility/pricing'){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const baseFare=Number(b.base_fare),perKm=Number(b.per_km),perMinute=Number(b.per_minute),minimum=Number(b.minimum_fare);if(![baseFare,perKm,perMinute,minimum].every(Number.isFinite)||[baseFare,perKm,perMinute,minimum].some(x=>x<0||x>1000000)||minimum<=0)return json(res,400,{error:'invalid_mobility_fare_settings'});const q=await pool.query(`INSERT INTO mobility_fare_settings(id,base_fare,per_km,per_minute,minimum_fare,currency,updated_by,updated_at) VALUES(1,$1,$2,$3,$4,'EGP',$5,now()) ON CONFLICT(id) DO UPDATE SET base_fare=EXCLUDED.base_fare,per_km=EXCLUDED.per_km,per_minute=EXCLUDED.per_minute,minimum_fare=EXCLUDED.minimum_fare,currency='EGP',updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING base_fare,per_km,per_minute,minimum_fare,currency,updated_at`,[baseFare,perKm,perMinute,minimum,a.sub]);await pool.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'mobility.pricing_updated',$3)`,[a.sub,a.sub,JSON.stringify(q.rows[0])]);return json(res,200,{settings:q.rows[0]});}
+  if(method==='GET'&&path==='/v1/mobility/geocode'){const a=await needAuth(req,res,['customer']);if(!a)return;if(!(await enforceRateLimit(req,res,'mobility_geocode',5,60*1000)))return;const query=clean(url.searchParams.get('q'));if(query.length<3||query.length>160)return json(res,400,{error:'geocode_query_length_invalid'});const places=await mobilityGeocode(query);return json(res,200,{places,provider:'OpenStreetMap Nominatim'});}
   if(method==='GET'&&path==='/v1/mobility/estimate'){const a=await needAuth(req,res,['customer']);if(!a)return;if(!(await enforceRateLimit(req,res,'mobility_estimate',20,60*1000)))return;const pickup={latitude:url.searchParams.get('pickup_latitude'),longitude:url.searchParams.get('pickup_longitude')},destination={latitude:url.searchParams.get('destination_latitude'),longitude:url.searchParams.get('destination_longitude')};const quote=await mobilityRouteQuote(pickup,destination);return json(res,200,{quote});}
   if(method==='GET'&&path==='/v1/admin/mobility/captains/online'){const a=await needAuth(req,res,['admin']);if(!a)return;const q=await pool.query(`SELECT a.id,a.display_name,a.phone_e164,p.latitude,p.longitude,p.last_seen_at,active.id AS active_trip_id FROM mobility_captain_presence p JOIN actors a ON a.id=p.captain_id AND a.kind='captain' AND a.state='approved' LEFT JOIN LATERAL (SELECT t.id FROM mobility_trips t WHERE t.captain_id=a.id AND t.state IN ('accepted','arriving','in_progress') ORDER BY t.updated_at DESC LIMIT 1) active ON true WHERE p.is_online=true AND p.last_seen_at>now()-interval '90 seconds' ORDER BY p.last_seen_at DESC LIMIT 300`);return json(res,200,{captains:q.rows});}
   if(method==='GET' && path==='/v1/admin/commission-ledger'){const a=await needAuth(req,res,['admin']);if(!a)return;const service=clean(url.searchParams.get('service_code'));if(service&&!['mobility','carrier_delivery','marketplace'].includes(service))return json(res,400,{error:'invalid_service_code'});const limit=Math.min(200,Math.max(1,Number.parseInt(url.searchParams.get('limit')||'100',10)||100));const offset=Math.max(0,Number.parseInt(url.searchParams.get('offset')||'0',10)||0);const q=await pool.query(`SELECT id,service_code,source_record_id,gross_amount,commission_rate,commission_amount,provider_net_amount,currency,settlement_state,created_at FROM commission_ledger WHERE ($1='' OR service_code=$1) ORDER BY created_at DESC LIMIT $2 OFFSET $3`,[service,limit,offset]);return json(res,200,{entries:q.rows,limit,offset});}
