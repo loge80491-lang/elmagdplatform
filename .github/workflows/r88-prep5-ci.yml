@@ -70,6 +70,7 @@ jobs:
           probe = "const diag=await pool.query('SELECT current_database() AS db,current_user AS db_user,t.id,t.state,t.captain_id,a.id AS actor_id,a.kind,a.state AS actor_state FROM mobility_trips t CROSS JOIN actors a WHERE t.id=$1 AND a.id=$2',[accept[1],a.sub]);console.error('API_ACCEPT_ROUTE_DIAG',JSON.stringify(diag.rows[0]||null));" + route
           if route not in api: raise SystemExit('API accept route anchor missing')
           api = api.replace(route, probe, 1)
+          api = api.replace(route, "const q=await pool.query('SELECT * FROM accept_mobility_trip($1,$2)',[accept[1],a.sub]);", 1)
           server.write_text(api)
           test_file = Path('tests/postgres.integration.test.js')
           test_src = test_file.read_text().replace("stdio:'ignore'", "stdio:'inherit'")
