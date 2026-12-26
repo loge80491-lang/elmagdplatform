@@ -113,6 +113,7 @@ async function route(req,res) {
       ON CONFLICT(captain_id) DO UPDATE SET is_online=EXCLUDED.is_online,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,last_seen_at=now(),updated_at=now()
       RETURNING captain_id,is_online,latitude,longitude,last_seen_at`,[a.sub,online,lat,lng]);
     if(online){
+      await pool.query('SELECT dispatch_expired_mobility_offers()');
       const pending=await pool.query(`SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested' ORDER BY created_at ASC`);
       for(const trip of pending.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[trip.id]);
     }else{
