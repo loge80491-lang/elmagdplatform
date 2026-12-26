@@ -54,7 +54,7 @@ jobs:
           archive="Elmagd-Platform-Admin-Console-R90.zip"
           expected="3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36"
           test -s "$archive"
-          printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
+          printf '%s  %s\\n' "$expected" "$archive" | sha256sum --check -
 
       - name: Extract and locate backend
         id: release
@@ -69,6 +69,16 @@ jobs:
           root="$(dirname "$backend")"
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "root=$root" >> "$GITHUB_OUTPUT"
+
+      - name: Inspect registration integration context
+        working-directory: ${{ steps.release.outputs.backend }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== PostgreSQL integration test ==="
+          nl -ba tests/postgres.integration.test.js | sed -n '1,100p'
+          echo "=== Registration-related source locations ==="
+          grep -RniE 'register|registration|already_exists|duplicate|/auth' src --include='*.js' | head -100 || true
 
       - name: Run syntax, unit, migration-plan and release checks (before optional driver install)
         working-directory: ${{ steps.release.outputs.backend }}
