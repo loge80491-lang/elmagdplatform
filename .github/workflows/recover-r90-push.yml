@@ -1,0 +1,27 @@
+name: Recover R90 archive (isolated branch)
+on:
+  push:
+    branches:
+      - recovery/r90-bridge-20261226
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out recovery branch
+        uses: actions/checkout@v4
+      - name: Verify R90 archive and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Elmagd-Platform-Admin-Console-R90.zip
+          printf '%s  %s\n' '3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36' 'Elmagd-Platform-Admin-Console-R90.zip' | sha256sum -c -
+          unzip -t Elmagd-Platform-Admin-Console-R90.zip
+      - name: Upload R90 recovery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Elmagd-Platform-Admin-Console-R90-recovery
+          path: Elmagd-Platform-Admin-Console-R90.zip
+          if-no-files-found: error
+          retention-days: 7
