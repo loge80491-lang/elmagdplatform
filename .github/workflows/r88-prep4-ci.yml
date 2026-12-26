@@ -1,0 +1,57 @@
+name: R88 PREP4 CI
+on:
+  push:
+    branches:
+      - release/r88-prep4-20261226
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: elmagd
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: elmagd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd -d elmagd_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://elmagd:ci-only-password@localhost:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd:ci-only-password@localhost:5432/elmagd_test
+      JWT_SECRET: ci-only-secret-at-least-32-characters-long
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract PREP4 release archive
+        run: |
+          mkdir -p .ci-source
+          unzip -q Elmagd-Platform-Admin-Console-R88-HF1-DEPLOY-PREP4.zip -d .ci-source
+      - name: Install API dependencies
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: npm install --no-audit --no-fund
+      - name: Syntax checks
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: npm run check
+      - name: Apply migrations to disposable CI database
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: npm run migrate
+      - name: Unit and PostgreSQL integration tests
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: npm test
+      - name: Release checks
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: npm run release-check
+      - name: Migration plan
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: npm run migrate:plan
