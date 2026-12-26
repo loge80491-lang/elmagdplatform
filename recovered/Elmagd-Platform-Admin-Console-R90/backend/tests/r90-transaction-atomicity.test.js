@@ -10,12 +10,17 @@ test('transaction helper always commits successful work and rolls back failed wo
   assert.match(src,/async function withTransaction\(work\)[\s\S]*?BEGIN[\s\S]*?await work\(client\)[\s\S]*?COMMIT[\s\S]*?ROLLBACK[\s\S]*?client\.release\(\)/);
 });
 
-test('mobility state, event and commission share one transaction',()=>{
-  const r=routeBetween("if(method==='POST' && tripStatus)","const accept=");
-  assert.match(r,/withTransaction\(async c=>/);
-  assert.match(r,/c\.query\(`UPDATE mobility_trips/);
-  assert.match(r,/c\.query\(`INSERT INTO service_events/);
-  assert.match(r,/accrueCommissionSafely\(c,'mobility'/);
+test('mobility completion and cash receipt settlement are separately atomic',()=>{
+  const status=routeBetween("if(method==='POST' && tripStatus)","const accept=");
+  const receipt=routeBetween("if(method==='POST'&&cashReceived)","const tripRating=");
+  assert.match(status,/withTransaction\(async c=>/);
+  assert.match(status,/c\.query\(`UPDATE mobility_trips/);
+  assert.match(status,/c\.query\(`INSERT INTO service_events/);
+  assert.doesNotMatch(status,/accrueCommissionSafely/);
+  assert.match(receipt,/withTransaction\(async c=>/);
+  assert.match(receipt,/UPDATE mobility_trips SET payment_state='paid'/);
+  assert.match(receipt,/INSERT INTO service_events/);
+  assert.match(receipt,/accrueCommissionSafely\(c,'mobility'/);
 });
 
 test('marketplace order state, event and commission share one transaction',()=>{
