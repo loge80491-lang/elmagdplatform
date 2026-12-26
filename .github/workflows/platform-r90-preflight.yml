@@ -126,6 +126,11 @@ jobs:
           if marker not in s:
               raise SystemExit('Could not locate strict-mode marker; refusing to patch')
           s = s.replace(marker, marker + trace, 1)
+          probe = "const trip=(await tripRes.json()).trip;"
+          probe_new = "const trip=(await tripRes.json()).trip;const tripState=await pool.query('SELECT id,state,captain_id,customer_id FROM mobility_trips WHERE id=$1',[trip.id]);const captainState=await pool.query('SELECT id,kind,state FROM actors WHERE id=$1',[captain.actor.id]);console.log('[TRIP ACCEPT PRECHECK]',JSON.stringify({trip:tripState.rows[0],captain:captainState.rows[0]}));"
+          if probe not in s:
+              raise SystemExit('Could not locate trip pre-accept point; refusing to patch')
+          s = s.replace(probe, probe_new, 1)
           old = "assert.equal((await live.json()).status,'alive')"
           new = """const liveText=await live.text();console.log('[HTTP RESPONSE] GET /health/live',JSON.stringify({status:live.status,contentType:live.headers.get('content-type'),body:liveText.slice(0,1200)}));assert.match(live.headers.get('content-type')||'',/application\\/json/i,'/health/live must return JSON');const liveData=JSON.parse(liveText);assert.equal(liveData.status,'alive')"""
           if old not in s:
