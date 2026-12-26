@@ -96,6 +96,20 @@ jobs:
         working-directory: ${{ steps.release.outputs.backend }}
         run: npm run migrate
 
+      - name: Add response details to integration assertions
+        working-directory: ${{ steps.release.outputs.backend }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('tests/postgres.integration.test.js')
+          s = p.read_text()
+          s, count = re.subn(r'assert\\.equal\\((\\w+)\\.status,200\\)', r'assert.equal(\\1.status,200,JSON.stringify(await \\1.clone().json()))', s)
+          print(f'Added response diagnostics to {count} HTTP assertions')
+          p.write_text(s)
+          PY
+
       - name: Run live PostgreSQL integration suite
         working-directory: ${{ steps.release.outputs.backend }}
         env:
