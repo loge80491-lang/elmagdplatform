@@ -4,8 +4,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const src=fs.readFileSync(require('node:path').join(__dirname,'../src/server.js'),'utf8');
 
-test('mobility completion attempts ledger accrual only after completed state',()=>{
-  assert.match(src,/next==='completed'\?await accrueCommissionSafely\(c,'mobility'/);
+test('mobility commission accrues only after confirmed cash receipt',()=>{
+  assert.match(src,/accrueCommissionSafely\(c,'mobility',cashReceived\[1\]\)/);const status=src.slice(src.indexOf("if(method==='POST' && tripStatus)"),src.indexOf('const accept='));assert.doesNotMatch(status,/accrueCommissionSafely/);
 });
 
 test('carrier and marketplace delivery attempt service-specific accrual',()=>{
