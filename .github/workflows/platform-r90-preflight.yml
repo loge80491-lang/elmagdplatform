@@ -102,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "=== Trip acceptance implementation and database function ==="
-          grep -RniE 'accept_mobility_trip|trip_unavailable|mobility/trips/.*/accept|/accept|conflict' src migrations --include='*.js' --include='*.sql' | head -260 || true
+          grep -RniE 'CREATE( OR REPLACE)? FUNCTION accept_mobility_trip|trip_unavailable|accept_mobility_trip' . --include='*.js' --include='*.sql' --exclude-dir=node_modules | head -240 || true
           echo "=== API server route and error handling ==="
           sed -n '1,240p' src/server.js
           python3 - <<'PY'
