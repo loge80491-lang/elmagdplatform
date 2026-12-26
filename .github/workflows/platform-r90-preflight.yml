@@ -86,14 +86,7 @@ jobs:
               if os.path.exists(temp_name): os.unlink(temp_name)
               raise
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          workflow = Path('.github/workflows/platform-r90-preflight.yml')
-          content = workflow.read_text()
-          original = '3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36'
-          if original in content:
-              content = content.replace(original, digest)
-              workflow.write_text(content)
-          elif digest not in content:
-              raise SystemExit('Archive checksum is neither original nor already updated')
+          Path('.r90-archive.sha256').write_text(digest + '\\n')
           print(f'R90 archive patched={changed}; SHA256={digest}')
           PY
 
@@ -102,16 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="Elmagd-Platform-Admin-Console-R90.zip"
-          expected="$(python3 - <<'PY'
-          from pathlib import Path
-          import re
-          text = Path('.github/workflows/platform-r90-preflight.yml').read_text()
-          match = re.search(r'expected="([0-9a-f]{64})"', text)
-          if not match:
-              raise SystemExit('Expected archive checksum not found in workflow')
-          print(match.group(1))
-          PY
-          )"
+          expected="$(cat .r90-archive.sha256)"
           test -s "$archive"
           printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
 
@@ -229,7 +213,7 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Elmagd-Platform-Admin-Console-R90.zip .github/workflows/platform-r90-preflight.yml
+          git add Elmagd-Platform-Admin-Console-R90.zip .github/workflows/platform-r90-preflight.yml .r90-archive.sha256
           if git diff --cached --quiet; then
             echo 'No archive/workflow changes to commit.'
           else
