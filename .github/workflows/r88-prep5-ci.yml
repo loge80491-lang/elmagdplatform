@@ -51,6 +51,20 @@ jobs:
       - name: Apply migrations to disposable CI database
         working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
         run: npm run migrate
+      - name: Diagnose trip acceptance integration failure
+        working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('tests/postgres.integration.test.js')
+          s = p.read_text()
+          needle = "const acceptedTrip=await request("
+          inject = "const preAccept=await pool.query(\`SELECT t.state AS trip_state,t.captain_id,a.kind AS captain_kind,a.state AS captain_state FROM mobility_trips t JOIN actors a ON a.id=$2 WHERE t.id=$1\`,[trip.id,captain.actor.id]);console.log('PRE_ACCEPT_DIAGNOSTIC',JSON.stringify(preAccept.rows[0]));const acceptedTrip=await request("
+          if needle not in s: raise SystemExit('diagnostic insertion point not found')
+          s = s.replace(needle, inject, 1)
+          s = s.replace("assert.equal(acceptedTrip.status,200);", "assert.equal(acceptedTrip.status,200,await acceptedTrip.clone().text());", 1)
+          p.write_text(s)
+          PY
       - name: Unit and PostgreSQL integration tests
         working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
         run: npm test
