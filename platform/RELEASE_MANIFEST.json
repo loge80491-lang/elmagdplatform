@@ -1,0 +1,57 @@
+{
+  "product": "Elmagd Platform",
+  "release": "R88",
+  "artifact": "Elmagd-Platform-Admin-Console-R88.zip",
+  "architecture": "Standalone Node.js API + PostgreSQL + responsive web portals",
+  "entry_points": [
+    "/",
+    "/admin",
+    "/portal",
+    "/track",
+    "/health/live",
+    "/health/ready"
+  ],
+  "database_migrations": [
+    "schema.sql",
+    "002_atomic_workflows.sql",
+    "003_api_foundation.sql",
+    "004_operations_and_audit.sql",
+    "005_mobility_lifecycle.sql",
+    "006_marketplace_catalog.sql",
+    "007_mobility_location.sql",
+    "008_platform_projects.sql",
+    "009_append_only_audit.sql",
+    "010_actor_token_version.sql",
+    "011_trip_location_retention.sql",
+    "012_project_quotes.sql",
+    "013_shared_rate_limits.sql"
+  ],
+  "deployment": "Software package only; no deployment performed; verified PostgreSQL staging database required before production approval",
+  "production_status": "not_deployed",
+  "release_notes": "R88_RELEASE_NOTES.md",
+  "security_notes": [
+    "Client-supplied X-Forwarded-For and related headers are not used for rate-limit identity",
+    "Rate-limit identity uses the TCP peer address until the deployed ingress chain can be verified",
+    "Behind a shared reverse proxy, clients may share a rate-limit bucket; this limitation is documented and not hidden",
+    "Migration execution requires explicit host and database-name confirmation matching DATABASE_URL before any database connection is opened",
+    "Migration destination confirmation includes hostname, port, and database name",
+    "Remote PostgreSQL migrations are blocked unless PGSSLMODE=require or verify-full; TLS certificate validation remains enabled",
+    "API PostgreSQL connections now fail closed for remote hosts unless PGSSLMODE=require or verify-full; TLS certificate validation remains enabled. Loopback-only development may use disable.",
+    "Migration runner reuses the same databaseSslConfig policy as API startup, including loopback development behavior, to prevent TLS configuration drift.",
+    "Admin provisioning now uses the shared databaseSslConfig policy and validates remote TLS before loading the PostgreSQL driver.",
+    "Migration runner bounds PostgreSQL connection acquisition to five seconds and always closes the pool, including when client acquisition fails."
+  ],
+  "operations_notes": [
+    "Backup archives are written to a temporary file and validated with pg_restore --list before promotion",
+    "Restore requires a matching SHA-256 sidecar and archive validation before stopping the API",
+    "Restore attempts to restart the API if the restore operation fails after shutdown",
+    "Backup SHA-256 sidecar records the final archive basename, not the temporary filename",
+    "Backup checksum sidecar is promoted before the final dump to avoid exposing an archive without its checksum",
+    "Destructive restore requires explicit confirmation of Compose database host, port, and database name.",
+    "A reusable non-destructive verifier checks backup checksum and PostgreSQL archive readability before restore shutdown.",
+    "Backup verifier requires a single SHA-256 sidecar entry bound to the selected backup basename and hashes the selected file bytes directly.",
+    "A read-only backup audit command inventories every elmagd-*.dump archive and validates its checksum sidecar and PostgreSQL archive readability; it reports aggregate verified/failed counts and exits nonzero on any invalid archive. Optional --strict-empty mode exits with status 3 when no backup archives exist, for scheduled monitoring that must detect missing backups.",
+    "Backup audit CLI accepts --strict-empty before or after the optional directory; duplicate flags, unknown long options, and multiple directory arguments are rejected.",
+    "Backup verification copies the selected archive to a private temporary snapshot, then checks its SHA-256 and PostgreSQL archive readability against that same snapshot to prevent source-file changes between checks."
+  ]
+}

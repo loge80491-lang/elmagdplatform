@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..','..');const docker=fs.readFileSync(path.join(root,'backend/Dockerfile'),'utf8');const pkg=JSON.parse(fs.readFileSync(path.join(root,'backend/package.json'),'utf8'));const guide=fs.readFileSync(path.join(root,'README_R26.md'),'utf8');
+test('container image includes SQL schema and migrations required by migrate.js',()=>{assert.match(docker,/COPY \*\.sql \.\//);});
+test('syntax check covers backend scripts and browser assets',()=>{for(const f of ['scripts/migrate.js','scripts/provision-admin.js','public/admin-live.js','public/portal.js','public/track.js'])assert.ok(pkg.scripts.check.includes(f));});
+test('deployment guide documents one-off admin provisioning command',()=>{assert.match(guide,/provision-admin\.js/);});

@@ -1,0 +1,3 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
+test('open mobility trip queue is admin-only and bounded',()=>{assert.match(src,/admin\/mobility\/trips\/open.*needAuth\(req,res,\['admin'\]\)/s);assert.match(src,/state IN \('requested','offered'\)[\s\S]{0,100}LIMIT 200/);});
+test('admin UI displays open trips and offers trip ID suggestions',()=>{assert.match(ui,/admin\/mobility\/trips\/open/);assert.match(ui,/openTrips/);assert.match(ui,/openTripIds/);});

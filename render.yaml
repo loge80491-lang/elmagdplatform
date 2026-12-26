@@ -1,0 +1,19 @@
+# Render Blueprint: API web service only.
+# PostgreSQL is intentionally not provisioned by this file.
+services:
+  - type: web
+    name: elmagd-platform-api
+    runtime: node
+    plan: free
+    rootDir: platform/backend
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health/live
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PGSSLMODE
+        sync: false
+        value: "require"

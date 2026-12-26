@@ -1,0 +1,3 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const ui=fs.readFileSync(path.join(__dirname,'../public/admin-live.js'),'utf8');const src=fs.readFileSync(path.join(__dirname,'../src/server.js'),'utf8');
+test('admin project dashboard renders state selector and save action',()=>{assert.match(ui,/data-project-state/);assert.match(ui,/data-project-update/);});
+test('project status action calls protected admin endpoint',()=>{assert.match(ui,/admin\/projects\/.*\/state/);assert.match(src,/needAuth\(req,res,\['admin'\]\)/);});

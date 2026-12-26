@@ -1,0 +1,2 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'postgres.integration.test.js'),'utf8');
+test('PostgreSQL suite launches real API and tests registration/login/suspension',()=>{assert.match(src,/spawn\(process\.execPath/);assert.match(src,/\/v1\/auth\/register/);assert.match(src,/\/v1\/auth\/login/);assert.match(src,/state='suspended'/);assert.match(src,/account_inactive/);});

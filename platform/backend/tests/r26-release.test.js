@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..','..');
+test('CI workflow runs syntax checks, tests, and Docker build',()=>{const y=fs.readFileSync(path.join(root,'.github/workflows/ci.yml'),'utf8');assert.match(y,/npm run release-check/);assert.match(y,/docker build/);});
+test('deployment docs identify admin, portal, and tracking routes',()=>{const r=fs.readFileSync(path.join(root,'README_R26.md'),'utf8');assert.match(r,/\/admin/);assert.match(r,/\/portal/);assert.match(r,/\/track/);});
+test('security operations checklist covers TLS, secrets, backups, and rate limits',()=>{const s=fs.readFileSync(path.join(root,'SECURITY_OPERATIONS.md'),'utf8');assert.match(s,/HTTPS/);assert.match(s,/JWT_SECRET/);assert.match(s,/backups/);assert.match(s,/rate limiting/);});

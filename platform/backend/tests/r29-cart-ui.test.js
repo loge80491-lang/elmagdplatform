@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ui=fs.readFileSync(require('node:path').join(__dirname,'../public/portal.js'),'utf8');
+test('customer portal supports multi-item cart and duplicate quantity aggregation',()=>{assert.match(ui,/cart=\[\]/);assert.match(ui,/cart\.find\(x=>x\.product_id===data\.product_id\)/);assert.match(ui,/existing\.quantity\+=quantity/);});
+test('cart checkout submits multiple product lines with idempotency',()=>{assert.match(ui,/items:cart\.map\(x=>\(\{product_id:x\.product_id,quantity:x\.quantity\}\)\)/);assert.match(ui,/Idempotency-Key/);});
+test('cart enforces a single store and supports item removal',()=>{assert.match(ui,/cart\[0\]\.store_id!==data\.store_id/);assert.match(ui,/data-remove-cart/);});
