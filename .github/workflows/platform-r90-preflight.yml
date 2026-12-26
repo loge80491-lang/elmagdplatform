@@ -1,0 +1,66 @@
+name: Elmagd Platform R90 preflight
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - chore/prisma-compute-preview-workflow-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-r90-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify R90 archive checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Elmagd-Platform-Admin-Console-R90.zip"
+          expected="3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36"
+          test -s "$archive"
+          printf '%s  %s\n' "$expected" "$archive" | sha256sum --check -
+
+      - name: Extract and locate backend
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/elmagd-r90"
+          unzip -q Elmagd-Platform-Admin-Console-R90.zip -d "$RUNNER_TEMP/elmagd-r90"
+          package="$(find "$RUNNER_TEMP/elmagd-r90" -type f -path '*/backend/package.json' -print -quit)"
+          test -n "$package"
+          backend="$(dirname "$package")"
+          root="$(dirname "$backend")"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+
+      - name: Install backend dependencies
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: npm install --no-audit --no-fund
+
+      - name: Run syntax, unit, migration-plan and release checks
+        working-directory: ${{ steps.release.outputs.backend }}
+        run: |
+          npm run check
+          npm test
+          npm run migrate:plan
+          npm run release-check
+
+      - name: Build API container
+        run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
