@@ -105,8 +105,10 @@ jobs:
           import re
           p = Path('tests/postgres.integration.test.js')
           s = p.read_text()
-          s, count = re.subn(r'assert\\.equal\\((\\w+)\\.status,200\\)', r'assert.equal(\\1.status,200,JSON.stringify(await \\1.clone().json()))', s)
+          s, count = re.subn(r'assert\.equal\((\w+)\.status,\s*200\)', r'assert.equal(\1.status,200,JSON.stringify(await \1.clone().json()))', s)
           print(f'Added response diagnostics to {count} HTTP assertions')
+          if count == 0:
+              raise SystemExit('No HTTP 200 assertions matched; refusing an uninstrumented run')
           p.write_text(s)
           PY
 
