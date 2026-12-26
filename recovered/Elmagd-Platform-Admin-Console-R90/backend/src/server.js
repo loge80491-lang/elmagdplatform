@@ -108,21 +108,18 @@ async function route(req,res) {
       lat=Number(b.latitude);lng=Number(b.longitude);
       if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180)return json(res,400,{error:'valid_location_required'});
     }
-    const availability=await withTransaction(async c=>{
-      const q=await c.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at)
-        VALUES($1,$2,$3,$4,now())
-        ON CONFLICT(captain_id) DO UPDATE SET is_online=EXCLUDED.is_online,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,last_seen_at=now(),updated_at=now()
-        RETURNING captain_id,is_online,latitude,longitude,last_seen_at`,[a.sub,online,lat,lng]);
-      if(online){
-        const pending=await c.query(`SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested' ORDER BY created_at ASC`);
-        for(const trip of pending.rows) await c.query('SELECT dispatch_mobility_trip($1)',[trip.id]);
-      }else{
-        const released=await c.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE captain_id=$1 AND status='offered' RETURNING trip_id`,[a.sub]);
-        for(const offer of released.rows) await c.query('SELECT dispatch_mobility_trip($1)',[offer.trip_id]);
-      }
-      return q.rows[0];
-    });
-    return json(res,200,{availability});
+    const q=await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at)
+      VALUES($1,$2,$3,$4,now())
+      ON CONFLICT(captain_id) DO UPDATE SET is_online=EXCLUDED.is_online,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,last_seen_at=now(),updated_at=now()
+      RETURNING captain_id,is_online,latitude,longitude,last_seen_at`,[a.sub,online,lat,lng]);
+    if(online){
+      const pending=await pool.query(`SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested' ORDER BY created_at ASC`);
+      for(const trip of pending.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[trip.id]);
+    }else{
+      const released=await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE captain_id=$1 AND status='offered' RETURNING trip_id`,[a.sub]);
+      for(const offer of released.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[offer.trip_id]);
+    }
+    return json(res,200,{availability:q.rows[0]});
   }
 
   if(method==='POST' && path==='/v1/mobility/trips'){
@@ -146,7 +143,7 @@ async function route(req,res) {
   const accept=path.match(/^\/v1\/mobility\/trips\/([0-9a-f-]+)\/accept$/i);
   if(method==='POST' && accept){const a=await needAuth(req,res,['captain']);if(!a)return; const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);return json(res,200,{trip:q.rows[0]});}
   const tripOffer=path.match(/^\/v1\/mobility\/trips\/([0-9a-f-]+)\/offer$/i);
-  if(method==='POST'&&tripOffer){const a=await needAuth(req,res,['captain']);if(!a)return;const b=await body(req);if(b.action!=='reject')return json(res,400,{error:'offer_action_invalid'});const result=await withTransaction(async c=>{const q=await c.query(`UPDATE mobility_trip_offers SET status='declined',responded_at=now() WHERE trip_id=$1 AND captain_id=$2 AND status='offered' AND expires_at>now() RETURNING trip_id`,[tripOffer[1],a.sub]);if(!q.rowCount)throw Object.assign(new Error('offer_not_active'),{status:409});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type) VALUES('mobility',$1,$2,'trip.offer_declined')`,[tripOffer[1],a.sub]);await c.query('SELECT dispatch_mobility_trip($1)',[tripOffer[1]]);return {rejected:true};});return json(res,200,result);}
+  if(method==='POST'&&tripOffer){const a=await needAuth(req,res,['captain']);if(!a)return;const b=await body(req);if(b.action!=='reject')return json(res,400,{error:'offer_action_invalid'});const result=await withTransaction(async c=>{await c.query('SELECT id FROM mobility_trips WHERE id=$1 FOR UPDATE',[tripOffer[1]]);const q=await c.query(`UPDATE mobility_trip_offers SET status='declined',responded_at=now() WHERE trip_id=$1 AND captain_id=$2 AND status='offered' AND expires_at>now() RETURNING trip_id`,[tripOffer[1],a.sub]);if(!q.rowCount)throw Object.assign(new Error('offer_not_active'),{status:409});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type) VALUES('mobility',$1,$2,'trip.offer_declined')`,[tripOffer[1],a.sub]);await c.query('SELECT dispatch_mobility_trip($1)',[tripOffer[1]]);return {rejected:true};});return json(res,200,result);}
 
   if(method==='POST' && path==='/v1/carrier/shipments'){
     const a=await needAuth(req,res,['carrier']);if(!a)return;const b=await body(req);
