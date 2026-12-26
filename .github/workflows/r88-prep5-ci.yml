@@ -103,7 +103,7 @@ jobs:
         run: npm test
       - name: Release checks
         working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
-        run: npm run release-check
+        run: env -u TEST_DATABASE_URL npm run release-check
       - name: Migration plan
         working-directory: .ci-source/Elmagd-Platform-Admin-Console-R88/backend
         run: npm run migrate:plan
