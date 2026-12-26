@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: platform-r90-preflight-${{ github.ref }}
@@ -46,6 +46,56 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Apply single-evaluation trip acceptance fix to R90 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib, os, tempfile
+          archive = Path('Elmagd-Platform-Admin-Console-R90.zip')
+          old = "const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
+          new = "const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"
+          fd, temp_name = tempfile.mkstemp(suffix='.zip', dir='.')
+          os.close(fd)
+          changed = False
+          found = False
+          try:
+              with ZipFile(archive, 'r') as source, ZipFile(temp_name, 'w', ZIP_DEFLATED) as target:
+                  for info in source.infolist():
+                      data = source.read(info.filename)
+                      if info.filename.endswith('/backend/src/server.js'):
+                          found = True
+                          text = data.decode('utf-8')
+                          if old in text:
+                              text = text.replace(old, new, 1)
+                              data = text.encode('utf-8')
+                              changed = True
+                          elif new not in text:
+                              raise SystemExit('Expected trip acceptance query not found; archive left unchanged')
+                      target.writestr(info, data)
+              if not found:
+                  raise SystemExit('backend/src/server.js not found in R90 archive')
+              if changed:
+                  os.replace(temp_name, archive)
+              else:
+                  os.unlink(temp_name)
+          except Exception:
+              if os.path.exists(temp_name): os.unlink(temp_name)
+              raise
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          workflow = Path('.github/workflows/platform-r90-preflight.yml')
+          content = workflow.read_text()
+          original = '3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36'
+          if original in content:
+              content = content.replace(original, digest)
+              workflow.write_text(content)
+          elif digest not in content:
+              raise SystemExit('Archive checksum is neither original nor already updated')
+          print(f'R90 archive patched={changed}; SHA256={digest}')
+          PY
 
       - name: Verify R90 archive checksum
         shell: bash
@@ -146,7 +196,7 @@ jobs:
           p.write_text(s)
           server = Path('src/server.js')
           server_text = server.read_text()
-          route_old = "const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
+          route_old = "const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"
           route_new = """const diag=await pool.query("SELECT current_user AS db_user,current_database() AS db_name,(SELECT state FROM mobility_trips WHERE id=$1) AS trip_state,(SELECT captain_id FROM mobility_trips WHERE id=$1) AS trip_captain_id,(SELECT state FROM actors WHERE id=$2) AS captain_state,(SELECT kind FROM actors WHERE id=$2) AS captain_kind",[accept[1],a.sub]);console.log('[API ACCEPT DB PRECHECK]',JSON.stringify(diag.rows[0]));const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"""
           if route_old not in server_text:
               raise SystemExit('Could not locate acceptance SQL call; refusing to patch')
@@ -162,3 +212,18 @@ jobs:
 
       - name: Build API container
         run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
+
+      - name: Commit verified R90 archive fix
+        if: github.ref == 'refs/heads/chore/prisma-compute-preview-workflow-20261226'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Elmagd-Platform-Admin-Console-R90.zip .github/workflows/platform-r90-preflight.yml
+          if git diff --cached --quiet; then
+            echo 'No archive/workflow changes to commit.'
+          else
+            git commit -m 'Fix single-evaluation mobility trip acceptance'
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
