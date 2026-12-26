@@ -10,7 +10,7 @@ npm test
 echo '[3/4] Shell scripts and migration inventory'
 bash -n "$ROOT/ops/backup.sh" "$ROOT/ops/restore.sh" "$ROOT/ops/verify-backup.sh" "$ROOT/ops/audit-backups.sh"
 test -x "$ROOT/ops/verify-backup.sh" && test -x "$ROOT/ops/audit-backups.sh"
-for file in schema.sql 002_atomic_workflows.sql 003_api_foundation.sql 004_operations_and_audit.sql 005_mobility_lifecycle.sql 006_marketplace_catalog.sql 007_mobility_location.sql 008_platform_projects.sql 009_append_only_audit.sql 010_actor_token_version.sql 011_trip_location_retention.sql 012_project_quotes.sql 013_shared_rate_limits.sql; do
+for file in schema.sql 002_atomic_workflows.sql 003_api_foundation.sql 004_operations_and_audit.sql 005_mobility_lifecycle.sql 006_marketplace_catalog.sql 007_mobility_location.sql 008_platform_projects.sql 009_append_only_audit.sql 010_actor_token_version.sql 011_trip_location_retention.sql 012_project_quotes.sql 013_shared_rate_limits.sql 014_mobility_captain_presence.sql 015_mobility_nearest_dispatch.sql 016_mobility_route_fares.sql 017_mobility_pickup_code.sql 018_mobility_cash_ratings.sql 019_mobility_cancellation_incidents.sql; do
   test -s "$BACKEND/$file" || { echo "Missing migration: $file" >&2; exit 1; }
 done
 echo '[4/4] Release package structure'
