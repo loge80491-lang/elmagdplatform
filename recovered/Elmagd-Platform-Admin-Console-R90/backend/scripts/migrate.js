@@ -22,7 +22,8 @@ const files = [
   '014_mobility_captain_presence.sql',
   '015_mobility_nearest_dispatch.sql',
   '016_mobility_route_fares.sql',
-  '017_mobility_pickup_code.sql'
+  '017_mobility_pickup_code.sql',
+  '018_mobility_cash_ratings.sql'
 ];
 
 function migrationPlan() {
