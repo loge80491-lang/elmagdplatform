@@ -103,6 +103,8 @@ jobs:
           set -euo pipefail
           echo "=== Trip acceptance implementation and database function ==="
           grep -RniE 'CREATE( OR REPLACE)? FUNCTION accept_mobility_trip|trip_unavailable|accept_mobility_trip' . --include='*.js' --include='*.sql' --exclude-dir=node_modules | head -240 || true
+          echo "=== Atomic mobility SQL function ==="
+          sed -n '1,55p' 002_atomic_workflows.sql
           echo "=== API server route and error handling ==="
           sed -n '1,240p' src/server.js
           python3 - <<'PY'
