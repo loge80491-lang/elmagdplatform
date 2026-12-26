@@ -15,12 +15,13 @@ test('mobility portal loads a pinned Leaflet release with subresource integrity'
   assert.match(html,/integrity="sha256-[A-Za-z0-9+/=]+"/);
   assert.match(html,/crossorigin="anonymous"/);
 });
-test('CSP permits only the pinned map asset host and OpenStreetMap tile images',()=>{
+test('CSP permits only the pinned map asset host, OpenStreetMap tiles, and official portal embed origins',()=>{
   assert.match(server,/script-src 'self' https:\/\/unpkg\.com/);
   assert.match(server,/style-src 'self' https:\/\/unpkg\.com/);
   assert.match(server,/https:\/\/\*\.tile\.openstreetmap\.org/);
   assert.match(server,/connect-src 'self'/);
-  assert.match(server,/frame-ancestors 'none'/);
+  assert.match(server,/frame-ancestors https:\/\/elmagdeg\.com https:\/\/www\.elmagdeg\.com/);
+  assert.doesNotMatch(server,/frame-ancestors 'none'/);
 });
 test('customer can choose pickup and destination coordinates by clicking the map',()=>{
   assert.match(portal,/tripMapTarget/);
