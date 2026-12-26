@@ -19,7 +19,7 @@ test('available trips are restricted to the captain with an active unexpired off
   assert.match(src,/dispatch_expired_mobility_offers/);
 });
 test('captain can reject only their own active offer and trigger next dispatch',()=>{
-  assert.match(src,/const tripOffer=path\\.match/);
+  assert.ok(src.includes('const tripOffer=path.match'));
   assert.match(src,/status='declined'.*captain_id=\$2/s);
   assert.match(src,/dispatch_mobility_trip\(\$1\)/);
   assert.match(ui,/data-reject-offer/);
