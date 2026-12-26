@@ -4,12 +4,15 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const runner = path.join(__dirname, '..', 'scripts', 'migrate.js');
+const blockPg = path.join(__dirname, 'fixtures', 'block-pg-driver.js');
+const testNodeOptions = `${process.env.NODE_OPTIONS ? process.env.NODE_OPTIONS + ' ' : ''}--require=${blockPg}`;
 
 function run(extra = {}) {
   return spawnSync(process.execPath, [runner], {
     encoding: 'utf8',
     env: {
       ...process.env,
+      NODE_OPTIONS: testNodeOptions,
       DATABASE_URL: 'postgresql://user:secret@staging.example:5432/elmagd_stage',
       PGSSLMODE: 'disable',
       ...extra
@@ -79,6 +82,7 @@ test('remote migration target accepts explicit trusted TLS modes before loading 
 test('local migration target may use TLS disabled for local development', () => {
   const result = spawnSync(process.execPath, [runner], { encoding: 'utf8', env: {
     ...process.env,
+    NODE_OPTIONS: testNodeOptions,
     DATABASE_URL: 'postgresql://user:secret@localhost:5432/elmagd_platform',
     PGSSLMODE: 'disable',
     MIGRATION_CONFIRM_HOST: 'localhost', MIGRATION_CONFIRM_PORT: '5432', MIGRATION_CONFIRM_DATABASE: 'elmagd_platform'
