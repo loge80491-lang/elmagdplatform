@@ -107,6 +107,11 @@ jobs:
           from pathlib import Path
           p = Path('tests/postgres.integration.test.js')
           s = p.read_text()
+          trace = """\nconst __nativeFetch = globalThis.fetch;\nglobalThis.fetch = async (input, init = {}) => {\n  const response = await __nativeFetch(input, init);\n  const requestUrl = typeof input === 'string' || input instanceof URL ? String(input) : input.url;\n  const method = (init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase();\n  const body = await response.clone().text().catch(() => '[unreadable body]');\n  const safeBody = body.replace(/("(?:token|access_token|refresh_token|password|secret)"\\s*:\\s*")[^"]*"/gi, '$1[REDACTED]"');\n  console.log('[HTTP TRACE]', JSON.stringify({method, url: new URL(requestUrl).pathname, status: response.status, contentType: response.headers.get('content-type'), body: safeBody.slice(0, 1200)}));\n  return response;\n};\n"""
+          marker = "'use strict';"
+          if marker not in s:
+              raise SystemExit('Could not locate strict-mode marker; refusing to patch')
+          s = s.replace(marker, marker + trace, 1)
           old = "assert.equal((await live.json()).status,'alive')"
           new = """const liveText=await live.text();console.log('[HTTP RESPONSE] GET /health/live',JSON.stringify({status:live.status,contentType:live.headers.get('content-type'),body:liveText.slice(0,1200)}));assert.match(live.headers.get('content-type')||'',/application\\/json/i,'/health/live must return JSON');const liveData=JSON.parse(liveText);assert.equal(liveData.status,'alive')"""
           if old not in s:
