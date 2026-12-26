@@ -6,7 +6,7 @@ Status: implementation is committed; provider activation and database migration 
 
 1. A pending captain signs in. The portal exposes only the document upload/status workflow for that account.
 2. The API creates an opaque object key from the authenticated actor ID, an allow-listed document type, and a server-generated UUID.
-3. The API returns a short-lived S3-compatible POST policy. The policy binds the exact key, MIME type, encryption headers, expiry, and exact declared file size using `content-length-range`.
+3. The API returns a short-lived S3-compatible POST policy. The policy binds the exact key, MIME type, encryption headers, and expiry. Its `content-length-range` caps the complete multipart HTTP request (file plus multipart framing) at 10 MiB + 64 KiB; S3 evaluates the whole request body, not the individual file part. The completion endpoint separately requires the stored object size to equal the exact declared file size, and rejects mismatches.
 4. The browser posts the file directly to the private object endpoint. File bytes never pass through the API's 64 KiB JSON parser.
 5. The completion endpoint verifies object HEAD metadata, exact size, full object bytes (maximum 10 MiB), file signature, and SHA-256 before marking metadata submitted.
 6. Admins can list submitted documents and obtain a 60-second private preview URL. A review decision is recorded transactionally.
@@ -35,7 +35,7 @@ Before enabling upload in staging, an operator must provision a dedicated privat
 - Server-side encryption is required by bucket policy, consistent with the configured `DOCUMENT_ENCRYPTION`.
 - SigV4 POST object policies and path-style HTTPS requests are supported by the selected provider.
 - CORS permits only the staging portal origin(s) actually used, with `POST` and the required `Content-Type` and `x-amz-*` request headers. Do not use wildcard origins with credentials. Expose only response headers needed by the upload client.
-- The provider accepts the signed exact-size `content-length-range` policy. Verify that an oversized file is rejected at the storage boundary, not merely by the API completion check.
+- The provider accepts the signed multipart request-size `content-length-range` policy. Verify that requests above the 10 MiB + 64 KiB hard request cap are rejected at the storage boundary; the API completion check independently rejects any object whose stored size differs from the exact declared file size.
 - Configure provider-side lifecycle handling for abandoned uploads and object deletion/retention only after the business/legal retention period is formally selected. No retention period is assumed by this implementation.
 
 The browser sends a multipart form POST to the returned URL using the returned `fields`, then appends the file under `file_field`. The returned URL and fields are short-lived secrets and must not be logged or persisted.
