@@ -402,16 +402,22 @@ async function route(req,res) {
   const captainDocumentComplete=path.match(/^\/v1\/captain\/documents\/([0-9a-f-]+)\/complete$/i);
   if(method==='POST'&&captainDocumentComplete){
     const a=await needPendingCaptainAuth(req,res);if(!a)return;
+    const initial=await pool.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2`,[captainDocumentComplete[1],a.sub]);
+    if(!initial.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
+    const doc=initial.rows[0];if(doc.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
+    // Perform remote object-store I/O before opening a database transaction; never hold row locks during network waits.
+    const storage=captainDocumentStorage(),head=await storage.headObject(doc.object_key);
+    if(head.size!==Number(doc.byte_size)||head.contentType.split(';')[0].trim().toLowerCase()!==doc.expected_content_type)throw Object.assign(new Error('document_metadata_mismatch'),{status:400});
+    const file=await storage.readObject(doc.object_key);
+    const {matchesFileSignature,sha256}=require('./document-storage');
+    if(!matchesFileSignature(doc.expected_content_type,file.bytes))throw Object.assign(new Error('document_file_signature_invalid'),{status:400});
+    const digest=sha256(file.bytes);
     const result=await withTransaction(async c=>{
-      const q=await c.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2 FOR UPDATE`,[captainDocumentComplete[1],a.sub]);
-      if(!q.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
-      const doc=q.rows[0];if(doc.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
-      const storage=captainDocumentStorage(),head=await storage.headObject(doc.object_key);
-      if(head.size!==Number(doc.byte_size)||head.contentType.split(';')[0].trim().toLowerCase()!==doc.expected_content_type)throw Object.assign(new Error('document_metadata_mismatch'),{status:400});
-      const file=await storage.readObject(doc.object_key);
-      const {matchesFileSignature,sha256}=require('./document-storage');
-      if(!matchesFileSignature(doc.expected_content_type,file.bytes))throw Object.assign(new Error('document_file_signature_invalid'),{status:400});
-      const digest=sha256(file.bytes);
+      const locked=await c.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2 FOR UPDATE`,[doc.id,a.sub]);
+      if(!locked.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
+      const current=locked.rows[0];
+      if(current.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
+      if(current.object_key!==doc.object_key||current.expected_content_type!==doc.expected_content_type||Number(current.byte_size)!==Number(doc.byte_size))throw Object.assign(new Error('document_state_changed'),{status:409});
       const updated=await c.query(`UPDATE partner_documents SET state='submitted',checksum_sha256=$3,submitted_at=now(),updated_at=now() WHERE id=$1 AND applicant_actor_id=$2 AND state='upload_pending' RETURNING id,document_type,expected_content_type,byte_size,state,submitted_at`,[doc.id,a.sub,digest]);
       if(!updated.rowCount)throw Object.assign(new Error('document_state_changed'),{status:409});
       await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'captain.document_submitted',$3)`,[doc.id,a.sub,JSON.stringify({document_type:doc.document_type})]);
