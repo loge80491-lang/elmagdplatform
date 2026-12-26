@@ -21,7 +21,7 @@ test('PostgreSQL integration suite asserts the shared rate-limit migration', () 
 
 test('PostgreSQL integration creates an admin session before partner approval', () => {
   const adminSessionDeclaration = source.indexOf('const adminSession=await adminLogin.json()');
-  const firstPartnerApproval = source.indexOf('const captain=await applyPartner');
+  const firstPartnerApproval = source.indexOf('const captainApplication=await applyPartner');
   assert.ok(adminSessionDeclaration >= 0 && firstPartnerApproval >= 0);
   assert.ok(adminSessionDeclaration < firstPartnerApproval, 'admin session must exist before partner approval');
 });
