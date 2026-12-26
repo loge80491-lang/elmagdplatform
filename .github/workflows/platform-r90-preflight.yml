@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: platform-r90-preflight-${{ github.ref }}
@@ -47,47 +47,29 @@ jobs:
         with:
           node-version: 22
 
-      - name: Apply single-evaluation trip acceptance fix to R90 archive
+      - name: Verify single-evaluation trip acceptance fix is already in R90 archive
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          from zipfile import ZipFile, ZIP_DEFLATED
-          import hashlib, os, tempfile
+          from zipfile import ZipFile
+          import hashlib
           archive = Path('Elmagd-Platform-Admin-Console-R90.zip')
           old = "const q=await pool.query('SELECT (accept_mobility_trip($1,$2)).*',[accept[1],a.sub]);"
           new = "const q=await pool.query('WITH accepted AS MATERIALIZED (SELECT accept_mobility_trip($1,$2) AS trip) SELECT (trip).* FROM accepted',[accept[1],a.sub]);"
-          fd, temp_name = tempfile.mkstemp(suffix='.zip', dir='.')
-          os.close(fd)
-          changed = False
-          found = False
-          try:
-              with ZipFile(archive, 'r') as source, ZipFile(temp_name, 'w', ZIP_DEFLATED) as target:
-                  for info in source.infolist():
-                      data = source.read(info.filename)
-                      if info.filename.endswith('/backend/src/server.js'):
-                          found = True
-                          text = data.decode('utf-8')
-                          if old in text:
-                              text = text.replace(old, new, 1)
-                              data = text.encode('utf-8')
-                              changed = True
-                          elif new not in text:
-                              raise SystemExit('Expected trip acceptance query not found; archive left unchanged')
-                      target.writestr(info, data)
-              if not found:
-                  raise SystemExit('backend/src/server.js not found in R90 archive')
-              if changed:
-                  os.replace(temp_name, archive)
-              else:
-                  os.unlink(temp_name)
-          except Exception:
-              if os.path.exists(temp_name): os.unlink(temp_name)
-              raise
+          with ZipFile(archive, 'r') as package:
+              matches = [name for name in package.namelist() if name.endswith('/backend/src/server.js')]
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected exactly one backend/src/server.js, found {len(matches)}')
+              source = package.read(matches[0]).decode('utf-8')
+          if old in source or new not in source:
+              raise SystemExit('R90 archive does not contain the reviewed single-evaluation trip acceptance fix')
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          Path('.r90-archive.sha256').write_text(digest + '\n')
-          print(f'R90 archive patched={changed}; SHA256={digest}')
+          expected = Path('.r90-archive.sha256').read_text().strip()
+          if digest != expected:
+              raise SystemExit(f'R90 checksum mismatch: expected {expected}, got {digest}')
+          print(f'R90 archive fix verified; SHA256={digest}')
           PY
 
       - name: Verify R90 archive checksum
@@ -205,18 +187,3 @@ jobs:
 
       - name: Build API container
         run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
-
-      - name: Commit verified R90 archive fix
-        if: github.ref == 'refs/heads/chore/prisma-compute-preview-workflow-20261226'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Elmagd-Platform-Admin-Console-R90.zip .github/workflows/platform-r90-preflight.yml .r90-archive.sha256
-          if git diff --cached --quiet; then
-            echo 'No archive/workflow changes to commit.'
-          else
-            git commit -m 'Fix single-evaluation mobility trip acceptance'
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
