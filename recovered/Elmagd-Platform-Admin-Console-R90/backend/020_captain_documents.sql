@@ -14,7 +14,7 @@ CREATE TABLE partner_documents (
   rejection_reason text CHECK (rejection_reason IS NULL OR length(rejection_reason) BETWEEN 3 AND 500),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK ((state <> 'verified' AND reviewed_at IS NULL) OR (state = 'verified' AND reviewed_at IS NOT NULL AND reviewer_actor_id IS NOT NULL)),
+  CHECK ((state NOT IN ('verified','rejected') AND reviewed_at IS NULL AND reviewer_actor_id IS NULL) OR (state IN ('verified','rejected') AND reviewed_at IS NOT NULL AND reviewer_actor_id IS NOT NULL)),
   CHECK ((state <> 'rejected') OR (reviewed_at IS NOT NULL AND reviewer_actor_id IS NOT NULL AND rejection_reason IS NOT NULL)),
   CHECK ((state <> 'submitted') OR submitted_at IS NOT NULL)
 );
