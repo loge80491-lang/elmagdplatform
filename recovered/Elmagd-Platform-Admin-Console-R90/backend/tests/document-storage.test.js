@@ -23,3 +23,16 @@ test('presigned POST policy caps the complete multipart request; API verifies ex
  assert.equal(result.contentLengthRange.min,1);
  assert.equal(result.contentLengthRange.max,MAX_BYTES+64*1024);
 });
+
+test('object reads stop streaming as soon as bytes exceed the verified object size',async()=>{
+ let calls=0;
+ const fetchImpl=async(_url,options)=>{
+  calls++;
+  if(options.method==='HEAD')return {ok:true,status:200,headers:{get:name=>name==='content-length'?'8':name==='content-type'?'application/pdf':null}};
+  const body=new ReadableStream({start(controller){controller.enqueue(new Uint8Array(9));controller.close();}});
+  return {ok:true,status:200,headers:{get:name=>name==='content-length'?'9':null},body};
+ };
+ const storage=createDocumentStorage(env,fetchImpl);
+ await assert.rejects(()=>storage.readObject(key,8),e=>e.status===400&&e.message==='document_size_mismatch');
+ assert.equal(calls,2);
+});
