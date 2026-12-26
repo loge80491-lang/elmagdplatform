@@ -51,13 +51,15 @@ async function accrueCommissionSafely(client, serviceCode, recordId) {
 async function mobilityRouteQuote(pickup,destination) {
   const base=process.env.OSRM_BASE_URL;
   if(!base)throw Object.assign(new Error('routing_provider_not_configured'),{status:503});
-  const coordinates=[pickup?.latitude,pickup?.longitude,destination?.latitude,destination?.longitude].map(Number);
+  const rawCoordinates=[pickup?.latitude,pickup?.longitude,destination?.latitude,destination?.longitude];
+  if(rawCoordinates.some(v=>v===null||v===undefined||String(v).trim()===''))throw Object.assign(new Error('valid_route_coordinates_required'),{status:400});
+  const coordinates=rawCoordinates.map(Number);
   const [pickupLat,pickupLng,destinationLat,destinationLng]=coordinates;
   if(!coordinates.every(Number.isFinite)||pickupLat < -90||pickupLat > 90||destinationLat < -90||destinationLat > 90||pickupLng < -180||pickupLng > 180||destinationLng < -180||destinationLng > 180)
     throw Object.assign(new Error('valid_route_coordinates_required'),{status:400});
   let baseUrl;
   try{baseUrl=new URL(base);}catch{throw Object.assign(new Error('routing_provider_configuration_invalid'),{status:503});}
-  if(!['https:','http:'].includes(baseUrl.protocol)||(baseUrl.protocol==='http:'&&!['localhost','127.0.0.1','::1'].includes(baseUrl.hostname)))
+  if(!['https:','http:'].includes(baseUrl.protocol)||baseUrl.username||baseUrl.password||baseUrl.search||baseUrl.hash||(baseUrl.protocol==='http:'&&!['localhost','127.0.0.1','::1'].includes(baseUrl.hostname)))
     throw Object.assign(new Error('routing_provider_configuration_invalid'),{status:503});
   baseUrl.pathname=baseUrl.pathname.replace(/\/$/,'');
   const routeUrl=new URL(`${baseUrl.toString().replace(/\/$/,'')}/route/v1/driving/${pickupLng},${pickupLat};${destinationLng},${destinationLat}?overview=false&alternatives=false&steps=false`);
