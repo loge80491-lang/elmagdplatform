@@ -10,15 +10,16 @@ test('preview links expire after 60 seconds',()=>{const s=createDocumentStorage(
 test('signature sniffing rejects MIME spoofing',()=>{assert.equal(matchesFileSignature('application/pdf',Buffer.from('%PDF-1.7')),true);assert.equal(matchesFileSignature('application/pdf',Buffer.from('<html>')),false);assert.equal(matchesFileSignature('image/jpeg',Buffer.from([255,216,255])),true);assert.equal(matchesFileSignature('image/png',Buffer.from([137,80,78,71,13,10,26,10])),true);assert.equal(matchesFileSignature('text/plain',Buffer.from('hello')),false);});
 test('storage HEAD and prefix failures fail closed',async()=>{const s=createDocumentStorage(env,async()=>({ok:false,status:403,headers:{get:()=>null}}));await assert.rejects(()=>s.headObject(key),e=>e.status===503);await assert.rejects(()=>s.readPrefix(key),e=>e.status===503);});
 
-test('presigned POST policy enforces exact object size at storage boundary',()=>{
+test('presigned POST policy caps the complete multipart request; API verifies exact file size after upload',()=>{
  const storage=createDocumentStorage(env,async()=>{throw new Error('not called');});
  const result=storage.presignPost(key,'application/pdf',4096);
  const policy=JSON.parse(Buffer.from(result.fields.policy,'base64').toString('utf8'));
  assert.equal(result.method,'POST');
- assert.deepEqual(policy.conditions.find(x=>Array.isArray(x)&&x[0]==='content-length-range'),['content-length-range',4096,4096]);
+ // S3 content-length-range applies to the entire multipart HTTP body, not just the file part.
+ assert.deepEqual(policy.conditions.find(x=>Array.isArray(x)&&x[0]==='content-length-range'),['content-length-range',1,MAX_BYTES+64*1024]);
  assert.equal(result.fields.key,key);
  assert.equal(result.fields['Content-Type'],'application/pdf');
  assert.ok(result.fields['x-amz-signature']);
- assert.equal(result.contentLengthRange.min,4096);
- assert.equal(result.contentLengthRange.max,4096);
+ assert.equal(result.contentLengthRange.min,1);
+ assert.equal(result.contentLengthRange.max,MAX_BYTES+64*1024);
 });
