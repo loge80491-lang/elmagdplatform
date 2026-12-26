@@ -8,7 +8,8 @@ test('captain document upload routes are restricted to pending captains and rate
  assert.match(server,/captain_document_intent/);
  assert.match(server,/captain_document_complete/);
  assert.match(server,/v1\/captain\/documents\/mine/);
- assert.match(server,/presignPost\(objectKey,contentType,size\)/);\n assert.match(server,/content_length_range:signed\.contentLengthRange/);
+ assert.match(server,/presignPost\(objectKey,contentType,size\)/);
+ assert.match(server,/content_length_range:signed\.contentLengthRange/);
 });
 test('captain document completion checks stored object metadata, size, signature and checksum',()=>{
  for(const x of ['headObject','readObject','matchesFileSignature','sha256','document_metadata_mismatch','document_file_signature_invalid'])assert.ok(server.includes(x),x);
