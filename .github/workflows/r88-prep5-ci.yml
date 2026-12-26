@@ -71,9 +71,18 @@ jobs:
           if route not in api: raise SystemExit('API accept route anchor missing')
           api = api.replace(route, probe, 1)
           api = api.replace(route, "const q=await pool.query('SELECT * FROM accept_mobility_trip($1,$2)',[accept[1],a.sub]);", 1)
+          # Enable narrowly scoped diagnostics only in the disposable CI child process.
+          log_line = "console.error(JSON.stringify({request_id:requestId,status,code:e.code||'application_error'}));"
+          diagnostic_line = "console.error(JSON.stringify({request_id:requestId,status,code:e.code||'application_error',...(process.env.ELMAGD_TEST_DIAGNOSTICS==='1'?{diagnostic_message:String(e.message||'').slice(0,1000)}:{})}));"
+          if log_line not in api: raise SystemExit('API error logger anchor missing')
+          api = api.replace(log_line, diagnostic_line, 1)
           server.write_text(api)
           test_file = Path('tests/postgres.integration.test.js')
-          test_src = test_file.read_text().replace("stdio:'ignore'", "stdio:'inherit'")
+          test_src = test_file.read_text()
+          spawn_env = "PGSSLMODE:'disable',PORT:String(port)}"
+          if spawn_env not in test_src: raise SystemExit('integration test spawn env anchor missing')
+          test_src = test_src.replace(spawn_env, "PGSSLMODE:'disable',PORT:String(port),ELMAGD_TEST_DIAGNOSTICS:'1'}", 1)
+          if "stdio:['ignore','pipe','pipe']" not in test_src: raise SystemExit('captured API stdio anchor missing')
           test_file.write_text(test_src)
           PY
       - name: Unit and PostgreSQL integration tests
