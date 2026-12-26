@@ -20,7 +20,8 @@ const files = [
   '012_project_quotes.sql',
   '013_shared_rate_limits.sql',
   '014_mobility_captain_presence.sql',
-  '015_mobility_nearest_dispatch.sql'
+  '015_mobility_nearest_dispatch.sql',
+  '016_mobility_route_fares.sql'
 ];
 
 function migrationPlan() {
