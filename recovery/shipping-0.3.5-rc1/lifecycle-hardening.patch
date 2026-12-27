@@ -25,7 +25,7 @@
      public static function menu() {
          add_menu_page('المجد للشحن', 'المجد للشحن', 'manage_options', 'elm-shipping', array(__CLASS__, 'dashboard'), 'dashicons-location-alt', 26);
          add_submenu_page('elm-shipping', 'إدارة المناديب', 'المناديب', 'manage_options', 'elm-shipping-couriers', array(__CLASS__, 'couriers_page'));
-@@ -305,30 +323,32 @@
+@@ -305,30 +323,36 @@
          $courier_id = absint($_POST['courier_id'] ?? 0);
          global $wpdb;
          $shipments = self::table('shipments');
@@ -36,6 +36,10 @@
 +        $shipment = $wpdb->get_row($wpdb->prepare("SELECT status,assigned_courier_id FROM $shipments WHERE id=%d FOR UPDATE", $id));
 +        if (!$shipment) { $wpdb->query('ROLLBACK'); wp_die('الشحنة غير موجودة.'); }
 +        if (in_array((string) $shipment->status, array('delivered', 'returned'), true)) { $wpdb->query('ROLLBACK'); wp_die('لا يمكن تغيير المندوب لشحنة نهائية.'); }
++        if (in_array((string) $shipment->status, array('with_courier', 'out_for_delivery'), true) && (int) $shipment->assigned_courier_id !== $courier_id) {
++            $wpdb->query('ROLLBACK');
++            wp_die('لا يمكن تغيير أو إلغاء المندوب أثناء وجود الشحنة معه أو أثناء التوصيل؛ سجّل تعذر التسليم أولًا.');
++        }
          $courier_name = '';
          $courier_phone = '';
          if ($courier_id) {
@@ -68,7 +72,7 @@
                  $wpdb->query('ROLLBACK');
                  wp_die('تعذر تسجيل حدث الإسناد؛ تم التراجع عن التعديل بالكامل.');
              }
-@@ -391,15 +411,24 @@
+@@ -391,15 +415,24 @@
      public static function change_status() {
          if (!current_user_can('manage_options')) { wp_die('غير مصرح لك.'); }
          $id = absint($_POST['shipment_id'] ?? 0);
@@ -88,7 +92,7 @@
 +        if (!$shipment) { $wpdb->query('ROLLBACK'); wp_die('الشحنة غير موجودة.'); }
 +        $old = (string) $shipment->status;
 +        if (!self::can_transition($old, $new)) { $wpdb->query('ROLLBACK'); wp_die('انتقال الحالة غير مسموح وفق مسار الشحنة.'); }
-+        if (in_array($new, array('with_courier', 'out_for_delivery'), true)) {
++        if (in_array($new, array('picked_up', 'with_courier', 'out_for_delivery'), true)) {
 +            $assigned = (int) $shipment->assigned_courier_id;
 +            if ($assigned < 1) { $wpdb->query('ROLLBACK'); wp_die('يجب إسناد مندوب نشط قبل نقل الشحنة إلى هذه الحالة.'); }
 +            $active = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . self::table('couriers') . ' WHERE id=%d AND active=1 FOR UPDATE', $assigned));
