@@ -1,0 +1,36 @@
+name: Elmagd Rides CI
+on:
+  pull_request:
+    paths:
+      - "rides-backend/**"
+      - "rides-frontend/**"
+      - ".github/workflows/rides-ci.yml"
+  push:
+    branches: ["feat/elmagd-rides-firebase"]
+    paths:
+      - "rides-backend/**"
+      - "rides-frontend/**"
+      - ".github/workflows/rides-ci.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install backend dependencies
+        working-directory: rides-backend/functions
+        run: npm install --no-audit --no-fund
+      - name: Build and run trip state tests
+        working-directory: rides-backend/functions
+        run: npm test
+      - name: Check frontend JavaScript syntax
+        run: node --input-type=module --check < rides-frontend/app.js
+      - name: Validate Firebase JSON configuration
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('rides-backend/firebase.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('rides-backend/firestore.indexes.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('rides-backend/database.rules.json','utf8'))"
