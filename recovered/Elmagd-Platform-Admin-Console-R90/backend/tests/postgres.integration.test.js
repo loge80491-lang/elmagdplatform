@@ -29,13 +29,13 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
   });
 
   await t.test('administrative suspension wins a concurrent acceptance after the shared trip and actor locks',async()=>{
-    const adminClient=await pool.connect(),acceptClient=await pool.connect();
+    const adminClient=await pool.connect(),acceptClient=await pool.connect();let customerId=null,captainId=null,tripId=null;
     try{
-      const customer=await adminClient.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','R119 suspension race customer','active') RETURNING id`);
-      const captain=await adminClient.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','R119 suspension race captain','approved') RETURNING id`);
-      await adminClient.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now())`,[captain.rows[0].id]);
-      const trip=await adminClient.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customer.rows[0].id]);
-      const offer=await adminClient.query(`SELECT (dispatch_mobility_trip($1)).id`,[trip.rows[0].id]);assert.ok(offer.rows[0].id);
+      const customer=await adminClient.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','R119 suspension race customer','active') RETURNING id`);customerId=customer.rows[0].id;
+      const captain=await adminClient.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','R119 suspension race captain','approved') RETURNING id`);captainId=captain.rows[0].id;
+      await adminClient.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now())`,[captainId]);
+      const trip=await adminClient.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customerId]);tripId=trip.rows[0].id;
+      const offer=await adminClient.query(`SELECT (dispatch_mobility_trip($1)).id`,[tripId]);assert.ok(offer.rows[0].id);
       await adminClient.query('BEGIN');
       await adminClient.query('SELECT id FROM mobility_trips WHERE id=$1 FOR UPDATE',[trip.rows[0].id]);
       await adminClient.query('SELECT id FROM actors WHERE id=$1 FOR UPDATE',[captain.rows[0].id]);
@@ -49,7 +49,12 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       const acceptanceOutcome=await acceptance;assert.equal(acceptanceOutcome.error?.message,'trip_unavailable');
       const state=await adminClient.query('SELECT state,captain_id FROM mobility_trips WHERE id=$1',[trip.rows[0].id]);assert.equal(state.rows[0].state,'requested');assert.equal(state.rows[0].captain_id,null);
     }catch(error){await adminClient.query('ROLLBACK').catch(()=>{});throw error;}
-    finally{adminClient.release();acceptClient.release();}
+    finally{
+      if(tripId){await adminClient.query(`UPDATE mobility_trips SET state='cancelled',captain_id=NULL,updated_at=now() WHERE id=$1`,[tripId]).catch(()=>{});await adminClient.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status IN ('offered','accepted')`,[tripId]).catch(()=>{});}
+      if(captainId)await adminClient.query(`UPDATE mobility_captain_presence SET is_online=false,latitude=NULL,longitude=NULL,updated_at=now() WHERE captain_id=$1`,[captainId]).catch(()=>{});
+      if(customerId&&captainId)await adminClient.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,captainId]]).catch(()=>{});
+      adminClient.release();acceptClient.release();
+    }
   });
   await t.test('nearest dispatch offers closest captain and advances after rejection',async()=>{
     const c=await pool.connect();try{await c.query('BEGIN');
