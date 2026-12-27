@@ -392,3 +392,34 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The new race test and reapproval assertion are committed, but their GitHub Actions runs are still queued. They are **not yet verified as passing** and must remain pending in the release checklist.
 - Existing suspension behavior remains: active accepted/arriving/in-progress trips block suspension; pending offers are expired and redispatch is attempted; captain presence is taken offline and coordinates are cleared; administrative state changes increment token_version. No production or Neon database was changed.
 - PR #2 remains Draft and unmerged. Migration 020 remains gated; no API hosting, deployment, live rides, or fare/commission changes were performed.
+
+
+## Unified seven-gate mobility readiness checklist (2026-12-27)
+
+This checklist consolidates the seven requested readiness groups into one release decision. A single green CI run is not sufficient to declare live-operation readiness; gates requiring external providers, real devices, or a deployed environment remain explicitly blocked until evidence exists.
+
+| Gate | Scope | Current evidence | Status |
+|---|---|---|---|
+| 1 | Source, syntax, unit, migration and package validation | Previous recovered-source run 521: 342 passed, 0 failed, 0 skipped; latest-head runs 52041630345 and 52041630367 are queued | Pending latest-head CI |
+| 2 | End-to-end trip lifecycle: request, dispatch, accept, pickup, progress, completion/cancellation | PostgreSQL/HTTP integration coverage exists, including cancellation privacy, pickup-code invalidation, duplicate cancellation and cash confirmation | Automated coverage exists; latest-head rerun pending |
+| 3 | Dispatch concurrency and GPS recovery | Two-session dispatch/acceptance/expiry/offline races, fresh-presence rules, stale callback isolation, retry/reconnect and foreground refresh regression tests | Automated coverage exists; physical network behavior not proven |
+| 4 | Authentication, authorization and account security | Session revocation, create-only admin provisioning, captain approval/document gate, rate limiting and suspension/acceptance race coverage | Automated coverage exists; latest-head rerun pending |
+| 5 | Load, throughput and soak testing | No controlled load/soak run or measured capacity/SLO report is recorded in this audit | Not run |
+| 6 | Real Android/browser devices, GPS permissions, background behavior and mobile networks | No physical-device acceptance run is recorded | Not run |
+| 7 | Backup/restore and operational recovery | Backup/restore scripts and automated safety checks exist; no witnessed restore drill against a dedicated disposable staging target is recorded | Partially covered; restore drill pending |
+
+### Single-run reporting contract
+
+- The source/CI portion is executed as one consolidated release decision, with each automated group reported separately and any failed group blocking a green result.
+- Gates 5–7 cannot be truthfully marked green by source-level tests alone. They require a controlled load environment, physical devices, and a dedicated disposable restore target respectively.
+- The private captain-document migration 020 remains excluded until private object storage, credentials, access policy, retention and provider-backed acceptance are configured.
+- No test may create real customer rides, change live fare/commission settings, modify Neon production data, or deploy a public API.
+- The release decision remains **NOT READY** while any required gate is pending, not run, or blocked.
+
+### Latest-head CI snapshot
+
+At this audit update, PR head `03a5491787df26bc0ee5db2f570b7d2768e79073` has two pull-request workflow runs:
+- `52041630345` — recovered-source validation: queued.
+- `52041630367` — R90 archive preflight: queued.
+
+No success or failure is inferred from a queued run. Recheck both runs and update this matrix only from completed evidence.
