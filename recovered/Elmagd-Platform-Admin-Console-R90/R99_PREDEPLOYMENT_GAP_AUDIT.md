@@ -120,6 +120,17 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Corrected the mock so the first request remains deferred while the second request resolves normally. Test fix commit: `50377f9c533453464815b9de0703a827a92e1245`.
 - Re-run status must be checked before claiming this change verified. No production, Neon, hosting, or deployment changes.
 
+
+## CI verification: captain GPS lifecycle cleanup (2026-12-27)
+
+- CI run `52031732296` (run 296) completed successfully for the GPS cleanup code and regression tests.
+- Node TAP result: 307 tests, 306 passed, 0 failed, 0 cancelled, 1 skipped.
+- PostgreSQL migrations and release checks completed successfully; API Docker image build completed successfully.
+- The API location endpoint was reviewed: it accepts captain updates only for the authenticated trip captain and only while the trip state is `accepted`, `arriving`, or `in_progress`; it validates latitude/longitude ranges and applies a 20-per-minute rate limit. Terminal trips reject location writes with HTTP 409.
+- Browser source review confirms stale callbacks from a previous trip are ignored by the trip-ID guard, logout clears the geolocation watch and retry timer, and server-side terminal-state gating remains authoritative.
+- This verifies automated code and disposable CI PostgreSQL only. It does not verify physical-device background GPS, OS permission revocation, real network transitions, or a deployed staging trip.
+- No Neon data, fare/commission settings, hosting, production deployment, merge, or migration 020 was changed.
+
 ## Captain GPS cleanup on cancellation and terminal trip state (2026-12-27)
 
 - Added a shared `stopCaptainLocationSharing(tripId)` cleanup helper. It clears the browser geolocation watch, pending GPS point, and retry timer only for the matching active trip; it deliberately does not release the global in-flight request lock while an older HTTP request is still pending.
