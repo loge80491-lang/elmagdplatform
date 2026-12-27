@@ -73,11 +73,16 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal(finished.fare.tariffVersion,"DEV_ONLY");
   assert.ok(finished.fare.total>=20);
   assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
+  await assert.rejects(customer.call("updateCustomerLocation",{tripId,location:point(30.051,31.241)}));
+  await assert.rejects(assigned.call("updateCaptainLocation",{tripId,location:point(30.052,31.242)}));
+  assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
 
   const cancelId=id("cancel-trip");
   await customer.call("createTrip",{pickup,destination,requestId:cancelId});
   await customer.call("advanceTrip",{tripId:cancelId,nextState:"cancelled",requestId:id("cancel")});
   assert.equal((await adminDb.collection("trips").doc(cancelId).get()).data().state,"cancelled");
+  assert.equal((await adminDb.collection("tripLocations").doc(cancelId).get()).exists,false);
+  await assert.rejects(customer.call("updateCustomerLocation",{tripId:cancelId,location:point(30.053,31.243)}));
   assert.equal((await adminDb.collection("tripLocations").doc(cancelId).get()).exists,false);
 
   const captainRequest=await makeActor("new-captain");
