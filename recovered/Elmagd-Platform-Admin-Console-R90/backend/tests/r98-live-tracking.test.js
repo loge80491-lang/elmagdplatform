@@ -33,6 +33,26 @@ test('captain trip tracking clears pending retries when sharing stops or the tri
   assert.match(portal,/pendingTripLocation=null;if\(locationRetryTimer\)clearInterval\(locationRetryTimer\)/);
 });
 
+
+test('captain GPS sharing stops after explicit trip cancellation and terminal status',()=>{
+  assert.match(portal,/function stopCaptainLocationSharing\(tripId\)/);
+  assert.match(portal,/await api\(\`\/v1\/mobility\/trips\/\$\{b\.dataset\.cancelTrip\}\/status\`[\s\S]*?stopCaptainLocationSharing\(b\.dataset\.cancelTrip\)/);
+  assert.match(portal,/\['completed','cancelled'\]\.includes\(b\.dataset\.tripState\)\)stopCaptainLocationSharing\(b\.dataset\.id\)/);
+});
+test('captain GPS sharing is reconciled when refreshed trip list no longer has an active tracked trip',()=>{
+  assert.match(portal,/if\(locationTripId&&!mine\.trips\.some\(x=>x\.id===locationTripId&&\['accepted','arriving','in_progress'\]\.includes\(x\.state\)\)\)stopCaptainLocationSharing\(locationTripId\)/);
+});
+test('stopping GPS sharing clears watch, retry timer and pending point without releasing in-flight lock',()=>{
+  const start=portal.indexOf('function stopCaptainLocationSharing(tripId)');
+  const end=portal.indexOf('function nextTrip(',start);
+  assert.ok(start>=0&&end>start);
+  const helper=portal.slice(start,end);
+  assert.match(helper,/clearWatch/);
+  assert.match(helper,/clearInterval\(locationRetryTimer\)/);
+  assert.match(helper,/pendingTripLocation=null/);
+  assert.doesNotMatch(helper,/locationSendInFlight=false/);
+});
+
 function loadTrackingFlush(context){
   const start=portal.indexOf('async function flushTripLocation(){');
   const end=portal.indexOf('\nasync function refreshTripLocation',start);
