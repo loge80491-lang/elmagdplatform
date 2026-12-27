@@ -13,6 +13,7 @@ on:
   push:
     branches:
       - dev/isolated-health-load-harness
+      - fix/mobility-presence-dispatch-throttle
     paths:
       - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/src/**'
       - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/scripts/**'
