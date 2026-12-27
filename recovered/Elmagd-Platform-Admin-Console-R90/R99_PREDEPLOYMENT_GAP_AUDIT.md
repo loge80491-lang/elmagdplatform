@@ -48,6 +48,16 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 - Extended the HTTP trip lifecycle integration to confirm a second cash-received request returns HTTP 409 after the first successful confirmation.
 - The new tests passed on disposable PostgreSQL CI. They do not create or alter real trips, actors, fare settings, or commission settings in Neon.
 
+## Stale GPS callback isolation on trip switch (2026-12-27)
+
+- A final lifecycle review found a race: a geolocation callback already queued by the browser for a previously active trip could run after the captain switches to another trip. Without a trip-identity guard, that stale callback could enqueue old-session coordinates under the new active trip.
+- Added `queueCaptainLocation(tripId, pos)`, which ignores callbacks unless their captured trip ID still matches the active trip. The geolocation error callback is also scoped to the matching active trip.
+- Added executable Node VM regression tests proving a late callback from the old trip cannot change the pending point or sequence, while a callback for the current trip is accepted.
+- Tested application/test code head: `130c5b6e4771ddad0468aecd1808bc8eb7ccb7fe`.
+- Push validation run `52031217310` and PR validation run `52031220082`: success. `npm run check && npm test`: 310 passed, 0 failed. PostgreSQL integration, migrations/release checks, and API container build succeeded.
+- R90 preflight run `52031220033`: success, including disposable PostgreSQL 17 migrations, live PostgreSQL integration suite, and API container build.
+- This protects against stale callbacks during in-app trip switching; it does not provide background GPS guarantees while the operating system suspends the browser.
+
 ## Foreground resume GPS refresh (2026-12-27)
 
 - Added a `visibilitychange` handler: when the captain returns to the foreground during an active trip, the portal requests a fresh GPS fix with `maximumAge: 0`, stores it as the newest pending point, and immediately attempts delivery.
