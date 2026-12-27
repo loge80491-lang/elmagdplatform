@@ -264,3 +264,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Latest full validation: GitHub Actions push run `52033854239` (run 355) completed successfully. Migration application, syntax/unit tests, PostgreSQL release/integration checks, and API container build all succeeded.
 - These checks ran on disposable CI PostgreSQL only. Migration 023 has **not** been applied to Neon staging. No Neon rows, fare/commission settings, storage, hosting, production deployment, or live trips were changed.
 - Physical phone/browser connectivity and background GPS behavior still require device acceptance testing.
+
+
+## Independent expired-offer sweep (2026-12-27)
+
+- Added a process-local API timer that calls `dispatch_expired_mobility_offers()` every five seconds, independently of customer/captain page polling. The timer is unreferenced so it does not keep the Node process alive, and it is cleared before the database pool is closed during graceful shutdown.
+- Added live API + PostgreSQL integration coverage: create two eligible captains, dispatch to the nearest, expire the offer while the API is running, make no client request, then verify the periodic sweep expires the old offer and creates a live offer for the next captain.
+- First test run exposed a fixture-only timestamp constraint violation (expired_at had been moved before offered_at). Corrected the fixture to backdate both timestamps consistently.
+- Latest validation: GitHub Actions push run `52034194232` (run 362) completed successfully. Migration application, syntax/unit tests (including the no-client-polling scheduler test), PostgreSQL release/integration checks, and API container build all passed.
+- The sweep is only running in the CI API container for these tests; no staging API has been deployed or started. No Neon data, fare/commission settings, storage, hosting, or live trips were changed.
+- Multi-instance production behavior still depends on PostgreSQL row locking in the existing dispatch function; the integration coverage validates the single API process and PostgreSQL path, not a multi-replica deployment.
