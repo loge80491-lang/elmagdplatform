@@ -114,4 +114,10 @@ jobs:
           test "$source_probe" = "2"
           test "$restored_probe" = "$source_probe"
           test "$source_tables" = "$restored_tables"
-          echo "Full disposable platform schema restore passed: migrations=$restored_migrations tables=$restored_tables probe_rows=$restored_probe"
+          # Compare the complete PostgreSQL schema definitions, not only table counts.
+          source_schema="$RUNNER_TEMP/elmagd-source-schema.sql"
+          restored_schema="$RUNNER_TEMP/elmagd-restored-schema.sql"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --schema-only --no-owner --no-acl > "$source_schema"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_restore_target --schema-only --no-owner --no-acl > "$restored_schema"
+          diff -u "$source_schema" "$restored_schema"
+          echo "Full disposable platform restore passed: migrations=$restored_migrations tables=$restored_tables probe_rows=$restored_probe; schema definitions match"
