@@ -33,3 +33,11 @@ test('restore uses the shared non-destructive backup verifier', () => {
   assert.match(verifier, /pg_restore --list/);
   assert.doesNotMatch(verifier, /pg_restore .*--clean/);
 });
+
+test('restore never reopens the original archive after preflight; it restores the verified snapshot',()=>{
+  assert.match(restore,/restore_snapshot=\"\$\(mktemp/);
+  assert.match(restore,/cp -- \"\$file\" \"\$restore_snapshot\"/);
+  assert.match(restore,/actual_digest=.*sha256sum < \"\$restore_snapshot\"/);
+  assert.match(restore,/pg_restore .*< \"\$restore_snapshot\"/);
+  assert.doesNotMatch(restore,/cat \"\$file\" \| docker compose exec/);
+});
