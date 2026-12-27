@@ -24,4 +24,6 @@ test('staging guide blocks provisioning until explicit approval and real DB vali
   assert.match(guide,/explicitly authorizes/);
   assert.match(guide,/TEST_DATABASE_URL/);
   assert.match(guide,/rollback behavior/);
+  assert.match(guide,/CAPTAIN_DOCUMENTS_ENABLED/);
+  assert.match(guide,/503 captain_documents_not_configured/);
 });
