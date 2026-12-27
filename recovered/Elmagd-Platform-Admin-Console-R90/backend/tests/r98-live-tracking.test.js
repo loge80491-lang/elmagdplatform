@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.join(__dirname,'..');
@@ -30,4 +31,41 @@ test('captain trip tracking retains the latest point and retries after reconnect
 });
 test('captain trip tracking clears pending retries when sharing stops or the trip ends',()=>{
   assert.match(portal,/pendingTripLocation=null;if\(locationRetryTimer\)clearInterval\(locationRetryTimer\)/);
+});
+
+function loadTrackingFlush(context){
+  const start=portal.indexOf('async function flushTripLocation(){');
+  const end=portal.indexOf('\nwindow.addEventListener',start);
+  assert.ok(start>=0&&end>start,'tracking flush helper must be present');
+  vm.runInNewContext(portal.slice(start,end)+';globalThis.flushTripLocation=flushTripLocation;',context);
+}
+test('tracking flush preserves offline and failed points, then clears after successful retry',async()=>{
+  let online=false,attempts=0,notice='';
+  const context={locationTripId:'trip-retry',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{get onLine(){return online;}},Date,api:async()=>{attempts++;if(attempts===1)throw new Error('temporary_network_error');},$:()=>({set textContent(value){notice=value;}})};
+  loadTrackingFlush(context);
+  await context.flushTripLocation();
+  assert.equal(attempts,0);
+  assert.equal(context.pendingTripLocation.sequence,1);
+  online=true;
+  await context.flushTripLocation();
+  assert.equal(attempts,1);
+  assert.equal(context.pendingTripLocation.sequence,1);
+  assert.equal(context.locationSendInFlight,false);
+  assert.match(notice,/سيعاد الإرسال تلقائياً/);
+  await context.flushTripLocation();
+  assert.equal(attempts,2);
+  assert.equal(context.pendingTripLocation,null);
+});
+test('tracking flush serializes requests and never clears a newer GPS point',async()=>{
+  let release,attempts=0;
+  const context={locationTripId:'trip-sequence',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{onLine:true},Date,api:()=>{attempts++;return new Promise(resolve=>{release=resolve;});},$:()=>({set textContent(){}})};
+  loadTrackingFlush(context);
+  const first=context.flushTripLocation();
+  context.pendingTripLocation={latitude:30.2,longitude:31.3,sequence:2};
+  await context.flushTripLocation();
+  assert.equal(attempts,1,'only one location request may be in flight');
+  release();
+  await first;
+  assert.equal(context.pendingTripLocation.sequence,2,'the newer point must remain queued after the older request resolves');
+  assert.equal(context.locationSendInFlight,false);
 });
