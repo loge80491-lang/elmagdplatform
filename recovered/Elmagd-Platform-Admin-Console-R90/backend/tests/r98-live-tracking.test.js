@@ -58,7 +58,7 @@ test('tracking flush preserves offline and failed points, then clears after succ
 });
 test('tracking flush serializes requests and never clears a newer GPS point',async()=>{
   let release,attempts=0;
-  const context={locationTripId:'trip-sequence',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{onLine:true},Date,api:()=>{attempts++;return new Promise(resolve=>{release=resolve;});},$:()=>({set textContent(){}})};
+  const context={locationTripId:'trip-sequence',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{onLine:true},Date,api:()=>{attempts++;return new Promise(resolve=>{release=resolve;});},$:()=>({set textContent(value){void value;}})};
   loadTrackingFlush(context);
   const first=context.flushTripLocation();
   context.pendingTripLocation={latitude:30.2,longitude:31.3,sequence:2};
