@@ -33,7 +33,7 @@ test('restore requires checksum and validates archive before stopping API', () =
 });
 
 test('restore attempts to restart API if restore fails after stop', () => {
-  assert.match(restore, /trap restart_api EXIT/);
+  assert.match(restore, /trap cleanup_restore EXIT/);
   assert.match(restore, /if \[\[ "\$api_stopped" -eq 1 \]\]/);
   assert.match(restore, /docker compose up -d api/);
 });
