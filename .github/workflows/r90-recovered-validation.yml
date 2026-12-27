@@ -83,7 +83,7 @@ jobs:
             021_mobility_accept_lock_order.sql \
             022_mobility_accept_requires_online_captain.sql \
             023_mobility_accept_requires_fresh_presence.sql \
-            024_mobility_accept_serializes_captain_assignments.sql; do
+            024_mobility_accept_serializes_captain_assignments.sql \\\n            025_mobility_admin_suspension_guard.sql; do
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
           node <<'NODE'
@@ -99,7 +99,7 @@ jobs:
             '014_mobility_captain_presence.sql','015_mobility_nearest_dispatch.sql','016_mobility_route_fares.sql',
             '017_mobility_pickup_code.sql','018_mobility_cash_ratings.sql','019_mobility_cancellation_incidents.sql',
             '021_mobility_accept_lock_order.sql','022_mobility_accept_requires_online_captain.sql',
-            '023_mobility_accept_requires_fresh_presence.sql','024_mobility_accept_serializes_captain_assignments.sql'
+            '023_mobility_accept_requires_fresh_presence.sql','024_mobility_accept_serializes_captain_assignments.sql','025_mobility_admin_suspension_guard.sql'
           ];
           (async () => {
             const pool = new Pool({ connectionString: process.env.DATABASE_URL });
