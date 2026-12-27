@@ -2,3 +2,11 @@
 #liveMap{height:300px;width:100%;margin:14px 0;border-radius:12px;border:1px solid #dce3ed;z-index:0}.leaflet-container{font-family:inherit}
 
 #requestMap{height:320px;width:100%;margin:14px 0;border-radius:12px;border:1px solid #dce3ed;z-index:0}
+
+.trip-chat{margin-top:18px;padding-top:14px;border-top:1px solid #dce3ed}
+.chat-messages{display:grid;gap:8px;max-height:260px;overflow:auto;padding:10px;background:#f7f9fc;border-radius:10px}
+.chat-message{max-width:85%;padding:9px 12px;border:1px solid #dce3ed;border-radius:10px;background:white}
+.chat-message.mine{justify-self:start;background:#edf4ff}
+.chat-message p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-form{display:flex;gap:8px;margin-top:10px}
+.chat-form input{flex:1;min-width:0}
