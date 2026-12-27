@@ -1,12 +1,10 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { getDatabase } from "firebase-admin/database";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { canTransition, type TripState } from "./trip-state";
 
 initializeApp();
 const db = getFirestore();
-const rtdb = getDatabase();
 type State = TripState;
 const uid = (r: any) => {
   if (!r.auth?.uid) throw new HttpsError("unauthenticated", "تسجيل الدخول مطلوب");
@@ -43,7 +41,7 @@ export const createTrip = onCall(async r => {
     tx.create(db.collection("tripEvents").doc(requestId).collection("events").doc("created"),
       {actorId:customerId,from:null,to:"requested",at:FieldValue.serverTimestamp()});
   });
-  await rtdb.ref(`tripLocations/${requestId}`).update({customerId,captainId:null});
+  await db.collection("tripLocations").doc(requestId).set({customerId,captainId:null,createdAt:FieldValue.serverTimestamp()},{merge:true});
   return {tripId:requestId,state:"requested"};
 });
 
@@ -69,7 +67,7 @@ export const acceptTrip = onCall(async r=>{
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
   });
-  await rtdb.ref(`tripLocations/${tripId}`).update({captainId});
+  await db.collection("tripLocations").doc(tripId).set({captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
   return {tripId,state:"accepted"};
 });
 
@@ -87,8 +85,8 @@ export const advanceTrip = onCall(async r=>{
     const d=t.data()!, state=d.state as State;
     if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
     if(e.exists) {
-      if(e.data()?.actorId!==actor)
-        throw new HttpsError("already-exists","معرّف الطلب مستخدم");
+      if(e.data()?.actorId!==actor||e.data()?.to!==nextState)
+        throw new HttpsError("already-exists","معرّف الطلب مستخدم لأمر مختلف");
       output={tripId,state,repeated:true}; return;
     }
     if(!canTransition(state,nextState)) throw new HttpsError("failed-precondition","انتقال حالة غير مسموح");
@@ -107,7 +105,7 @@ export const advanceTrip = onCall(async r=>{
     output={tripId,state:nextState};
   });
   if(output?.state==="finished"||output?.state==="cancelled") {
-    await rtdb.ref(`tripLocations/${tripId}`).remove();
+    await db.collection("tripLocations").doc(tripId).delete();
   }
   return output;
 });
@@ -127,10 +125,10 @@ export const updateCaptainLocation = onCall(async r=>{
     throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
   if(!["accepted","arrived","started"].includes(d.state))
     throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
-  await rtdb.ref(`tripLocations/${tripId}`).update({
+  await db.collection("tripLocations").doc(tripId).set({
     captainId, customerId:d.customerId,
     captain:{lat:location.lat,lng:location.lng,updatedAt:Date.now()}
-  });
+  },{merge:true});
   return {tripId,updated:true};
 });
 
@@ -168,10 +166,10 @@ export const updateCustomerLocation = onCall(async r=>{
     throw new HttpsError("permission-denied","الموقع متاح لصاحب الرحلة فقط");
   if(!["accepted","arrived","started"].includes(d.state))
     throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
-  await rtdb.ref(`tripLocations/${tripId}`).update({
+  await db.collection("tripLocations").doc(tripId).set({
     customerId, captainId:d.captainId,
     customer:{lat:location.lat,lng:location.lng,updatedAt:Date.now()}
-  });
+  },{merge:true});
   return {tripId,updated:true};
 });
 
