@@ -13,7 +13,7 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app), rtdb=getDatabase(app);
 const call=name=>httpsCallable(functions,name);
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, activeTrip=null, stopTrips=null, stopLocations=null, watchId=null, lastGpsAt=0;
+let user=null, profile=null, pickup=null, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, watchId=null, lastGpsAt=0, registrationInProgress=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -26,15 +26,17 @@ $("authForm").addEventListener("submit",async e=>{
  e.preventDefault(); const btn=e.submitter; setBusy(btn,true); msg("authMessage","");
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
-  let credential;
+  let credential, created=false;
   try{credential=await signInWithEmailAndPassword(auth,email,password);}
-  catch(err){if(err.code!=="auth/user-not-found"&&err.code!=="auth/invalid-credential")throw err;if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");credential=await createUserWithEmailAndPassword(auth,email,password);}
+  catch(err){if(err.code!=="auth/user-not-found")throw err;if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");registrationInProgress=true;credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
   const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef);
   if(!snap.exists()){
    if(role==="captain"){await call("requestCaptainAccess")({displayName:name});}
    else await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
   } else if(snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
- }catch(err){msg("authMessage",err.message||"تعذر إتمام الدخول.");}finally{setBusy(btn,false);}
+  registrationInProgress=false;
+  if(created) await hydrateUser(u);
+ }catch(err){registrationInProgress=false;msg("authMessage",err.message||"تعذر إتمام الدخول.");}finally{setBusy(btn,false);}
 });
 $("signOut").onclick=()=>signOut(auth);
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق.");resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
@@ -72,13 +74,13 @@ function startLocationTracking(){
  },e=>msg("liveStatus","تعذر الحصول على الموقع: "+e.message),{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
 }
 function subscribeCaptainTrips(){
- if(stopTrips)stopTrips();const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
- stopTrips=onSnapshot(q,snap=>{const el=$("availableTrips");el.replaceChildren();if(snap.empty){el.textContent="لا توجد رحلات متاحة الآن.";return;}
+ if(stopAvailableTrips)stopAvailableTrips();const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
+ stopAvailableTrips=onSnapshot(q,snap=>{const el=$("availableTrips");el.replaceChildren();if(snap.empty){el.textContent="لا توجد رحلات متاحة الآن.";return;}
  snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة</strong><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
  const b=document.createElement("button");b.textContent="قبول الرحلة";b.onclick=async()=>{b.disabled=true;try{await call("acceptTrip")({tripId:d.id,requestId:requestId()});await loadTrip(d.id);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};card.append(b);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
 }
-onAuthStateChanged(auth,async u=>{
- user=u;if(!u){stopLive();if(stopTrips)stopTrips();show("auth",true);show("app",false);return;}
+async function hydrateUser(u){
+ user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();show("auth",true);show("app",false);return;}
  try{
   const us=await getDoc(doc(db,"users",u.uid));const cs=await getDoc(doc(db,"captains",u.uid));
   profile=us.exists()?us.data():cs.exists()?{role:"captain",...cs.data()}:null;
@@ -88,6 +90,7 @@ onAuthStateChanged(auth,async u=>{
   else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");return;}if(profile.availability!=="online"){msg("captainStatus","حسابك غير متاح حاليًا. راجع الإدارة لتفعيل الإتاحة.");return;}msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
-  if(stopTrips)stopTrips();stopTrips=onSnapshot(q,s=>{const d=s.docs.find(x=>["requested","accepted","arrived","started"].includes(x.data().state));if(d)loadTrip(d.id);});
+  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs.find(x=>["requested","accepted","arrived","started"].includes(x.data().state));if(d)loadTrip(d.id);});
  }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
-});
+}
+onAuthStateChanged(auth,u=>{if(registrationInProgress)return;hydrateUser(u);});
