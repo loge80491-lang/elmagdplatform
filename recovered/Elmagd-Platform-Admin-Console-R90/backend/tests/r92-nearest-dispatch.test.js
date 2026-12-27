@@ -61,8 +61,7 @@ test('customer cancellation is transactional, idempotent and invalidates pickup 
   assert.ok(cancel.includes('pickup_code_iv=NULL'));
   assert.ok(cancel.includes('pickup_code_tag=NULL'));
   assert.ok(cancel.includes('pickup_code_expires_at=NULL'));
-  assert.ok(cancel.includes("event='trip.cancelled'"));
-  assert.ok(cancel.includes("event='trip.captain_cancelled_reassigned'"));
+  assert.ok(cancel.includes("a.kind==='customer'?'trip.cancelled':'trip.captain_cancelled_reassigned'"));
 });
 test('customer cancellation invalidates any still-pending captain offer',()=>{
   assert.match(src,/UPDATE mobility_trip_offers SET status='declined',[\s\S]*WHERE trip_id=\$1 AND status IN \('offered','accepted'\)/);
