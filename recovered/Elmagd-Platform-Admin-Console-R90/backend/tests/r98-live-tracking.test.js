@@ -19,6 +19,49 @@ test('rider portal polls current trip location while trip is active',()=>{
   assert.match(portal,/\/v1\/mobility\/trips\/\$\{id\}\/location/);
 });
 
+test('captain presence heartbeat refreshes immediately after network recovery and tab resume',()=>{
+  assert.ok(portal.includes("window.addEventListener('online',()=>{if(captainOnline)refreshCaptainPresence().catch(()=>{})"));
+  assert.ok(portal.includes("document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshTripLocation().catch(()=>{});refreshCaptainPresence().catch(()=>{})}})"));
+  assert.ok(portal.includes("captainHeartbeat=setInterval(()=>refreshCaptainPresence().catch(()=>{}),30000)"));
+  assert.ok(portal.includes("if(!captainOnline||generation!==captainPresenceGeneration)return"));
+});
+test('captain presence refresh sends no heartbeat while offline and sends a fresh location after reconnect',async()=>{
+  let online=false,positionReads=0,requests=0;
+  const context={captainOnline:true,actor:{kind:'captain'},captainPresenceInFlight:false,captainPresenceGeneration:3,
+    navigator:{get onLine(){return online;},geolocation:{getCurrentPosition(resolve){positionReads++;resolve({coords:{latitude:30.1,longitude:31.2}})}}},
+    api:async(path,options)=>{requests++;assert.equal(path,'/v1/captain/availability');const body=JSON.parse(options.body);assert.equal(body.online,true);assert.equal(body.latitude,30.1);assert.equal(body.longitude,31.2);},
+    $:()=>({set textContent(value){void value;}})
+  };
+  const start=portal.indexOf('function getCaptainPosition(){');
+  const end=portal.indexOf('\nasync function flushTripLocation',start);
+  assert.ok(start>=0&&end>start);
+  vm.runInNewContext(portal.slice(start,end)+';globalThis.refreshCaptainPresence=refreshCaptainPresence;',context);
+  await context.refreshCaptainPresence();
+  assert.equal(positionReads,0);
+  assert.equal(requests,0);
+  online=true;
+  await context.refreshCaptainPresence();
+  assert.equal(positionReads,1);
+  assert.equal(requests,1);
+});
+test('late captain heartbeat location callback cannot restore presence after generation changes',async()=>{
+  let release,requests=0;
+  const context={captainOnline:true,actor:{kind:'captain'},captainPresenceInFlight:false,captainPresenceGeneration:4,
+    navigator:{onLine:true,geolocation:{getCurrentPosition(resolve){release=resolve;}}},
+    api:async()=>{requests++;},
+    $:()=>({set textContent(value){void value;}})
+  };
+  const start=portal.indexOf('function getCaptainPosition(){');
+  const end=portal.indexOf('\nasync function flushTripLocation',start);
+  vm.runInNewContext(portal.slice(start,end)+';globalThis.refreshCaptainPresence=refreshCaptainPresence;',context);
+  const pending=context.refreshCaptainPresence();
+  context.captainPresenceGeneration++;
+  context.captainOnline=false;
+  release({coords:{latitude:30.1,longitude:31.2}});
+  await pending;
+  assert.equal(requests,0);
+  assert.equal(context.captainPresenceInFlight,false);
+});
 test('captain trip tracking retains the latest point and retries after reconnect',()=>{
   assert.match(portal,/pendingTripLocation=\{latitude:pos\.coords\.latitude,longitude:pos\.coords\.longitude,sequence:\+\+locationSequence\}/);
   assert.match(portal,/window\.addEventListener\('online'/);
