@@ -15,7 +15,7 @@ test('admin dashboard remains usable when captain document storage is intentiona
 test('pending actors are directed to the application review queue, not the account-state endpoint',()=>{
   assert.match(admin,/x\.state==='pending'\s*\?\s*'<button class="ghost" disabled title="يراجع من قائمة الطلبات">مراجعة من الطلبات<\/button>'/);
   assert.match(admin,/data-actor-state="\$\{esc\(x\.id\)\}"/);
-  assert.match(admin,/if\(stateActor\)/);
+  assert.match(admin,/if\(stateActor&&stateActor\.dataset\.state!=='pending'\)/);
   assert.match(admin,/stateActor\.dataset\.state==='pending'/);
 });
 
