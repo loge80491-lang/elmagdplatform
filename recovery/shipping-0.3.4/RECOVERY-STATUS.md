@@ -1,11 +1,12 @@
 # Elmagdeg Shipping 0.3.4 — recovery record
 
-The preserved release archive was located in the ChatGPT Library and inspected. The exact inner package was found at:
+The preserved release archive was located in the ChatGPT Library, inspected, and committed to this GitHub recovery branch.
 
-`03-hvac-shipping-candidates/elmagdeg-shipping-0.3.4.zip`
-
-Original inner ZIP SHA-256:
-`68e269a9d7413471072c2b8d8c3d1cc3933bb5d1c0937eca3bfc00775a455ff9`
+- Original inner archive: `03-hvac-shipping-candidates/elmagdeg-shipping-0.3.4.zip`
+- Committed repository path: `recovery/shipping-0.3.4/elmagdeg-shipping-0.3.4.zip`
+- Archive SHA-256: `68e269a9d7413471072c2b8d8c3d1cc3933bb5d1c0937eca3bfc00775a455ff9`
+- Git blob SHA: `2a0dc82ea18526fb5adf40a03ea4c313ad9bd8af`
+- Upload commit: `d5a38dea43713833f9246b16b341126530efecff`
 
 ## Static checks
 
@@ -19,6 +20,6 @@ Original inner ZIP SHA-256:
 
 ## Release limits
 
-This is a recovered development source, not a verified production release. No WordPress runtime/database migration, browser workflow, checkout, carrier integration, courier login, or connected end-to-end shipment test has been performed. Do not replace the active site's 0.3.2 plugin until isolated WordPress testing and compatibility review pass.
+This is recovered development source, not a verified production release. No WordPress runtime/database migration, browser workflow, checkout, carrier integration, courier login, or connected end-to-end shipment test has been performed. Do not replace the active site's 0.3.2 plugin until isolated WordPress testing and compatibility review pass.
 
-The full original ZIP is preserved in the user's Library. This GitHub branch is a recovery record only; the plugin source package has not yet been committed as deployable files.
+The ZIP is now present in this GitHub branch. This branch is a recovery branch only; no production deployment or activation has occurred.
