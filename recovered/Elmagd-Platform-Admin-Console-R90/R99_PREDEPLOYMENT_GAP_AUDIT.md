@@ -321,3 +321,15 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Added static regression assertions for the lock and overlapping-assignment guards. The read-only migration-plan test also now explicitly asserts migration 024.
 - GitHub Actions PR run `52035848485` (run 394) completed successfully for the migration SQL/runner and then-current unit and PostgreSQL integration suites: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed. The new concurrent-acceptance integration test and final migration-plan assertion were added after that run and are not claimed as CI-verified yet.
 - CI verifies disposable PostgreSQL behavior only. Migration 024 has not been applied to Neon or production; no fare/commission settings, private storage, hosting, deployment, or live ride operations were changed.
+
+
+## Acceptance lock-order, offline-transition and expiry-race verification (2026-12-27)
+
+- Corrected migration 024's lock order to **trip → captain presence → own offer**. The previous trip → offer → presence order could deadlock against the availability endpoint, which locks the presence row before expiring the captain's offers.
+- Added a PostgreSQL two-session regression that holds the captain presence row during an offline transition, starts acceptance concurrently, expires the offer, and verifies acceptance returns `captain_not_online` without a deadlock or assignment.
+- Added a PostgreSQL race regression in which expiry dispatch owns the trip lock and expires the offer while acceptance waits; after expiry commits, acceptance returns `trip_unavailable` and the trip remains unassigned.
+- GitHub Actions recovered-source run **415** (`52036575265`) completed successfully. The live PostgreSQL integration suite included the concurrent-acceptance and offline-transition lock-order tests; the offline-transition test passed. Overall: 315 passed, 0 failed, 1 intentional skip in the separate no-database release-check invocation. Syntax/unit checks, PostgreSQL release checks, API container build, and cleanup passed.
+- GitHub Actions recovered-source run **417** (`52036644944`) completed successfully with the expiry-versus-acceptance regression included. The expiry test passed; overall: 315 passed, 0 failed, 1 intentional skip in the separate no-database release-check invocation. Syntax/unit checks, PostgreSQL integration/release checks, API container build, and cleanup passed.
+- Source-validation CI now builds a disposable PostgreSQL schema from the recovered source migrations while explicitly excluding `020_captain_documents.sql`; it verifies that `partner_documents` remains absent until private object storage and its security controls are provisioned.
+- These runs use disposable CI PostgreSQL only. Migration 024 has **not** been applied to Neon or production. No fare/commission settings, Neon data, private storage, hosting, live API, or real rides were changed.
+- The PR remains Draft and unmerged. Physical-device GPS/background/network acceptance and full end-to-end operational acceptance remain outstanding.
