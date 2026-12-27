@@ -166,3 +166,10 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The coordinate-type and terminal-trip HTTP integration tests were already verified by run 301; no regressions were introduced by the watch-generation guard.
 - Automated CI does not replace physical-device tests for browser suspension, mobile OS permission revocation, battery restrictions, or actual network loss/recovery.
 - No Neon data, fare/commission settings, private storage, hosting, production deployment, or merge was changed.
+
+
+## Pull-request CI confirmation (2026-12-27)
+
+- The pull-request validation run `52032147672` (run 306) also completed successfully on the watch-generation changes.
+- TAP results match the push run: 317/317 main tests passed; 308 release checks passed with 0 failures and 1 intentional skip. PostgreSQL migrations/release checks and API container build succeeded.
+- This is a second CI confirmation of the same source/test commit. Physical mobile-device and deployed staging acceptance remain outstanding.
