@@ -1,4 +1,4 @@
-# Elmagdeg Platform Shipping Bridge 0.1.1
+# Elmagdeg Platform Shipping Bridge 0.1.2
 
 إضافة صغيرة لعرض قسم الشحن داخل صفحة منصة المجد.
 
