@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function tripMember(d) {
+      return signedIn() && (d.customerId == request.auth.uid || d.captainId == request.auth.uid);
+    }
+    function verifiedOnlineCaptain() {
+      return signedIn()
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'customer'
+        && !exists(/databases/$(database)/documents/captains/$(uid))
+        && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
+      allow update, delete: if false;
+    }
+    match /captains/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /trips/{tripId} {
+      allow read: if tripMember(resource.data)
+        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
+      allow create, update, delete: if false;
+    }
+    match /tripLocations/{tripId} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
+      allow write: if false;
+    }
+    match /tripEvents/{tripId}/events/{eventId} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
+      allow write: if false;
+    }
+  }
+}

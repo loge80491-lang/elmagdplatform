@@ -1,0 +1,100 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
+import { firebaseConfig } from "./firebase-config.js";
+import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
+
+const required=["apiKey","authDomain","projectId","appId"];
+if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_"))) {
+  document.querySelector("#authMessage").textContent="يلزم إعداد firebase-config.js بقيم Web App الصحيحة من مشروع Firebase.";
+  throw new Error("Firebase web config is incomplete");
+}
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
+const call=name=>httpsCallable(functions,name);
+const $=id=>document.getElementById(id);
+let user=null, profile=null, pickup=null, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, watchId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={};
+const show=(id,on)=>$(id).classList.toggle("hidden",!on);
+const msg=(id,s)=>$(id).textContent=s;
+const requestId=()=>crypto.randomUUID();
+const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
+const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
+const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
+function stopLive(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
+function setBusy(btn,busy){btn.disabled=busy;}
+$("authForm").addEventListener("submit",async e=>{
+ e.preventDefault(); const btn=e.submitter; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true;
+ try{
+  const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
+  let credential, created=false;
+  try{credential=await signInWithEmailAndPassword(auth,email,password);}
+  catch(err){if(err.code!=="auth/user-not-found")throw err;if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
+  const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef), captainSnap=await getDoc(doc(db,"captains",u.uid));
+  if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن ولا يمكن تحويله إلى حساب عميل.");
+  if(!snap.exists()){
+   if(role==="captain"){await call("requestCaptainAccess")({displayName:name});}
+   else await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
+  } else if(snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
+  registrationInProgress=false;
+  await hydrateUser(u);
+ }catch(err){registrationInProgress=false;msg("authMessage",err.message||"تعذر إتمام الدخول.");}finally{setBusy(btn,false);}
+});
+$("signOut").onclick=()=>signOut(auth);
+$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
+$("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق.");resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
+$("requestTrip").onclick=async()=>{
+ const btn=$("requestTrip");setBusy(btn,true);
+ try{if(!pickup)throw new Error("حدد موقع الانطلاق أولًا.");const destination=point($("destLat").value,$("destLng").value);if(!validPoint(destination))throw new Error("إحداثيات الوجهة غير صحيحة.");
+ const result=await call("createTrip")({pickup,destination,requestId:requestId()});await loadTrip(result.data.tripId);}
+ catch(e){alert(e.message||"تعذر طلب الرحلة.");}finally{setBusy(btn,false);}
+};
+async function loadTrip(id){const snap=await getDoc(doc(db,"trips",id));if(!snap.exists())return;activeTrip={id,...snap.data()};renderTrip();}
+function renderTrip(){
+ if(!activeTrip)return;const customer=profile?.role==="customer", box=customer?"customerTrip":"captainTrip";show(box,true);
+ const el=$(box), t=activeTrip, names={requested:"بانتظار كابتن",accepted:"تم قبول الرحلة",arrived:"الكابتن وصل",started:"الرحلة بدأت",finished:"انتهت الرحلة",cancelled:"أُلغيت الرحلة"};
+ el.innerHTML=`<strong>حالة الرحلة: ${names[t.state]||t.state}</strong><p>رقم الرحلة: ${t.id}</p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">فتح على الخريطة</a></p>${t.fare?`<p>الأجرة التجريبية: ${t.fare.total} ${t.fare.currency} — ليست تعريفة تشغيل معتمدة.</p>`:""}`;
+ if(customer&&["requested","accepted","arrived"].includes(t.state))addAction(el,"إلغاء الرحلة","cancelled");
+ if(!customer&&t.state==="accepted")addAction(el,"وصلت لموقع العميل","arrived");
+ if(!customer&&t.state==="arrived")addAction(el,"بدء الرحلة","started");
+ if(!customer&&t.state==="started")addAction(el,"إنهاء الرحلة","finished");
+ startLocationTracking();
+}
+function addAction(el,label,nextState){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{b.disabled=true;try{const result=await call("advanceTrip")({tripId:activeTrip.id,nextState,requestId:requestId()});activeTrip.state=result.data.state;await loadTrip(activeTrip.id);}catch(e){alert(e.message||"تعذر تحديث حالة الرحلة.");b.disabled=false;}};el.append(b);}
+function startLocationTracking(){
+ if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
+ if(stopLocations)stopLocations();
+ stopLocations=onSnapshot(doc(db,"tripLocations",activeTrip.id),snap=>{
+  const d=snap.exists()?snap.data():null;if(!d){msg("liveStatus","بانتظار أول تحديث للموقع.");return;}
+  msg("liveStatus","تحديث مباشر لموقعي الطرفين عند توفر الإشارة.");
+  const el=$("locations");el.replaceChildren();
+  if(liveMap&&liveMapTripId!==activeTrip.id){liveMap.remove();liveMap=null;liveMarkers={};}if(!liveMap){liveMap=L.map("liveMap").setView([d.captain?.lat??d.customer?.lat??30.0444,d.captain?.lng??d.customer?.lng??31.2357],14);liveMapTripId=activeTrip.id;L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(liveMap);}
+  for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){const pos=[d[key].lat,d[key].lng];if(!liveMarkers[key])liveMarkers[key]=L.marker(pos).addTo(liveMap).bindPopup(label);else liveMarkers[key].setLatLng(pos);const row=document.createElement("div");row.className="location";const a=document.createElement("a");a.href=mapLink(d[key]);a.target="_blank";a.rel="noopener";a.textContent=label+" — فتح على الخريطة";row.append(a);el.append(row);}
+  const pts=["captain","customer"].map(k=>d[k]).filter(v=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)).map(v=>[v.lat,v.lng]);if(pts.length>1)liveMap.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length===1)liveMap.setView(pts[0],15);
+ });
+ if(watchId===null&&navigator.geolocation)watchId=navigator.geolocation.watchPosition(async pos=>{
+  if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
+  const location=point(pos.coords.latitude,pos.coords.longitude);
+  try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:activeTrip.id,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
+ },e=>msg("liveStatus","تعذر الحصول على الموقع: "+e.message),{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
+}
+function subscribeCaptainTrips(){
+ if(stopAvailableTrips)stopAvailableTrips();const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
+ stopAvailableTrips=onSnapshot(q,snap=>{const el=$("availableTrips");el.replaceChildren();if(snap.empty){el.textContent="لا توجد رحلات متاحة الآن.";return;}
+ snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة</strong><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
+ const b=document.createElement("button");b.textContent="قبول الرحلة";b.onclick=async()=>{b.disabled=true;try{await call("acceptTrip")({tripId:d.id,requestId:requestId()});await loadTrip(d.id);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};card.append(b);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
+}
+async function hydrateUser(u){
+ user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
+ try{
+  const us=await getDoc(doc(db,"users",u.uid));const cs=await getDoc(doc(db,"captains",u.uid));
+  profile=us.exists()?us.data():cs.exists()?{role:"captain",...cs.data()}:null;
+  if(!profile){msg("authMessage","لم يكتمل إعداد الحساب. سجّل خروجًا ثم أعد المحاولة.");await signOut(auth);return;}
+  show("auth",false);show("app",true);msg("welcome","مرحبًا "+(profile.displayName||u.email));
+  if(profile.role==="customer"){show("customerBox",true);show("captainBox",false);msg("accountState","حساب عميل");}
+  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
+  const field=profile.role==="customer"?"customerId":"captainId";
+  const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
+  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
+ }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
+}
+onAuthStateChanged(auth,u=>{if(registrationInProgress)return;hydrateUser(u);});
