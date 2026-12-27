@@ -13,14 +13,14 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
 const call=name=>httpsCallable(functions,name);
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, chatTripId=null, watchId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={};
+let user=null, profile=null, pickup=null, destination=null, selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={};
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
-function stopLive(){if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
+function stopLive(){if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){btn.disabled=busy;}
 function initRequestMap(){
  if(requestMap)return;
@@ -115,6 +115,7 @@ function renderTripChat(el,t){
 function addAction(el,label,nextState){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{b.disabled=true;try{const result=await call("advanceTrip")({tripId:activeTrip.id,nextState,requestId:requestId()});activeTrip.state=result.data.state;await loadTrip(activeTrip.id);}catch(e){alert(e.message||"تعذر تحديث حالة الرحلة.");b.disabled=false;}};el.append(b);}
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
+ if(watchId!==null&&watchTripId!==activeTrip.id){navigator.geolocation?.clearWatch(watchId);watchId=null;watchTripId=null;}
  if(stopLocations)stopLocations();
  stopLocations=onSnapshot(doc(db,"tripLocations",activeTrip.id),snap=>{
   const d=snap.exists()?snap.data():null;if(!d){msg("liveStatus","بانتظار أول تحديث للموقع.");return;}
@@ -124,11 +125,15 @@ function startLocationTracking(){
   for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){const pos=[d[key].lat,d[key].lng];if(!liveMarkers[key])liveMarkers[key]=L.marker(pos).addTo(liveMap).bindPopup(label);else liveMarkers[key].setLatLng(pos);const row=document.createElement("div");row.className="location";const a=document.createElement("a");a.href=mapLink(d[key]);a.target="_blank";a.rel="noopener";a.textContent=label+" — فتح على الخريطة";row.append(a);el.append(row);}
   const pts=["captain","customer"].map(k=>d[k]).filter(v=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)).map(v=>[v.lat,v.lng]);if(pts.length>1)liveMap.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length===1)liveMap.setView(pts[0],15);
  });
- if(watchId===null&&navigator.geolocation)watchId=navigator.geolocation.watchPosition(async pos=>{
-  if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
-  const location=point(pos.coords.latitude,pos.coords.longitude);
-  try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:activeTrip.id,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
- },e=>msg("liveStatus","تعذر الحصول على الموقع: "+e.message),{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
+ if(watchId===null&&navigator.geolocation){
+  const trackingTripId=activeTrip.id;watchTripId=trackingTripId;
+  watchId=navigator.geolocation.watchPosition(async pos=>{
+   if(activeTrip?.id!==trackingTripId||!["accepted","arrived","started"].includes(activeTrip?.state))return;
+   if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
+   const location=point(pos.coords.latitude,pos.coords.longitude);
+   try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:trackingTripId,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
+  },e=>{if(watchTripId===trackingTripId){watchId=null;watchTripId=null;}msg("liveStatus","تعذر الحصول على الموقع: "+e.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
+ }
 }
 function subscribeCaptainTrips(){
  if(stopAvailableTrips)stopAvailableTrips();const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
