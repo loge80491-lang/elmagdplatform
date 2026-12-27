@@ -77,6 +77,45 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[customerIds.concat(captainIds)]);
     }
   });
+  await t.test('one captain cannot hold simultaneous live offers across concurrent trips and becomes eligible after rejection',async()=>{
+    const suffix=crypto.randomUUID();
+    const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active'),('customer',$2,'active') RETURNING id`,[`Single-captain dispatch customer A ${suffix}`,`Single-captain dispatch customer B ${suffix}`]);
+    const captain=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved') RETURNING id`,[`Single-captain dispatch captain ${suffix}`]);
+    const captainId=captain.rows[0].id,customerIds=customer.rows.map(x=>x.id);
+    let tripIds=[],first,second;
+    try{
+      await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now())`,[captainId]);
+      const trips=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb),($2,'{"latitude":30.0501,"longitude":31.2401}'::jsonb,'{}'::jsonb) RETURNING id`,customerIds);
+      tripIds=trips.rows.map(x=>x.id);
+      first=await pool.connect();second=await pool.connect();
+      await first.query('BEGIN');
+      const firstDispatch=await first.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripIds[0]]);
+      assert.equal(firstDispatch.rows[0].captain_id,captainId);
+      await second.query('BEGIN');
+      const concurrentSecond=await second.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripIds[1]]);
+      assert.equal(concurrentSecond.rows[0].captain_id,null,'SKIP LOCKED must not allocate the same captain while the first dispatch holds presence lock');
+      await second.query('COMMIT');second.release();second=null;
+      await first.query('COMMIT');first.release();first=null;
+      const blocked=await pool.query(`SELECT count(*)::int AS count FROM mobility_trip_offers WHERE captain_id=$1 AND status='offered' AND expires_at>now()`,[captainId]);
+      assert.equal(blocked.rows[0].count,1);
+      const stillBlocked=await pool.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripIds[1]]);
+      assert.equal(stillBlocked.rows[0].captain_id,null,'an existing unexpired offer must keep the captain unavailable for another trip');
+      await pool.query(`UPDATE mobility_trip_offers SET status='declined',responded_at=now() WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[tripIds[0],captainId]);
+      const afterReject=await pool.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripIds[1]]);
+      assert.equal(afterReject.rows[0].captain_id,captainId,'a rejected offer must release the captain for the next requested trip');
+      const active=await pool.query(`SELECT count(*)::int AS count FROM mobility_trip_offers WHERE captain_id=$1 AND status='offered' AND expires_at>now()`,[captainId]);
+      assert.equal(active.rows[0].count,1);
+    }finally{
+      if(first){await first.query('ROLLBACK').catch(()=>{});first.release();}
+      if(second){await second.query('ROLLBACK').catch(()=>{});second.release();}
+      if(tripIds.length){
+        await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=ANY($1::uuid[]) AND status='offered'`,[tripIds]);
+        await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=ANY($1::uuid[]) AND state IN ('requested','offered')`,[tripIds]);
+      }
+      await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=$1`,[captainId]);
+      await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[customerIds.concat([captainId])]);
+    }
+  });
   await t.test('expired captain offers are closed and dispatched to the next eligible captain',async()=>{
     const client=await pool.connect();
     try{
