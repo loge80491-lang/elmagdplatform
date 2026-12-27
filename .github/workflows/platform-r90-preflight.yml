@@ -185,5 +185,25 @@ jobs:
           TEST_DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
         run: node --test tests/postgres.integration.test.js
 
+      - name: Validate current recovered source against disposable PostgreSQL 17
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        env:
+          DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_source_test
+          TEST_DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_source_test
+          MIGRATION_CONFIRM_HOST: 127.0.0.1
+          MIGRATION_CONFIRM_PORT: "5432"
+          MIGRATION_CONFIRM_DATABASE: elmagd_source_test
+          PGSSLMODE: disable
+        shell: bash
+        run: |
+          set -euo pipefail
+          PGPASSWORD=elmagd_test_password createdb -h 127.0.0.1 -U elmagd_test elmagd_source_test
+          npm install --no-audit --no-fund
+          npm run check
+          npm test
+          npm run migrate:plan
+          npm run migrate
+          node --test tests/postgres.integration.test.js
+
       - name: Build API container
         run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
