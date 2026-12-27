@@ -27,24 +27,31 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const customer = await makeActor("customer");
   const captainA = await makeActor("captain");
   const captainB = await makeActor("captain");
+  await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
   await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
   await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
 
   const tripId=id("trip");
   const pickup=point(30.0444,31.2357), destination=point(30.0626,31.2497);
+  await assert.rejects(customer.call("createTrip",{pickup:point(91,31),destination,requestId:id("bad-coordinate")}));
+  await assert.rejects(captainA.call("createTrip",{pickup,destination,requestId:id("captain-trip")}));
   const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(created.data.tripId,tripId);
   const repeated=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(repeated.data.tripId,tripId);
+  await assert.rejects(customer.call("createTrip",{pickup,destination:point(30.1,31.3),requestId:tripId}));
+  await assert.rejects(customer.call("requestCaptainAccess",{displayName:"Role escalation"}));
 
+  const acceptAId=id("accept-a"), acceptBId=id("accept-b");
   const acceptResults=await Promise.allSettled([
-    captainA.call("acceptTrip",{tripId,requestId:id("accept-a")}),
-    captainB.call("acceptTrip",{tripId,requestId:id("accept-b")})
+    captainA.call("acceptTrip",{tripId,requestId:acceptAId}),
+    captainB.call("acceptTrip",{tripId,requestId:acceptBId})
   ]);
   assert.equal(acceptResults.filter(x=>x.status==="fulfilled").length,1,"exactly one captain must win atomic acceptance");
   const assigned=acceptResults[0].status==="fulfilled"?captainA:captainB;
   const other=assigned===captainA?captainB:captainA;
   assert.equal((await adminDb.collection("trips").doc(tripId).get()).data().state,"accepted");
+  await assigned.call("acceptTrip",{tripId,requestId:assigned===captainA?acceptAId:acceptBId});
 
   await customer.call("updateCustomerLocation",{tripId,location:point(30.045,31.236)});
   await assigned.call("updateCaptainLocation",{tripId,location:point(30.046,31.237)});
