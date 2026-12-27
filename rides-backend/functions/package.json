@@ -7,8 +7,10 @@
   "main": "lib/index.js",
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test test/*.test.cjs",
-    "serve": "npm run build && firebase emulators:start --only functions,firestore,auth,database"
+    "test": "npm run build && npm run test:unit",
+    "serve": "npm run build && firebase emulators:start --only functions,firestore,auth,database",
+    "test:unit": "node --test test/trip-state.test.cjs",
+    "test:emulator": "node --test test/firestore-rules.test.cjs test/functions-integration.test.cjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
