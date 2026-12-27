@@ -390,6 +390,7 @@ async function route(req,res) {
     const actor=await withTransaction(async c=>{
       const identity=await c.query('SELECT kind FROM actors WHERE id=$1',[actorState[1]]);
       if(!identity.rowCount||identity.rows[0].kind==='admin')throw Object.assign(new Error('account_not_found_or_not_managed'),{status:404});
+      if(identity.rows[0].kind==='captain'&&next==='approved')throw Object.assign(new Error('captain_reapproval_requires_document_verification'),{status:409});
       const captainSuspension=identity.rows[0].kind==='captain'&&['suspended','inactive'].includes(next);
       let affectedTrips=[];
       if(captainSuspension){
