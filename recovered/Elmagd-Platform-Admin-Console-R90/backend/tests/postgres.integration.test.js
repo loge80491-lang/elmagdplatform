@@ -308,7 +308,7 @@ const live=await fetch(base+'/health/live');assert.equal(live.status,200);assert
           tripId=trip.rows[0].id;
           const initial=await pool.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripId]);
           assert.equal(initial.rows[0].captain_id,firstId);
-          await pool.query(`UPDATE mobility_trip_offers SET expires_at=now()-interval '1 second' WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[tripId,firstId]);
+          await pool.query(`UPDATE mobility_trip_offers SET offered_at=now()-interval '2 seconds',expires_at=now()-interval '1 second' WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[tripId,firstId]);
           let reassigned=null;
           for(let attempt=0;attempt<12;attempt++){
             await new Promise(resolve=>setTimeout(resolve,500));
