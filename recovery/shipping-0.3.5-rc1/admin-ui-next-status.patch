@@ -1,0 +1,23 @@
+--- a/includes/class-elm-shipping.php
++++ b/includes/class-elm-shipping.php
+@@ -202,12 +202,17 @@
+                 <input type="hidden" name="action" value="elm_ship_status">
+                 <input type="hidden" name="shipment_id" value="<?php echo (int) $r->id; ?>">
+                 <?php wp_nonce_field('elm_ship_status_' . $r->id); ?>
+-                <select name="status"><?php foreach (self::statuses() as $key => $label) : ?>
+-                  <option value="<?php echo esc_attr($key); ?>" <?php selected($r->status, $key); ?>><?php echo esc_html($label); ?></option>
+-                <?php endforeach; ?></select>
+-                <input type="text" name="note" placeholder="ملاحظة">
+-                <button class="button">حفظ الحالة</button>
++                <?php $next_statuses = self::allowed_transitions()[(string) $r->status] ?? array(); ?>
++                <?php if ($next_statuses) : ?>
++                  <select name="status" required>
++                    <?php foreach ($next_statuses as $key) : ?>
++                      <option value="<?php echo esc_attr($key); ?>"><?php echo esc_html(self::statuses()[$key] ?? $key); ?></option>
++                    <?php endforeach; ?>
++                  </select>
++                  <input type="text" name="note" maxlength="500" placeholder="ملاحظة للحركة">
++                  <button class="button">تحديث الحالة</button>
++                <?php else : ?>
++                  <span><?php echo esc_html($r->status === 'returned' ? 'حالة نهائية' : 'لا توجد انتقالات متاحة'); ?></span>
++                <?php endif; ?>
