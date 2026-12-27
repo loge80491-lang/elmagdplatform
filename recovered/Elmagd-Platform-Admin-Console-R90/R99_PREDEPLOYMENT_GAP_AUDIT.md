@@ -48,6 +48,15 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 - Extended the HTTP trip lifecycle integration to confirm a second cash-received request returns HTTP 409 after the first successful confirmation.
 - The new tests passed on disposable PostgreSQL CI. They do not create or alter real trips, actors, fare settings, or commission settings in Neon.
 
+## Concurrent dispatch and tracking recovery verification (2026-12-27)
+
+- Added a PostgreSQL integration test using two independent database sessions and two requested trips. The first dispatch keeps its selected captain-presence row locked while the second dispatch runs; `SKIP LOCKED` must route the second trip to a different eligible captain. Both resulting offers are checked as active and distinct.
+- Extended the HTTP trip lifecycle test to send a later captain-location update after a simulated transient delivery gap, then verify the customer-facing location endpoint returns the newest coordinates and a strictly newer timestamp.
+- The first validation attempt exposed a test-fixture cleanup issue: the test tried to delete actor rows referenced by append-only `service_events`. This was a test-only cleanup defect, not a dispatch or application failure. The fixture cleanup now expires its synthetic offers, cancels its synthetic trips, marks test captains offline, and suspends the synthetic actors without mutating append-only audit records.
+- Final validation commit: `167adae9424ecb48fa953a56e3f2fa9e6aef05c3`.
+- GitHub Actions push validation run `52030273905` (run 262): success. `npm run check && npm test`: 302 passed, 0 failed; the PostgreSQL integration suite, including the concurrent-dispatch test, passed. PostgreSQL release checks/migrations and API container build also succeeded.
+- These checks ran on disposable CI PostgreSQL, not Neon staging. The location recovery test verifies API acceptance of a resumed update; it does not simulate a physical device losing/reacquiring GPS or a deployed network outage.
+
 ## R114 implementation verification (2026-12-27)
 
 - `backend/src/document-storage.js` implements provider-neutral S3-compatible signed POST uploads, short-lived private previews, server-side encryption headers, bounded reads, checksum/signature checks, and object cleanup.
