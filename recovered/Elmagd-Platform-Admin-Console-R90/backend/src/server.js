@@ -383,7 +383,48 @@ async function route(req,res) {
   const storeReject=path.match(/^\/v1\/admin\/marketplace\/stores\/([0-9a-f-]+)\/reject$/i);
   if(method==='POST'&&storeReject){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const reason=clean(b.reason);if(reason.length<3||reason.length>500)return json(res,400,{error:'review_reason_required'});const store=await withTransaction(async c=>{const q=await c.query(`UPDATE marketplace_stores SET state='inactive' WHERE id=$1 AND state='pending' RETURNING id,name,state`,[storeReject[1]]);if(!q.rowCount)throw Object.assign(new Error('store_not_pending'),{status:409});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('marketplace',$1,$2,'store.rejected',$3)`,[q.rows[0].id,a.sub,JSON.stringify({reason})]);return q.rows[0];});return json(res,200,{store});}
   const actorState=path.match(/^\/v1\/admin\/actors\/([0-9a-f-]+)\/state$/i);
-  if(method==='POST'&&actorState){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const next=clean(b.state);if(!['approved','active','suspended','inactive'].includes(next))return json(res,400,{error:'invalid_account_state'});const actor=await withTransaction(async c=>{const q=await c.query(`UPDATE actors SET state=$2::record_state,token_version=token_version+1,updated_at=now() WHERE id=$1 AND kind<>'admin' AND state IN ('approved','active','suspended','inactive') AND ((kind='customer' AND $2::text IN ('active','suspended','inactive')) OR (kind IN ('courier','carrier','merchant') AND $2::text IN ('approved','suspended','inactive')) OR (kind='captain' AND $2::text IN ('suspended','inactive'))) RETURNING id,kind,display_name,state`,[actorState[1],next]);if(!q.rowCount)throw Object.assign(new Error('account_not_found_or_not_managed'),{status:404});await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'account.state_changed',$3)`,[q.rows[0].id,a.sub,JSON.stringify({state:next})]);return q.rows[0];});return json(res,200,{actor});}
+  if(method==='POST'&&actorState){
+    const a=await needAuth(req,res,['admin']);if(!a)return;
+    const b=await body(req),next=clean(b.state);
+    if(!['approved','active','suspended','inactive'].includes(next))return json(res,400,{error:'invalid_account_state'});
+    const actor=await withTransaction(async c=>{
+      const identity=await c.query('SELECT kind FROM actors WHERE id=$1',[actorState[1]]);
+      if(!identity.rowCount||identity.rows[0].kind==='admin')throw Object.assign(new Error('account_not_found_or_not_managed'),{status:404});
+      const captainSuspension=identity.rows[0].kind==='captain'&&['suspended','inactive'].includes(next);
+      let affectedTrips=[];
+      if(captainSuspension){
+        const lockedTrips=await c.query(`SELECT t.id,t.state FROM mobility_trips t
+          WHERE (t.captain_id=$1 AND t.state IN ('accepted','arriving','in_progress'))
+             OR EXISTS(SELECT 1 FROM mobility_trip_offers o WHERE o.trip_id=t.id AND o.captain_id=$1 AND o.status='offered')
+          ORDER BY t.id FOR UPDATE OF t`,[actorState[1]]);
+        if(lockedTrips.rows.some(t=>['accepted','arriving','in_progress'].includes(t.state)))
+          throw Object.assign(new Error('captain_has_active_trip'),{status:409});
+      }
+      const lockedActor=await c.query(`SELECT id,kind FROM actors WHERE id=$1 AND kind<>'admin' FOR UPDATE`,[actorState[1]]);
+      if(!lockedActor.rowCount)throw Object.assign(new Error('account_not_found_or_not_managed'),{status:404});
+      if(captainSuspension){
+        await c.query('SELECT captain_id FROM mobility_captain_presence WHERE captain_id=$1 FOR UPDATE',[actorState[1]]);
+        await c.query('UPDATE mobility_captain_presence SET is_online=false,latitude=NULL,longitude=NULL,updated_at=now() WHERE captain_id=$1',[actorState[1]]);
+      }
+      const q=await c.query(`UPDATE actors SET state=$2::record_state,token_version=token_version+1,updated_at=now()
+        WHERE id=$1 AND kind<>'admin' AND state IN ('approved','active','suspended','inactive')
+          AND ((kind='customer' AND $2::text IN ('active','suspended','inactive'))
+            OR (kind IN ('courier','carrier','merchant') AND $2::text IN ('approved','suspended','inactive'))
+            OR (kind='captain' AND $2::text IN ('suspended','inactive')))
+        RETURNING id,kind,display_name,state`,[actorState[1],next]);
+      if(!q.rowCount)throw Object.assign(new Error('account_not_found_or_not_managed'),{status:404});
+      if(captainSuspension){
+        const released=await c.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now()
+          WHERE captain_id=$1 AND status='offered' RETURNING trip_id`,[actorState[1]]);
+        affectedTrips=[...new Set(released.rows.map(x=>x.trip_id))];
+        for(const tripId of affectedTrips)await c.query('SELECT dispatch_mobility_trip($1)',[tripId]);
+      }
+      await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload)
+        VALUES('platform',$1,$2,'account.state_changed',$3)`,[q.rows[0].id,a.sub,JSON.stringify({state:next,released_offer_trips:affectedTrips.length})]);
+      return q.rows[0];
+    });
+    return json(res,200,{actor});
+  }
   if(method==='GET'&&path==='/v1/captain/documents/mine'){
     const a=await needPendingCaptainAuth(req,res);if(!a)return;
     const q=await pool.query(`SELECT id,document_type,expected_content_type,byte_size,state,created_at,submitted_at,reviewed_at,rejection_reason FROM partner_documents WHERE applicant_actor_id=$1 ORDER BY created_at DESC LIMIT 20`,[a.sub]);
