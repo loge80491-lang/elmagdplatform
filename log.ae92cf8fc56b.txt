@@ -1,0 +1,1158 @@
+0000.000 (0) Opened log file at time: Sun, 27 Dec 2026 12:30:37 +0000 on https://elmagdeg.com
+0000.004 (0) UpdraftPlus WordPress backup plugin (https://updraftplus.com): 1.26.17 WP: 7.2 PHP: 8.3.38 (litespeed, Linux uk-fast-web582.main-hosting.eu 5.14.0-741.29.1.el9_9.x86_64 #1 SMP PREEMPT_DYNAMIC Tue Dec 1 07:05:40 EST 2026 x86_64) MySQL: 12.3.4-MariaDB-log (max packet size=1073741824) WPLANG: ar Server: LiteSpeed safe_mode: 0 max_execution_time: 900 memory_limit: 1536M (used: 41.1M | 44M) multisite: N openssl: OpenSSL 3.5.10 1 Dec 2026 mcrypt: N LANG:  WP Proxy: disabled ZipArchive::addFile: Y
+0000.045 (0) Free space on disk containing Updraft's temporary directory: 2920341 MB
+0000.055 (0) Tasks: Backup files: 1 (schedule: unset) Backup DB: 1 (schedule: unset)
+0000.069 (0) Requesting semaphore lock (fd) (apparently not via scheduler)
+0000.072 (0) Semaphore (fd, wp_options) was stuck, set lock time to 2026-12-27 12:30:37
+0000.075 (0) Semaphore (fd, wp_options) reset to 1
+0000.078 (0) Set semaphore last lock (fd) time to 2026-12-27 12:30:37
+0000.080 (0) Semaphore lock (fd) complete
+0000.086 (0) Backup run: resumption=0, nonce=ae92cf8fc56b, file_nonce=ae92cf8fc56b begun at=1798374637 (0s ago), job type=backup
+0000.091 (0) Scheduling a resumption (1) after 300 seconds (1798374937) in case this run gets aborted
+0000.111 (0) PHP event: code E_DEPRECATED: rtrim(): Passing null to parameter #1 ($string) of type string is deprecated (line 2899, wp-includes/formatting.php)
+0000.113 (0) Checking if we have a zip executable available
+0000.116 (0) Creation of backups of directories: beginning
+0000.148 (0) Beginning creation of dump of plugins (split every: 400 MB)
+0018.795 (0) Total entities for the zip file: 4680 directories, 25012 files (0 skipped as non-modified), 470.4 MB
+0018.810 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 2.0 seconds have passed since the last write (0 MB, 1 (1) files added so far); re-opening (prior size: 0 KB)
+0018.932 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 100 files added (on-disk size: 915 KB)
+0018.947 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 200 files added (on-disk size: 915 KB)
+0018.958 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 300 files added (on-disk size: 915 KB)
+0018.970 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 400 files added (on-disk size: 915 KB)
+0018.987 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 500 files added (on-disk size: 915 KB)
+0019.001 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 600 files added (on-disk size: 915 KB)
+0019.006 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 25 MB added on this batch (25 MB, 25012 files batched, 632 (633) added so far); re-opening (prior size: 915 KB)
+0023.474 (0) A useful amount of data was added after this amount of zip processing: 4.8 s (normalised: 4.8 s, rate: 5279.7 KB/s)
+0023.479 (0) Performance is good - will increase the amount of data we attempt to batch (time=4.8488359451294, normalised_time=4.8487736115758, max_time=23.476737976074, data points known=1, old_max_bytes=26214400, new_max_bytes=76154753)
+0023.500 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 700 files added (on-disk size: 11561.6 KB)
+0023.546 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 800 files added (on-disk size: 11561.6 KB)
+0023.560 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 900 files added (on-disk size: 11561.6 KB)
+0023.577 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1000 files added (on-disk size: 11561.6 KB)
+0023.595 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1100 files added (on-disk size: 11561.6 KB)
+0023.643 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1200 files added (on-disk size: 11561.6 KB)
+0023.663 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1300 files added (on-disk size: 11561.6 KB)
+0023.682 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1400 files added (on-disk size: 11561.6 KB)
+0023.701 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1500 files added (on-disk size: 11561.6 KB)
+0023.720 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1600 files added (on-disk size: 11561.6 KB)
+0023.728 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (6 MB, 25012 files batched, 1001 (1634) added so far); re-opening (prior size: 11561.6 KB)
+0024.789 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1700 files added (on-disk size: 13470.6 KB)
+0024.830 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1800 files added (on-disk size: 13470.6 KB)
+0024.869 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 1900 files added (on-disk size: 13470.6 KB)
+0024.914 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2000 files added (on-disk size: 13470.6 KB)
+0024.946 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2100 files added (on-disk size: 13470.6 KB)
+0024.999 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2200 files added (on-disk size: 13470.6 KB)
+0025.053 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2300 files added (on-disk size: 13470.6 KB)
+0025.096 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2400 files added (on-disk size: 13470.6 KB)
+0025.159 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2500 files added (on-disk size: 13470.6 KB)
+0025.214 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2600 files added (on-disk size: 13470.6 KB)
+0025.230 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (17.5 MB, 25012 files batched, 1001 (2635) added so far); re-opening (prior size: 13470.6 KB)
+0027.539 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2700 files added (on-disk size: 22981.9 KB)
+0027.579 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2800 files added (on-disk size: 22981.9 KB)
+0027.606 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 2900 files added (on-disk size: 22981.9 KB)
+0027.640 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3000 files added (on-disk size: 22981.9 KB)
+0027.675 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3100 files added (on-disk size: 22981.9 KB)
+0027.705 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3200 files added (on-disk size: 22981.9 KB)
+0027.736 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3300 files added (on-disk size: 22981.9 KB)
+0027.773 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3400 files added (on-disk size: 22981.9 KB)
+0027.820 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3500 files added (on-disk size: 22981.9 KB)
+0027.849 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3600 files added (on-disk size: 22981.9 KB)
+0027.860 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (63.2 MB, 25012 files batched, 1001 (3636) added so far); re-opening (prior size: 22981.9 KB)
+0035.192 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3700 files added (on-disk size: 38876.2 KB)
+0035.209 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3800 files added (on-disk size: 38876.2 KB)
+0035.227 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 3900 files added (on-disk size: 38876.2 KB)
+0035.245 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4000 files added (on-disk size: 38876.2 KB)
+0035.263 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4100 files added (on-disk size: 38876.2 KB)
+0035.281 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4200 files added (on-disk size: 38876.2 KB)
+0035.299 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4300 files added (on-disk size: 38876.2 KB)
+0035.317 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4400 files added (on-disk size: 38876.2 KB)
+0035.335 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4500 files added (on-disk size: 38876.2 KB)
+0035.353 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4600 files added (on-disk size: 38876.2 KB)
+0035.362 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (2.8 MB, 25012 files batched, 1001 (4637) added so far); re-opening (prior size: 38876.2 KB)
+0035.984 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4700 files added (on-disk size: 39838.2 KB)
+0035.999 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4800 files added (on-disk size: 39838.2 KB)
+0036.012 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 4900 files added (on-disk size: 39838.2 KB)
+0036.026 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5000 files added (on-disk size: 39838.2 KB)
+0036.040 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5100 files added (on-disk size: 39838.2 KB)
+0036.059 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5200 files added (on-disk size: 39838.2 KB)
+0036.077 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5300 files added (on-disk size: 39838.2 KB)
+0036.095 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5400 files added (on-disk size: 39838.2 KB)
+0036.113 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5500 files added (on-disk size: 39838.2 KB)
+0036.128 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5600 files added (on-disk size: 39838.2 KB)
+0036.137 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (4.1 MB, 25012 files batched, 1001 (5638) added so far); re-opening (prior size: 39838.2 KB)
+0036.834 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5700 files added (on-disk size: 41224.5 KB)
+0036.850 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5800 files added (on-disk size: 41224.5 KB)
+0036.866 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 5900 files added (on-disk size: 41224.5 KB)
+0036.880 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6000 files added (on-disk size: 41224.5 KB)
+0036.898 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6100 files added (on-disk size: 41224.5 KB)
+0036.912 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6200 files added (on-disk size: 41224.5 KB)
+0036.929 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6300 files added (on-disk size: 41224.5 KB)
+0036.946 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6400 files added (on-disk size: 41224.5 KB)
+0036.963 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6500 files added (on-disk size: 41224.5 KB)
+0036.978 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6600 files added (on-disk size: 41224.5 KB)
+0036.984 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (6.4 MB, 25012 files batched, 1001 (6639) added so far); re-opening (prior size: 41224.5 KB)
+0037.838 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6700 files added (on-disk size: 43204.4 KB)
+0037.857 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6800 files added (on-disk size: 43204.4 KB)
+0037.872 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 6900 files added (on-disk size: 43204.4 KB)
+0037.886 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7000 files added (on-disk size: 43204.4 KB)
+0037.903 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7100 files added (on-disk size: 43204.4 KB)
+0037.920 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7200 files added (on-disk size: 43204.4 KB)
+0037.942 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7300 files added (on-disk size: 43204.4 KB)
+0037.965 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7400 files added (on-disk size: 43204.4 KB)
+0037.986 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7500 files added (on-disk size: 43204.4 KB)
+0038.005 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7600 files added (on-disk size: 43204.4 KB)
+0038.015 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (5.5 MB, 25012 files batched, 1001 (7640) added so far); re-opening (prior size: 43204.4 KB)
+0039.155 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7700 files added (on-disk size: 44939.9 KB)
+0039.173 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7800 files added (on-disk size: 44939.9 KB)
+0039.191 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 7900 files added (on-disk size: 44939.9 KB)
+0039.209 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8000 files added (on-disk size: 44939.9 KB)
+0039.224 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8100 files added (on-disk size: 44939.9 KB)
+0039.238 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8200 files added (on-disk size: 44939.9 KB)
+0039.256 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8300 files added (on-disk size: 44939.9 KB)
+0039.272 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8400 files added (on-disk size: 44939.9 KB)
+0039.289 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8500 files added (on-disk size: 44939.9 KB)
+0039.304 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8600 files added (on-disk size: 44939.9 KB)
+0039.312 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (27.7 MB, 25012 files batched, 1001 (8641) added so far); re-opening (prior size: 44939.9 KB)
+0042.643 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8700 files added (on-disk size: 53906.7 KB)
+0042.661 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8800 files added (on-disk size: 53906.7 KB)
+0042.676 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 8900 files added (on-disk size: 53906.7 KB)
+0042.688 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9000 files added (on-disk size: 53906.7 KB)
+0042.700 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9100 files added (on-disk size: 53906.7 KB)
+0042.712 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9200 files added (on-disk size: 53906.7 KB)
+0042.726 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9300 files added (on-disk size: 53906.7 KB)
+0042.739 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9400 files added (on-disk size: 53906.7 KB)
+0042.751 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9500 files added (on-disk size: 53906.7 KB)
+0042.763 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9600 files added (on-disk size: 53906.7 KB)
+0042.770 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (10.9 MB, 25012 files batched, 1001 (9642) added so far); re-opening (prior size: 53906.7 KB)
+0043.851 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9700 files added (on-disk size: 57926.4 KB)
+0043.863 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9800 files added (on-disk size: 57926.4 KB)
+0043.874 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 9900 files added (on-disk size: 57926.4 KB)
+0043.885 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10000 files added (on-disk size: 57926.4 KB)
+0043.896 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10100 files added (on-disk size: 57926.4 KB)
+0043.907 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10200 files added (on-disk size: 57926.4 KB)
+0043.919 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10300 files added (on-disk size: 57926.4 KB)
+0043.930 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10400 files added (on-disk size: 57926.4 KB)
+0043.942 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10500 files added (on-disk size: 57926.4 KB)
+0043.955 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10600 files added (on-disk size: 57926.4 KB)
+0043.961 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (19.5 MB, 25012 files batched, 1001 (10643) added so far); re-opening (prior size: 57926.4 KB)
+0046.252 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10700 files added (on-disk size: 65531.6 KB)
+0046.270 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10800 files added (on-disk size: 65531.6 KB)
+0046.286 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 10900 files added (on-disk size: 65531.6 KB)
+0046.300 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11000 files added (on-disk size: 65531.6 KB)
+0046.318 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11100 files added (on-disk size: 65531.6 KB)
+0046.333 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11200 files added (on-disk size: 65531.6 KB)
+0046.348 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11300 files added (on-disk size: 65531.6 KB)
+0046.375 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11400 files added (on-disk size: 65531.6 KB)
+0046.392 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11500 files added (on-disk size: 65531.6 KB)
+0046.408 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11600 files added (on-disk size: 65531.6 KB)
+0046.415 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (25.7 MB, 25012 files batched, 1001 (11644) added so far); re-opening (prior size: 65531.6 KB)
+0049.693 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11700 files added (on-disk size: 73584.7 KB)
+0049.706 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11800 files added (on-disk size: 73584.7 KB)
+0049.724 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 11900 files added (on-disk size: 73584.7 KB)
+0049.741 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12000 files added (on-disk size: 73584.7 KB)
+0049.765 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12100 files added (on-disk size: 73584.7 KB)
+0049.785 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12200 files added (on-disk size: 73584.7 KB)
+0049.803 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12300 files added (on-disk size: 73584.7 KB)
+0049.821 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12400 files added (on-disk size: 73584.7 KB)
+0049.839 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12500 files added (on-disk size: 73584.7 KB)
+0049.857 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12600 files added (on-disk size: 73584.7 KB)
+0049.869 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (16.5 MB, 25012 files batched, 1001 (12645) added so far); re-opening (prior size: 73584.7 KB)
+0051.599 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12700 files added (on-disk size: 80117.9 KB)
+0051.615 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12800 files added (on-disk size: 80117.9 KB)
+0051.634 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 12900 files added (on-disk size: 80117.9 KB)
+0051.655 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13000 files added (on-disk size: 80117.9 KB)
+0051.675 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13100 files added (on-disk size: 80117.9 KB)
+0051.690 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13200 files added (on-disk size: 80117.9 KB)
+0051.708 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13300 files added (on-disk size: 80117.9 KB)
+0051.726 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13400 files added (on-disk size: 80117.9 KB)
+0051.744 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13500 files added (on-disk size: 80117.9 KB)
+0051.763 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13600 files added (on-disk size: 80117.9 KB)
+0051.773 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (27.6 MB, 25012 files batched, 1001 (13646) added so far); re-opening (prior size: 80117.9 KB)
+0053.999 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13700 files added (on-disk size: 88470.2 KB)
+0054.011 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13800 files added (on-disk size: 88470.2 KB)
+0054.023 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 13900 files added (on-disk size: 88470.2 KB)
+0054.037 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14000 files added (on-disk size: 88470.2 KB)
+0054.050 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14100 files added (on-disk size: 88470.2 KB)
+0054.063 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14200 files added (on-disk size: 88470.2 KB)
+0054.076 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14300 files added (on-disk size: 88470.2 KB)
+0054.089 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14400 files added (on-disk size: 88470.2 KB)
+0054.103 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14500 files added (on-disk size: 88470.2 KB)
+0054.115 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14600 files added (on-disk size: 88470.2 KB)
+0054.122 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (37.1 MB, 25012 files batched, 1001 (14647) added so far); re-opening (prior size: 88470.2 KB)
+0056.992 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14700 files added (on-disk size: 98385.9 KB)
+0057.011 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14800 files added (on-disk size: 98385.9 KB)
+0057.029 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 14900 files added (on-disk size: 98385.9 KB)
+0057.048 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15000 files added (on-disk size: 98385.9 KB)
+0057.065 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15100 files added (on-disk size: 98385.9 KB)
+0057.078 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15200 files added (on-disk size: 98385.9 KB)
+0057.091 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15300 files added (on-disk size: 98385.9 KB)
+0057.105 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15400 files added (on-disk size: 98385.9 KB)
+0057.123 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15500 files added (on-disk size: 98385.9 KB)
+0057.139 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15600 files added (on-disk size: 98385.9 KB)
+0057.150 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (16.4 MB, 25012 files batched, 1001 (15648) added so far); re-opening (prior size: 98385.9 KB)
+0058.913 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15700 files added (on-disk size: 103162.5 KB)
+0058.930 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15800 files added (on-disk size: 103162.5 KB)
+0058.948 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 15900 files added (on-disk size: 103162.5 KB)
+0058.965 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16000 files added (on-disk size: 103162.5 KB)
+0058.977 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16100 files added (on-disk size: 103162.5 KB)
+0058.989 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16200 files added (on-disk size: 103162.5 KB)
+0059.000 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16300 files added (on-disk size: 103162.5 KB)
+0059.012 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16400 files added (on-disk size: 103162.5 KB)
+0059.023 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16500 files added (on-disk size: 103162.5 KB)
+0059.035 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16600 files added (on-disk size: 103162.5 KB)
+0059.044 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (11.1 MB, 25012 files batched, 1001 (16649) added so far); re-opening (prior size: 103162.5 KB)
+0060.413 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16700 files added (on-disk size: 106707.5 KB)
+0060.425 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16800 files added (on-disk size: 106707.5 KB)
+0060.437 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 16900 files added (on-disk size: 106707.5 KB)
+0060.454 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17000 files added (on-disk size: 106707.5 KB)
+0060.467 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17100 files added (on-disk size: 106707.5 KB)
+0060.479 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17200 files added (on-disk size: 106707.5 KB)
+0060.492 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17300 files added (on-disk size: 106707.5 KB)
+0060.504 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17400 files added (on-disk size: 106707.5 KB)
+0060.516 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17500 files added (on-disk size: 106707.5 KB)
+0060.528 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17600 files added (on-disk size: 106707.5 KB)
+0060.534 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (10.7 MB, 25012 files batched, 1001 (17650) added so far); re-opening (prior size: 106707.5 KB)
+0062.012 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17700 files added (on-disk size: 110688.5 KB)
+0062.024 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17800 files added (on-disk size: 110688.5 KB)
+0062.056 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 17900 files added (on-disk size: 110688.5 KB)
+0062.068 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18000 files added (on-disk size: 110688.5 KB)
+0062.079 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18100 files added (on-disk size: 110688.5 KB)
+0062.091 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18200 files added (on-disk size: 110688.5 KB)
+0062.102 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18300 files added (on-disk size: 110688.5 KB)
+0062.113 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18400 files added (on-disk size: 110688.5 KB)
+0062.125 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18500 files added (on-disk size: 110688.5 KB)
+0062.137 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18600 files added (on-disk size: 110688.5 KB)
+0062.150 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (11.9 MB, 25012 files batched, 1001 (18651) added so far); re-opening (prior size: 110688.5 KB)
+0063.732 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18700 files added (on-disk size: 115291.7 KB)
+0063.754 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18800 files added (on-disk size: 115291.7 KB)
+0063.774 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 18900 files added (on-disk size: 115291.7 KB)
+0063.790 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19000 files added (on-disk size: 115291.7 KB)
+0063.803 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19100 files added (on-disk size: 115291.7 KB)
+0063.816 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19200 files added (on-disk size: 115291.7 KB)
+0063.829 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19300 files added (on-disk size: 115291.7 KB)
+0063.846 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19400 files added (on-disk size: 115291.7 KB)
+0063.863 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19500 files added (on-disk size: 115291.7 KB)
+0063.876 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19600 files added (on-disk size: 115291.7 KB)
+0063.884 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (19.2 MB, 25012 files batched, 1001 (19652) added so far); re-opening (prior size: 115291.7 KB)
+0066.764 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19700 files added (on-disk size: 122759.8 KB)
+0066.782 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19800 files added (on-disk size: 122759.8 KB)
+0066.803 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 19900 files added (on-disk size: 122759.8 KB)
+0066.858 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20000 files added (on-disk size: 122759.8 KB)
+0066.872 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20100 files added (on-disk size: 122759.8 KB)
+0066.887 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20200 files added (on-disk size: 122759.8 KB)
+0066.903 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20300 files added (on-disk size: 122759.8 KB)
+0066.955 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20400 files added (on-disk size: 122759.8 KB)
+0066.973 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20500 files added (on-disk size: 122759.8 KB)
+0066.987 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20600 files added (on-disk size: 122759.8 KB)
+0066.995 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (51 MB, 25012 files batched, 1001 (20653) added so far); re-opening (prior size: 122759.8 KB)
+0072.500 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20700 files added (on-disk size: 135382.9 KB)
+0072.514 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20800 files added (on-disk size: 135382.9 KB)
+0072.532 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 20900 files added (on-disk size: 135382.9 KB)
+0072.555 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21000 files added (on-disk size: 135382.9 KB)
+0072.574 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21100 files added (on-disk size: 135382.9 KB)
+0072.588 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21200 files added (on-disk size: 135382.9 KB)
+0072.602 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21300 files added (on-disk size: 135382.9 KB)
+0072.615 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21400 files added (on-disk size: 135382.9 KB)
+0072.629 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21500 files added (on-disk size: 135382.9 KB)
+0072.653 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21600 files added (on-disk size: 135382.9 KB)
+0072.663 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (8.5 MB, 25012 files batched, 1001 (21654) added so far); re-opening (prior size: 135382.9 KB)
+0074.139 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21700 files added (on-disk size: 138634.7 KB)
+0074.162 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21800 files added (on-disk size: 138634.7 KB)
+0074.182 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 21900 files added (on-disk size: 138634.7 KB)
+0074.204 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22000 files added (on-disk size: 138634.7 KB)
+0074.224 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22100 files added (on-disk size: 138634.7 KB)
+0074.243 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22200 files added (on-disk size: 138634.7 KB)
+0074.263 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22300 files added (on-disk size: 138634.7 KB)
+0074.275 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22400 files added (on-disk size: 138634.7 KB)
+0074.288 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22500 files added (on-disk size: 138634.7 KB)
+0074.301 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22600 files added (on-disk size: 138634.7 KB)
+0074.310 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (19.6 MB, 25012 files batched, 1001 (22655) added so far); re-opening (prior size: 138634.7 KB)
+0077.179 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22700 files added (on-disk size: 144238.5 KB)
+0077.215 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22800 files added (on-disk size: 144238.5 KB)
+0077.248 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 22900 files added (on-disk size: 144238.5 KB)
+0077.279 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23000 files added (on-disk size: 144238.5 KB)
+0077.303 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23100 files added (on-disk size: 144238.5 KB)
+0077.327 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23200 files added (on-disk size: 144238.5 KB)
+0077.351 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23300 files added (on-disk size: 144238.5 KB)
+0077.373 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23400 files added (on-disk size: 144238.5 KB)
+0077.392 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23500 files added (on-disk size: 144238.5 KB)
+0077.409 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23600 files added (on-disk size: 144238.5 KB)
+0077.425 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (5.9 MB, 25012 files batched, 1001 (23656) added so far); re-opening (prior size: 144238.5 KB)
+0079.078 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23700 files added (on-disk size: 146379.9 KB)
+0079.095 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23800 files added (on-disk size: 146379.9 KB)
+0079.109 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 23900 files added (on-disk size: 146379.9 KB)
+0079.158 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24000 files added (on-disk size: 146379.9 KB)
+0079.174 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24100 files added (on-disk size: 146379.9 KB)
+0079.193 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24200 files added (on-disk size: 146379.9 KB)
+0079.262 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24300 files added (on-disk size: 146379.9 KB)
+0079.276 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24400 files added (on-disk size: 146379.9 KB)
+0079.289 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24500 files added (on-disk size: 146379.9 KB)
+0079.358 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24600 files added (on-disk size: 146379.9 KB)
+0079.367 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (11.6 MB, 25012 files batched, 1001 (24657) added so far); re-opening (prior size: 146379.9 KB)
+0081.358 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24700 files added (on-disk size: 151186.6 KB)
+0081.384 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24800 files added (on-disk size: 151186.6 KB)
+0081.409 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 24900 files added (on-disk size: 151186.6 KB)
+0081.432 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.tmp: 25000 files added (on-disk size: 151186.6 KB)
+0083.279 (0) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.list-temp.tmp)
+0092.029 (0) Successfully created zip file manifest (size: 2419067)
+0094.200 (0) Created plugins zip (0) - 154122.3 KB in 94 s (1638.8 KB/s) (sha1: 951d7794c5a116c35dedfaa434ccdc3ce0321c18, sha256: e47b74a99a8ad66acac44919fe04ad21c30fb86ec8cd6550449524e303cabdcb)
+0094.234 (0) Cloud backup selection (1/1): none with instance (1/1) (last)
+0094.236 (0) No remote despatch: user chose no remote backup service
+0094.238 (0) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip
+0094.241 (0) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip.list.tmp)
+0094.249 (0) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0094.254 (0) Number of backup sets in history: 4; groups (db): 1
+0094.256 (0) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0094.259 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.259 (0) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0094.260 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.260 (0) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0094.261 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.261 (0) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0094.261 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.262 (0) Number of backup sets in history: 4; groups (files): 1
+0094.263 (0) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0094.264 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.264 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.264 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.264 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.265 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.265 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0094.266 (0) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0094.267 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.267 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.267 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.267 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.268 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0094.268 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0094.268 (0) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0094.268 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.269 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.269 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.269 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.269 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.269 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0094.270 (0) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0094.270 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.270 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.270 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.270 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.271 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0094.271 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0094.271 (0) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0094.280 (0) Beginning creation of dump of themes (split every: 400 MB)
+0097.865 (0) Total entities for the zip file: 857 directories, 5053 files (0 skipped as non-modified), 71.6 MB
+0097.871 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 2.0 seconds have passed since the last write (0 MB, 1 (1) files added so far); re-opening (prior size: 0 KB)
+0097.914 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 100 files added (on-disk size: 157.5 KB)
+0097.934 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 200 files added (on-disk size: 157.5 KB)
+0097.955 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 300 files added (on-disk size: 157.5 KB)
+0097.974 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 400 files added (on-disk size: 157.5 KB)
+0097.993 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 500 files added (on-disk size: 157.5 KB)
+0098.011 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 600 files added (on-disk size: 157.5 KB)
+0098.028 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 700 files added (on-disk size: 157.5 KB)
+0098.043 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 800 files added (on-disk size: 157.5 KB)
+0098.063 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 900 files added (on-disk size: 157.5 KB)
+0098.080 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1000 files added (on-disk size: 157.5 KB)
+0098.083 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (28.6 MB, 5053 files batched, 1001 (1002) added so far); re-opening (prior size: 157.5 KB)
+0100.337 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1100 files added (on-disk size: 12542.1 KB)
+0100.354 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1200 files added (on-disk size: 12542.1 KB)
+0100.370 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1300 files added (on-disk size: 12542.1 KB)
+0100.386 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1400 files added (on-disk size: 12542.1 KB)
+0100.401 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1500 files added (on-disk size: 12542.1 KB)
+0100.416 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1600 files added (on-disk size: 12542.1 KB)
+0100.432 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1700 files added (on-disk size: 12542.1 KB)
+0100.445 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1800 files added (on-disk size: 12542.1 KB)
+0100.462 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 1900 files added (on-disk size: 12542.1 KB)
+0100.473 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2000 files added (on-disk size: 12542.1 KB)
+0100.476 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (22 MB, 5053 files batched, 1001 (2003) added so far); re-opening (prior size: 12542.1 KB)
+0102.687 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2100 files added (on-disk size: 22942.3 KB)
+0102.704 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2200 files added (on-disk size: 22942.3 KB)
+0102.722 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2300 files added (on-disk size: 22942.3 KB)
+0102.740 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2400 files added (on-disk size: 22942.3 KB)
+0102.760 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2500 files added (on-disk size: 22942.3 KB)
+0102.772 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2600 files added (on-disk size: 22942.3 KB)
+0102.785 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2700 files added (on-disk size: 22942.3 KB)
+0102.797 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2800 files added (on-disk size: 22942.3 KB)
+0102.812 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 2900 files added (on-disk size: 22942.3 KB)
+0102.830 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3000 files added (on-disk size: 22942.3 KB)
+0102.833 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (2.5 MB, 5053 files batched, 1001 (3004) added so far); re-opening (prior size: 22942.3 KB)
+0103.397 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3100 files added (on-disk size: 23864.8 KB)
+0103.414 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3200 files added (on-disk size: 23864.8 KB)
+0103.429 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3300 files added (on-disk size: 23864.8 KB)
+0103.446 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3400 files added (on-disk size: 23864.8 KB)
+0103.463 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3500 files added (on-disk size: 23864.8 KB)
+0103.481 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3600 files added (on-disk size: 23864.8 KB)
+0103.499 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3700 files added (on-disk size: 23864.8 KB)
+0103.512 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3800 files added (on-disk size: 23864.8 KB)
+0103.524 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 3900 files added (on-disk size: 23864.8 KB)
+0103.536 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4000 files added (on-disk size: 23864.8 KB)
+0103.538 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (3.6 MB, 5053 files batched, 1001 (4005) added so far); re-opening (prior size: 23864.8 KB)
+0104.145 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4100 files added (on-disk size: 25016.4 KB)
+0104.157 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4200 files added (on-disk size: 25016.4 KB)
+0104.168 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4300 files added (on-disk size: 25016.4 KB)
+0104.179 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4400 files added (on-disk size: 25016.4 KB)
+0104.190 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4500 files added (on-disk size: 25016.4 KB)
+0104.202 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4600 files added (on-disk size: 25016.4 KB)
+0104.213 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4700 files added (on-disk size: 25016.4 KB)
+0104.224 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4800 files added (on-disk size: 25016.4 KB)
+0104.237 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 4900 files added (on-disk size: 25016.4 KB)
+0104.249 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.tmp: 5000 files added (on-disk size: 25016.4 KB)
+0104.252 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (9.8 MB, 5053 files batched, 1001 (5006) added so far); re-opening (prior size: 25016.4 KB)
+0105.612 (0) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.list-temp.tmp)
+0106.929 (0) Successfully created zip file manifest (size: 455699)
+0107.384 (0) Created themes zip (0) - 34589.5 KB in 13.1 s (2640.6 KB/s) (sha1: d9f4c55f124927a742d45e590ecd8ab39d8f7179, sha256: 5bea2febce3b58e30aa90bb89e78f65e6fa5699dfd66128b79ea44425b2522d6)
+0107.392 (0) Cloud backup selection (1/1): none with instance (1/1) (last)
+0107.394 (0) No remote despatch: user chose no remote backup service
+0107.396 (0) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip
+0107.400 (0) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip.list.tmp)
+0107.404 (0) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0107.406 (0) Number of backup sets in history: 4; groups (db): 1
+0107.407 (0) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0107.408 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.409 (0) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0107.409 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.409 (0) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0107.409 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.409 (0) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0107.410 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.410 (0) Number of backup sets in history: 4; groups (files): 1
+0107.411 (0) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0107.411 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.411 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.412 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.412 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.412 (0) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.412 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0107.414 (0) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0107.414 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.414 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.414 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.414 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.415 (0) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0107.415 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0107.415 (0) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0107.415 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.416 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.416 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.416 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.416 (0) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.416 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0107.417 (0) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0107.417 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.417 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.418 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.418 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.418 (0) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0107.419 (0) This backup set remains non-empty (f=1/d=1); will retain in history
+0107.419 (0) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0107.426 (0) Exclusion option setting (uploads): backup*,*backups,backwpup*,wp-clone,snapshots,wp-staging
+0107.427 (0) Looking for candidates to backup in: /home/u443696373/domains/elmagdeg.com/public_html/wp-content/uploads
+0107.429 (0) finding files: mwai_cbplO60y.log: adding to list (1)
+0107.431 (0) finding files: 2026: adding to list (2)
+0107.432 (0) finding files: elementor: adding to list (3)
+0107.434 (0) finding files: hostinger: adding to list (4)
+0107.435 (0) Beginning creation of dump of uploads (split every: 400 MB)
+0108.757 (0) Total entities for the zip file: 6 directories, 2933 files (0 skipped as non-modified), 531 MB
+0108.775 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 100 files added (on-disk size: 0 KB)
+0108.792 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 200 files added (on-disk size: 0 KB)
+0108.809 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 300 files added (on-disk size: 0 KB)
+0108.821 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 400 files added (on-disk size: 0 KB)
+0108.827 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 72.6 MB added on this batch (73.7 MB, 2933 files batched, 440 (440) added so far); re-opening (prior size: 0 KB)
+0110.020 (0) A useful amount of data was added after this amount of zip processing: 3.4 s (normalised: 3.3 s, rate: 22239.4 KB/s)
+0110.024 (0) Performance is good - will increase the amount of data we attempt to batch (time=3.3946371078491, normalised_time=3.3440567840695, max_time=110.0217499733, data points known=1, old_max_bytes=76154753, new_max_bytes=209715200)
+0110.033 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 500 files added (on-disk size: 75545.9 KB)
+0110.051 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 600 files added (on-disk size: 75545.9 KB)
+0110.065 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 700 files added (on-disk size: 75545.9 KB)
+0110.082 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 800 files added (on-disk size: 75545.9 KB)
+0110.097 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 900 files added (on-disk size: 75545.9 KB)
+0110.113 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1000 files added (on-disk size: 75545.9 KB)
+0110.128 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1100 files added (on-disk size: 75545.9 KB)
+0110.143 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1200 files added (on-disk size: 75545.9 KB)
+0110.163 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1300 files added (on-disk size: 75545.9 KB)
+0110.177 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1400 files added (on-disk size: 75545.9 KB)
+0110.183 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (169.1 MB, 2933 files batched, 1001 (1441) added so far); re-opening (prior size: 75545.9 KB)
+0112.988 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1500 files added (on-disk size: 248836.7 KB)
+0113.003 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1600 files added (on-disk size: 248836.7 KB)
+0113.017 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1700 files added (on-disk size: 248836.7 KB)
+0113.032 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1800 files added (on-disk size: 248836.7 KB)
+0113.059 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1900 files added (on-disk size: 248836.7 KB)
+0113.079 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 2000 files added (on-disk size: 248836.7 KB)
+0113.096 (0) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 2100 files added (on-disk size: 248836.7 KB)
+0113.109 (0) Adding batch to zip file (UpdraftPlus_ZipArchive): possibly approaching split limit (142.8 MB, 724 (2165) files added so far); last ratio: 1; re-opening (prior size: 248836.7 KB)
+0117.541 (0) Zip size is at/near split limit (385.9 MB / 400 MB) - bumping index (from: 0)
+0301.335 (1) Opened log file at time: Sun, 27 Dec 2026 12:35:38 +0000 on https://elmagdeg.com
+0301.338 (1) UpdraftPlus WordPress backup plugin (https://updraftplus.com): 1.26.17 WP: 7.2 PHP: 8.3.38 (litespeed, Linux uk-fast-web582.main-hosting.eu 5.14.0-741.29.1.el9_9.x86_64 #1 SMP PREEMPT_DYNAMIC Tue Dec 1 07:05:40 EST 2026 x86_64) MySQL: 12.3.4-MariaDB-log (max packet size=1073741824) WPLANG: ar Server: LiteSpeed safe_mode: 0 max_execution_time: 900 memory_limit: 1536M (used: 36.6M | 38M) multisite: N openssl: OpenSSL 3.5.10 1 Dec 2026 mcrypt: N LANG:  WP Proxy: disabled ZipArchive::addFile: Y
+0301.340 (1) Free space on disk containing Updraft's temporary directory: 2919236.4 MB
+0301.343 (1) Requesting backup semaphore lock (udp_backupjob_ae92cf8fc56b)
+0301.345 (1) [Debug] Lock option (updraft_lock_udp_backupjob_ae92cf8fc56b, wp_options) was created in the database
+0301.346 (1) [Info] Lock (updraft_lock_udp_backupjob_ae92cf8fc56b, wp_options) acquired after initialising the database
+0301.349 (1) Backup run: resumption=1, nonce=ae92cf8fc56b, file_nonce=ae92cf8fc56b begun at=1798374637 (301s ago), job type=backup, previous check-in=117.54s
+0301.353 (1) Scheduling a resumption (2) after 300 seconds (1798375238) in case this run gets aborted
+0301.364 (1) PHP event: code E_DEPRECATED: rtrim(): Passing null to parameter #1 ($string) of type string is deprecated (line 2899, wp-includes/formatting.php)
+0301.366 (1) Checking if we have a zip executable available
+0301.368 (1) Creation of backups of directories: had begun; will resume
+0301.373 (1) Beginning creation of dump of plugins (split every: 400 MB)
+0301.374 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip: this file has already been created (age: 218 s)
+0301.378 (1) Beginning creation of dump of themes (split every: 400 MB)
+0301.380 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip: this file has already been created (age: 196 s)
+0301.384 (1) Exclusion option setting (uploads): backup*,*backups,backwpup*,wp-clone,snapshots,wp-staging
+0301.386 (1) Looking for candidates to backup in: /home/u443696373/domains/elmagdeg.com/public_html/wp-content/uploads
+0301.388 (1) finding files: mwai_cbplO60y.log: adding to list (1)
+0301.389 (1) finding files: 2026: adding to list (2)
+0301.391 (1) finding files: elementor: adding to list (3)
+0301.392 (1) finding files: hostinger: adding to list (4)
+0301.393 (1) Beginning creation of dump of uploads (split every: 400 MB)
+0301.395 (1) File exists (/home/u443696373/domains/elmagdeg.com/public_html/wp-content/updraft/backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp), but was not modified within the last 30 seconds, so we assume that any previous run has now terminated (time_mod=1798374754, time_now=1798374938, diff=184)
+0301.409 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: Zip file already exists, with 2165 files
+0301.472 (1) Total entities for the zip file: 6 directories, 2933 files (0 skipped as non-modified), 531 MB
+0301.477 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 100 files added (on-disk size: 395130.7 KB)
+0301.478 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 200 files added (on-disk size: 395130.7 KB)
+0301.480 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 300 files added (on-disk size: 395130.7 KB)
+0301.481 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 400 files added (on-disk size: 395130.7 KB)
+0301.483 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 500 files added (on-disk size: 395130.7 KB)
+0301.484 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 600 files added (on-disk size: 395130.7 KB)
+0301.486 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 700 files added (on-disk size: 395130.7 KB)
+0301.487 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 800 files added (on-disk size: 395130.7 KB)
+0301.489 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 900 files added (on-disk size: 395130.7 KB)
+0301.490 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1000 files added (on-disk size: 395130.7 KB)
+0301.493 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1100 files added (on-disk size: 395130.7 KB)
+0301.495 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1200 files added (on-disk size: 395130.7 KB)
+0301.496 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1300 files added (on-disk size: 395130.7 KB)
+0301.498 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1400 files added (on-disk size: 395130.7 KB)
+0301.499 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1500 files added (on-disk size: 395130.7 KB)
+0301.501 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1600 files added (on-disk size: 395130.7 KB)
+0301.502 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1700 files added (on-disk size: 395130.7 KB)
+0301.503 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1800 files added (on-disk size: 395130.7 KB)
+0301.505 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 1900 files added (on-disk size: 395130.7 KB)
+0301.506 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 2000 files added (on-disk size: 395130.7 KB)
+0301.509 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 2100 files added (on-disk size: 395130.7 KB)
+0301.514 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.tmp: 2200 files added (on-disk size: 395130.7 KB)
+0301.519 (1) Adding batch to zip file (UpdraftPlus_ZipArchive): possibly approaching split limit (13 MB, 66 (66) files added so far); last ratio: 1.0008; re-opening (prior size: 395130.7 KB)
+0304.601 (1) Zip size is at/near split limit (398.8 MB / 400 MB) - bumping index (from: 0)
+0309.480 (1) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.list-temp.tmp)
+0310.053 (1) Successfully created zip file manifest (size: 146018)
+0310.058 (1) Created uploads zip (0) - 408411.1 KB in 3.2 s (127386.5 KB/s) (checksums: sha1: 6778b82000f5caaed53f72586add7abc3a0c0b4e, sha256: 8f64597e3982c74f5d840b777c9970467770377a336858bd75694c83f2dd6a70)
+0310.069 (1) Cloud backup selection (1/1): none with instance (1/1) (last)
+0310.071 (1) No remote despatch: user chose no remote backup service
+0310.073 (1) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip
+0310.077 (1) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip.list.tmp)
+0310.081 (1) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0310.084 (1) Number of backup sets in history: 4; groups (db): 1
+0310.086 (1) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0310.088 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.089 (1) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0310.089 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.090 (1) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0310.090 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.090 (1) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0310.091 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.091 (1) Number of backup sets in history: 4; groups (files): 1
+0310.093 (1) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0310.093 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.093 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.094 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.094 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.094 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.095 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0310.097 (1) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0310.097 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.098 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.098 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.098 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.099 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0310.099 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0310.099 (1) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0310.100 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.100 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.100 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.101 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.101 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.101 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0310.102 (1) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0310.102 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.103 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.103 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.103 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.104 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0310.104 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0310.104 (1) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0310.111 (1) Adding batch to zip file (UpdraftPlus_ZipArchive): over 2.0 seconds have passed since the last write (0.3 MB, 1 (67) files added so far); re-opening (prior size: 0 KB)
+0310.124 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2300 files added (on-disk size: 276.5 KB)
+0310.135 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2400 files added (on-disk size: 276.5 KB)
+0310.151 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2500 files added (on-disk size: 276.5 KB)
+0310.167 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2600 files added (on-disk size: 276.5 KB)
+0310.180 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2700 files added (on-disk size: 276.5 KB)
+0310.192 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2800 files added (on-disk size: 276.5 KB)
+0310.203 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.tmp: 2900 files added (on-disk size: 276.5 KB)
+0311.779 (1) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.list-temp.tmp)
+0311.992 (1) Successfully created zip file manifest (size: 45284)
+0313.854 (1) Created uploads zip (1) - 135702.9 KB in 3.8 s (35793.7 KB/s) (sha1: 73746805ad688266c115a943ec80b1446db84789, sha256: e76940777bd6b8b0972a5d778f260572896fecea80eb7f7305d138ebc0b9b987)
+0313.860 (1) Cloud backup selection (1/1): none with instance (1/1) (last)
+0313.862 (1) No remote despatch: user chose no remote backup service
+0313.863 (1) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip
+0313.867 (1) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip.list.tmp)
+0313.872 (1) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0313.875 (1) Number of backup sets in history: 4; groups (db): 1
+0313.877 (1) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0313.878 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.879 (1) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0313.879 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.879 (1) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0313.879 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.879 (1) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0313.880 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.880 (1) Number of backup sets in history: 4; groups (files): 1
+0313.881 (1) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0313.882 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.882 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.882 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.882 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.882 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.883 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.884 (1) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0313.884 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.885 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.885 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.885 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.885 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.885 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.886 (1) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0313.886 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.886 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.886 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.886 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.887 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.887 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.887 (1) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0313.887 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.887 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.888 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.888 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.888 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.888 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.888 (1) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0313.895 (1) Beginning creation of dump of mu-plugins (split every: 400 MB)
+0313.900 (1) Total entities for the zip file: 1 directories, 2 files (0 skipped as non-modified), 0.1 MB
+0313.915 (1) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-mu-plugins.zip.list-temp.tmp)
+0313.919 (1) Successfully created zip file manifest (size: 125)
+0313.927 (1) Created mu-plugins zip (0) - 16.8 KB in 0 s (612.2 KB/s) (sha1: 719572420c871621583bd1c4693aa55ab7149724, sha256: 6a373d1ebc683bfcdde9c8c2532db49d5e7bcd427abc5b8731d5965d73a68f0b)
+0313.933 (1) Cloud backup selection (1/1): none with instance (1/1) (last)
+0313.935 (1) No remote despatch: user chose no remote backup service
+0313.937 (1) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-mu-plugins.zip
+0313.944 (1) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-mu-plugins.zip.list.tmp)
+0313.950 (1) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0313.954 (1) Number of backup sets in history: 4; groups (db): 1
+0313.956 (1) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0313.956 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.956 (1) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0313.957 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.957 (1) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0313.957 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.957 (1) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0313.958 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.958 (1) Number of backup sets in history: 4; groups (files): 1
+0313.960 (1) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0313.960 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.961 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.961 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.961 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.961 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.962 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.964 (1) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0313.964 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.964 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.964 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.965 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.965 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0313.965 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.966 (1) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0313.966 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.966 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.966 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.967 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.967 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.967 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.967 (1) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0313.967 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.968 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.968 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.968 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.968 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0313.968 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0313.969 (1) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0313.977 (1) Beginning backup of other directories found in the content directory (index: 0)
+0313.979 (1) Exclusion option setting (others): upgrade,cache,updraft,backup*,*backups,mysql.sql,debug.log
+0313.981 (1) Looking for candidates to backup in: /home/u443696373/domains/elmagdeg.com/public_html/wp-content
+0313.983 (1) finding files: plugins: skipping: this is the plugins directory
+0313.985 (1) finding files: boost-cache: adding to list (1)
+0313.986 (1) finding files: jetpack-waf: adding to list (2)
+0313.988 (1) finding files: upgrade: skipping: excluded by options
+0313.990 (1) finding files: updraft: skipping: this is the updraft directory
+0313.992 (1) finding files: upgrade-temp-backup: adding to list (3)
+0313.994 (1) finding files: advanced-cache.php: adding to list (4)
+0313.996 (1) finding files: languages: adding to list (5)
+0313.998 (1) finding files: index.php: adding to list (6)
+0314.000 (1) finding files: themes: skipping: this is the themes directory
+0314.002 (1) finding files: uploads: skipping: this is the uploads directory
+0314.004 (1) finding files: mu-plugins: skipping: this is the mu-plugins directory
+0314.006 (1) finding files: ewww: adding to list (7)
+0315.151 (1) Total entities for the zip file: 35 directories, 2798 files (0 skipped as non-modified), 454.7 MB
+0315.233 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 100 files added (on-disk size: 0 KB)
+0315.253 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 200 files added (on-disk size: 0 KB)
+0315.271 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 300 files added (on-disk size: 0 KB)
+0315.288 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 400 files added (on-disk size: 0 KB)
+0315.306 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 500 files added (on-disk size: 0 KB)
+0315.324 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 600 files added (on-disk size: 0 KB)
+0315.343 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 700 files added (on-disk size: 0 KB)
+0315.363 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 800 files added (on-disk size: 0 KB)
+0315.378 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 900 files added (on-disk size: 0 KB)
+0315.392 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1000 files added (on-disk size: 0 KB)
+0315.394 (1) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (117.4 MB, 2798 files batched, 1001 (1001) added so far); re-opening (prior size: 0 KB)
+0322.148 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1100 files added (on-disk size: 83826.1 KB)
+0322.161 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1200 files added (on-disk size: 83826.1 KB)
+0322.174 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1300 files added (on-disk size: 83826.1 KB)
+0322.186 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1400 files added (on-disk size: 83826.1 KB)
+0322.197 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1500 files added (on-disk size: 83826.1 KB)
+0322.209 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1600 files added (on-disk size: 83826.1 KB)
+0322.221 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1700 files added (on-disk size: 83826.1 KB)
+0322.233 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1800 files added (on-disk size: 83826.1 KB)
+0322.246 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 1900 files added (on-disk size: 83826.1 KB)
+0322.261 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2000 files added (on-disk size: 83826.1 KB)
+0322.264 (1) Adding batch to zip file (UpdraftPlus_ZipArchive): over 1000 files added on this batch (190.2 MB, 2798 files batched, 1001 (2002) added so far); re-opening (prior size: 83826.1 KB)
+0326.018 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2100 files added (on-disk size: 278804.7 KB)
+0326.064 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2200 files added (on-disk size: 278804.7 KB)
+0326.098 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2300 files added (on-disk size: 278804.7 KB)
+0326.154 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2400 files added (on-disk size: 278804.7 KB)
+0326.205 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2500 files added (on-disk size: 278804.7 KB)
+0326.251 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.tmp: 2600 files added (on-disk size: 278804.7 KB)
+0326.267 (1) Adding batch to zip file (UpdraftPlus_ZipArchive): possibly approaching split limit (116.8 MB, 619 (2621) files added so far); last ratio: 1; re-opening (prior size: 278804.7 KB)
+0330.654 (1) Zip size is at/near split limit (389.2 MB / 400 MB) - bumping index (from: 0)
+0336.218 (1) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.list-temp.tmp)
+0336.806 (1) Successfully created zip file manifest (size: 209883)
+0336.811 (1) Created others zip (0) - 398570.5 KB in 16.7 s (23936.1 KB/s) (checksums: sha1: 94f8ae0dc1c254bf1056790919f3e68007bd763c, sha256: d601e608239966d899497eae3637bd46689232e3658d57fbb4bf9f898a8013ba)
+0336.825 (1) Cloud backup selection (1/1): none with instance (1/1) (last)
+0336.828 (1) No remote despatch: user chose no remote backup service
+0336.830 (1) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip
+0336.834 (1) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip.list.tmp)
+0336.839 (1) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0336.842 (1) Number of backup sets in history: 4; groups (db): 1
+0336.845 (1) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0336.848 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.848 (1) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0336.849 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.849 (1) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0336.849 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.850 (1) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0336.850 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.850 (1) Number of backup sets in history: 4; groups (files): 1
+0336.853 (1) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0336.854 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.854 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.855 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.855 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.855 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.856 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0336.858 (1) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0336.859 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.859 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.859 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.860 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.860 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0336.860 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0336.861 (1) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0336.861 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.862 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.862 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.862 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.863 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.863 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0336.863 (1) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0336.864 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.864 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.864 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.865 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.865 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0336.865 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0336.866 (1) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0336.875 (1) Adding batch to zip file (UpdraftPlus_ZipArchive): over 2.0 seconds have passed since the last write (0.7 MB, 1 (2622) files added so far); re-opening (prior size: 0 KB)
+0336.899 (1) Zip: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others2.zip.tmp: 2700 files added (on-disk size: 757.8 KB)
+0337.172 (1) Creating zip file manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others2.zip.list-temp.tmp)
+0337.231 (1) Successfully created zip file manifest (size: 12247)
+0337.615 (1) Created others zip (1) - 31006.9 KB in 0.8 s (38762.6 KB/s) (sha1: 3483ced5819a67c66d9e8341c724a47f99d51a9d, sha256: cbca1429d3d31bcc43ac12542fa94e00c6bb0731b64feeab43605dce523c2889)
+0337.621 (1) Cloud backup selection (1/1): none with instance (1/1) (last)
+0337.622 (1) No remote despatch: user chose no remote backup service
+0337.624 (1) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others2.zip
+0337.627 (1) Deleting zip manifest (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others2.zip.list.tmp)
+0337.631 (1) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0337.633 (1) Number of backup sets in history: 4; groups (db): 1
+0337.634 (1) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0337.634 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.635 (1) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0337.635 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.635 (1) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0337.635 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.636 (1) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0337.636 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.636 (1) Number of backup sets in history: 4; groups (files): 1
+0337.638 (1) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0337.638 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.639 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.639 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.640 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.640 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.640 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0337.644 (1) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0337.644 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.644 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.645 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.645 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.645 (1) This backup set (1798148943) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0337.646 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0337.646 (1) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0337.647 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.647 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.647 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.648 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.648 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.648 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0337.649 (1) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0337.653 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.654 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.654 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.654 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.654 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0337.655 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0337.655 (1) Retain: saving new backup history (sets now: 4) and finishing retain operation
+0337.668 (1) Saving backup status to database (elements: 12)
+0337.672 (1) Resuming creation of database dump (WordPress DB)
+0337.675 (1) SQL compatibility mode is now: NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+0337.690 (1) Table wp_options: Total expected rows (approximate): 2343
+0337.813 (1) Table wp_options: Rows added in this batch (next record: 154733): 2179 (uncompressed bytes in this segment=3089006) in 0.13 seconds
+0337.823 (1) Table wp_options: finishing file(s) (2, 445.5 KB)
+0337.829 (1) Table wp_users: Total expected rows (via COUNT): 1
+0337.831 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0337.835 (1) Table wp_users: Rows added in this batch (next record: 1): 1 (uncompressed bytes in this segment=1187) in 0.01 seconds
+0337.842 (1) Table wp_users: finishing file(s) (2, 0.6 KB)
+0337.852 (1) Table wp_usermeta: Total expected rows (via COUNT): 78
+0337.854 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 100 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0337.863 (1) Table wp_usermeta: Rows added in this batch (next record: 107): 78 (uncompressed bytes in this segment=148584) in 0.01 seconds
+0337.872 (1) Table wp_usermeta: finishing file(s) (2, 12.8 KB)
+0337.881 (1) Table wp_actionscheduler_actions: Total expected rows (approximate): 4183
+0337.993 (1) Table wp_actionscheduler_actions: Rows added in this batch (next record: 4203): 4198 (uncompressed bytes in this segment=1736588) in 0.12 seconds
+0338.003 (1) Table wp_actionscheduler_actions: finishing file(s) (2, 94.6 KB)
+0338.009 (1) Table wp_actionscheduler_claims: Total expected rows (via COUNT): 6
+0338.011 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0338.015 (1) Table wp_actionscheduler_claims: Rows added in this batch (next record: 7536): 6 (uncompressed bytes in this segment=865) in 0.01 seconds
+0338.022 (1) Table wp_actionscheduler_claims: finishing file(s) (2, 0.5 KB)
+0338.028 (1) Table wp_actionscheduler_groups: Total expected rows (via COUNT): 9
+0338.030 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0338.032 (1) Table wp_actionscheduler_groups: Rows added in this batch (next record: 9): 9 (uncompressed bytes in this segment=883) in 0.01 seconds
+0338.039 (1) Table wp_actionscheduler_groups: finishing file(s) (2, 0.5 KB)
+0338.047 (1) Table wp_actionscheduler_logs: Total expected rows (approximate): 12659
+0338.224 (1) Table wp_actionscheduler_logs: Rows added in this batch (next record: 12591): 12591 (uncompressed bytes in this segment=1115472) in 0.18 seconds
+0338.232 (1) Table wp_actionscheduler_logs: finishing file(s) (2, 106.5 KB)
+0338.241 (1) Table wp_commentmeta: Total expected rows (via COUNT): 0
+0338.247 (1) Table wp_commentmeta: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=634) in 0.01 seconds
+0338.264 (1) Table wp_commentmeta: finishing file(s) (2, 0.4 KB)
+0338.271 (1) Table wp_comments: Total expected rows (via COUNT): 11
+0338.274 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0338.280 (1) Table wp_comments: Rows added in this batch (next record: 11): 11 (uncompressed bytes in this segment=6009) in 0.01 seconds
+0338.288 (1) Table wp_comments: finishing file(s) (2, 1.7 KB)
+0338.295 (1) Table wp_links: Total expected rows (via COUNT): 0
+0338.301 (1) Table wp_links: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1027) in 0.01 seconds
+0338.309 (1) Table wp_links: finishing file(s) (2, 0.5 KB)
+0338.323 (1) Table wp_postmeta: Total expected rows (approximate): 7117
+0338.416 (1) Table wp_postmeta: Rows added in this batch (next record: 9151): 6471 (uncompressed bytes in this segment=1759252) in 0.10 seconds
+0338.425 (1) Table wp_postmeta: finishing file(s) (2, 191.3 KB)
+0338.469 (1) Table wp_posts: Total expected rows (approximate): 2509
+0341.733 (1) Table wp_posts: Rows added in this batch (next record: 2316): 2040 (uncompressed bytes in this segment=42778983) in 3.30 seconds
+0341.744 (1) Table wp_posts: finishing file(s) (2, 7911.8 KB)
+0341.755 (1) Table wp_snippets: Total expected rows (via COUNT): 5
+0341.757 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0341.762 (1) Table wp_snippets: Rows added in this batch (next record: 5): 5 (uncompressed bytes in this segment=6610) in 0.01 seconds
+0341.771 (1) Table wp_snippets: finishing file(s) (2, 2.6 KB)
+0341.776 (1) Table wp_term_relationships: Total expected rows (approximate): 305
+0341.781 (1) Table wp_term_relationships: Rows added in this batch (next record: 100000): 305 (uncompressed bytes in this segment=5338) in 0.01 seconds
+0341.790 (1) Table wp_term_relationships: finishing file(s) (2, 1.2 KB)
+0341.798 (1) Table wp_term_taxonomy: Total expected rows (via COUNT): 41
+0341.800 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 50 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0341.806 (1) Table wp_term_taxonomy: Rows added in this batch (next record: 44): 41 (uncompressed bytes in this segment=16756) in 0.01 seconds
+0341.817 (1) Table wp_term_taxonomy: finishing file(s) (2, 3.3 KB)
+0341.825 (1) Table wp_termmeta: Total expected rows (via COUNT): 0
+0341.829 (1) Table wp_termmeta: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=607) in 0.01 seconds
+0341.838 (1) Table wp_termmeta: finishing file(s) (2, 0.4 KB)
+0341.845 (1) Table wp_terms: Total expected rows (via COUNT): 41
+0341.848 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 50 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0341.853 (1) Table wp_terms: Rows added in this batch (next record: 44): 41 (uncompressed bytes in this segment=6346) in 0.01 seconds
+0341.862 (1) Table wp_terms: finishing file(s) (2, 1.8 KB)
+0341.870 (1) Table wp_awfah_checkpoints: Total expected rows (via COUNT): 0
+0341.875 (1) Table wp_awfah_checkpoints: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=869) in 0.01 seconds
+0341.884 (1) Table wp_awfah_checkpoints: finishing file(s) (2, 0.4 KB)
+0341.895 (1) Table wp_awfah_journal: Total expected rows (via COUNT): 0
+0341.898 (1) Table wp_awfah_journal: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1385) in 0.01 seconds
+0341.909 (1) Table wp_awfah_journal: finishing file(s) (2, 0.5 KB)
+0341.923 (1) Table wp_awfah_oauth_clients: Total expected rows (approximate): 4
+0341.926 (1) Table wp_awfah_oauth_clients: Rows added in this batch (next record: 1000): 4 (uncompressed bytes in this segment=2354) in 0.00 seconds
+0341.933 (1) Table wp_awfah_oauth_clients: finishing file(s) (2, 1 KB)
+0341.940 (1) Table wp_awfah_oauth_tokens: Total expected rows (via COUNT): 18
+0341.942 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0341.948 (1) Table wp_awfah_oauth_tokens: Rows added in this batch (next record: 18): 18 (uncompressed bytes in this segment=6392) in 0.01 seconds
+0341.959 (1) Table wp_awfah_oauth_tokens: finishing file(s) (2, 2 KB)
+0341.965 (1) Table wp_awfah_previews: Total expected rows (approximate): 0
+0341.971 (1) Table wp_awfah_previews: Rows added in this batch (next record: 0): 0 (uncompressed bytes in this segment=745) in 0.01 seconds
+0341.980 (1) Table wp_awfah_previews: finishing file(s) (2, 0.4 KB)
+0341.991 (1) Table wp_awfah_runs: Total expected rows (via COUNT): 0
+0341.993 (1) Table wp_awfah_runs: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1153) in 0.01 seconds
+0342.004 (1) Table wp_awfah_runs: finishing file(s) (2, 0.5 KB)
+0342.010 (1) Table wp_e_events: Total expected rows (via COUNT): 0
+0342.013 (1) Table wp_e_events: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=511) in 0.00 seconds
+0342.022 (1) Table wp_e_events: finishing file(s) (2, 0.3 KB)
+0342.029 (1) Table wp_elm_ship_couriers: Total expected rows (via COUNT): 0
+0342.032 (1) Table wp_elm_ship_couriers: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=623) in 0.01 seconds
+0342.041 (1) Table wp_elm_ship_couriers: finishing file(s) (2, 0.4 KB)
+0342.051 (1) Table wp_elm_ship_events: Total expected rows (via COUNT): 0
+0342.054 (1) Table wp_elm_ship_events: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=727) in 0.01 seconds
+0342.062 (1) Table wp_elm_ship_events: finishing file(s) (2, 0.4 KB)
+0342.068 (1) Table wp_elm_ship_shipments: Total expected rows (via COUNT): 0
+0342.071 (1) Table wp_elm_ship_shipments: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1283) in 0.00 seconds
+0342.078 (1) Table wp_elm_ship_shipments: finishing file(s) (2, 0.5 KB)
+0342.084 (1) Table wp_ewwwio_images: Total expected rows (approximate): 2154
+0342.152 (1) Table wp_ewwwio_images: Rows added in this batch (next record: 2325): 2174 (uncompressed bytes in this segment=421110) in 0.07 seconds
+0342.163 (1) Table wp_ewwwio_images: finishing file(s) (2, 44.9 KB)
+0342.169 (1) Table wp_ewwwio_pages: Total expected rows (via COUNT): 0
+0342.171 (1) Table wp_ewwwio_pages: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=521) in 0.00 seconds
+0342.177 (1) Table wp_ewwwio_pages: finishing file(s) (2, 0.4 KB)
+0342.182 (1) Table wp_ewwwio_queue: Total expected rows (via COUNT): 0
+0342.184 (1) Table wp_ewwwio_queue: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=857) in 0.00 seconds
+0342.190 (1) Table wp_ewwwio_queue: finishing file(s) (2, 0.4 KB)
+0342.199 (1) Table wp_hostinger_ai_version_options: Total expected rows (via COUNT): 0
+0342.201 (1) Table wp_hostinger_ai_version_options: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=702) in 0.01 seconds
+0342.209 (1) Table wp_hostinger_ai_version_options: finishing file(s) (2, 0.4 KB)
+0342.215 (1) Table wp_hostinger_ai_version_plugins: Total expected rows (via COUNT): 0
+0342.218 (1) Table wp_hostinger_ai_version_plugins: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=742) in 0.00 seconds
+0342.225 (1) Table wp_hostinger_ai_version_plugins: finishing file(s) (2, 0.4 KB)
+0342.233 (1) Table wp_hostinger_ai_version_postmeta: Total expected rows (via COUNT): 0
+0342.238 (1) Table wp_hostinger_ai_version_postmeta: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=792) in 0.01 seconds
+0342.249 (1) Table wp_hostinger_ai_version_postmeta: finishing file(s) (2, 0.4 KB)
+0342.261 (1) Table wp_hostinger_ai_version_posts: Total expected rows (via COUNT): 0
+0342.265 (1) Table wp_hostinger_ai_version_posts: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1715) in 0.01 seconds
+0342.273 (1) Table wp_hostinger_ai_version_posts: finishing file(s) (2, 0.6 KB)
+0342.280 (1) Table wp_hostinger_ai_version_term_relationships: Total expected rows (via COUNT): 0
+0342.283 (1) Table wp_hostinger_ai_version_term_relationships: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=859) in 0.00 seconds
+0342.295 (1) Table wp_hostinger_ai_version_term_relationships: finishing file(s) (2, 0.4 KB)
+0342.303 (1) Table wp_hostinger_ai_version_terms: Total expected rows (via COUNT): 0
+0342.305 (1) Table wp_hostinger_ai_version_terms: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=985) in 0.01 seconds
+0342.315 (1) Table wp_hostinger_ai_version_terms: finishing file(s) (2, 0.4 KB)
+0342.325 (1) Table wp_hostinger_ai_version_theme_mods: Total expected rows (via COUNT): 0
+0342.328 (1) Table wp_hostinger_ai_version_theme_mods: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=710) in 0.01 seconds
+0342.341 (1) Table wp_hostinger_ai_version_theme_mods: finishing file(s) (2, 0.4 KB)
+0342.349 (1) Table wp_hostinger_ai_versions: Total expected rows (via COUNT): 0
+0342.353 (1) Table wp_hostinger_ai_versions: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1623) in 0.01 seconds
+0342.362 (1) Table wp_hostinger_ai_versions: finishing file(s) (2, 0.6 KB)
+0342.368 (1) Table wp_hostinger_reach_carts: Total expected rows (approximate): 0
+0342.371 (1) Table wp_hostinger_reach_carts: Rows added in this batch (next record: 0): 0 (uncompressed bytes in this segment=831) in 0.00 seconds
+0342.383 (1) Table wp_hostinger_reach_carts: finishing file(s) (2, 0.4 KB)
+0342.390 (1) Table wp_hostinger_reach_contact_lists: Total expected rows (via COUNT): 0
+0342.392 (1) Table wp_hostinger_reach_contact_lists: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=583) in 0.00 seconds
+0342.400 (1) Table wp_hostinger_reach_contact_lists: finishing file(s) (2, 0.3 KB)
+0342.407 (1) Table wp_hostinger_reach_forms: Total expected rows (via COUNT): 0
+0342.409 (1) Table wp_hostinger_reach_forms: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=828) in 0.00 seconds
+0342.416 (1) Table wp_hostinger_reach_forms: finishing file(s) (2, 0.4 KB)
+0342.425 (1) Table wp_jetpack_sync_queue: Total expected rows (via COUNT): 0
+0342.427 (1) Table wp_jetpack_sync_queue: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=790) in 0.01 seconds
+0342.437 (1) Table wp_jetpack_sync_queue: finishing file(s) (2, 0.4 KB)
+0342.455 (1) Table wp_mwai_chats: Total expected rows (via COUNT): 11
+0342.458 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0342.463 (1) Table wp_mwai_chats: Rows added in this batch (next record: 11): 11 (uncompressed bytes in this segment=23881) in 0.02 seconds
+0342.471 (1) Table wp_mwai_chats: finishing file(s) (2, 3.1 KB)
+0342.480 (1) Table wp_mwai_filemeta: Total expected rows (via COUNT): 0
+0342.483 (1) Table wp_mwai_filemeta: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=544) in 0.01 seconds
+0342.492 (1) Table wp_mwai_filemeta: finishing file(s) (2, 0.3 KB)
+0342.498 (1) Table wp_mwai_files: Total expected rows (via COUNT): 0
+0342.502 (1) Table wp_mwai_files: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=823) in 0.01 seconds
+0342.510 (1) Table wp_mwai_files: finishing file(s) (2, 0.4 KB)
+0342.520 (1) Table wp_mwai_mcp_oauth_clients: Total expected rows (via COUNT): 0
+0342.522 (1) Table wp_mwai_mcp_oauth_clients: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=909) in 0.01 seconds
+0342.532 (1) Table wp_mwai_mcp_oauth_clients: finishing file(s) (2, 0.5 KB)
+0342.540 (1) Table wp_mwai_mcp_oauth_tokens: Total expected rows (via COUNT): 0
+0342.543 (1) Table wp_mwai_mcp_oauth_tokens: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=1042) in 0.01 seconds
+0342.553 (1) Table wp_mwai_mcp_oauth_tokens: finishing file(s) (2, 0.5 KB)
+0342.561 (1) Table wp_mwai_tasklogs: Total expected rows (via COUNT): 181
+0342.563 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 250 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0342.569 (1) Table wp_mwai_tasklogs: Rows added in this batch (next record: 342): 181 (uncompressed bytes in this segment=36091) in 0.01 seconds
+0342.576 (1) Table wp_mwai_tasklogs: finishing file(s) (2, 4.9 KB)
+0342.583 (1) Table wp_mwai_tasks: Total expected rows (via COUNT): 4
+0342.585 (1) Last successful resumption was 1 runs ago; fetch_rows will thus be: 20 (allow_further_reductions=1, is_first_fetch=1, known_bigger_than_table=1)
+0342.588 (1) Table wp_mwai_tasks: Rows added in this batch (next record: 4): 4 (uncompressed bytes in this segment=2409) in 0.01 seconds
+0342.596 (1) Table wp_mwai_tasks: finishing file(s) (2, 0.9 KB)
+0342.602 (1) Table wp_wpfm_backup: Total expected rows (via COUNT): 0
+0342.606 (1) Table wp_wpfm_backup: Rows added in this batch (next record: -1): 0 (uncompressed bytes in this segment=478) in 0.01 seconds
+0342.612 (1) Table wp_wpfm_backup: finishing file(s) (2, 0.3 KB)
+0342.614 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_options.table.tmpr154734.gz (1/50/fopen): adding to final database dump
+0343.080 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_options.table.gz (2/50/fopen): adding to final database dump
+0343.083 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_users.table.tmpr2.gz (3/50/fopen): adding to final database dump
+0343.086 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_users.table.gz (4/50/fopen): adding to final database dump
+0343.089 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_usermeta.table.tmpr108.gz (5/50/fopen): adding to final database dump
+0343.109 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_usermeta.table.gz (6/50/fopen): adding to final database dump
+0343.112 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_actions.table.tmpr4204.gz (7/50/fopen): adding to final database dump
+0343.208 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_actions.table.gz (8/50/fopen): adding to final database dump
+0343.211 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_claims.table.tmpr7537.gz (9/50/fopen): adding to final database dump
+0343.215 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_claims.table.gz (10/50/fopen): adding to final database dump
+0343.217 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_groups.table.tmpr10.gz (11/50/fopen): adding to final database dump
+0343.220 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_groups.table.gz (12/50/fopen): adding to final database dump
+0343.223 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_logs.table.tmpr12592.gz (13/50/fopen): adding to final database dump
+0343.380 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_actionscheduler_logs.table.gz (14/50/fopen): adding to final database dump
+0343.396 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_commentmeta.table.tmpr0.gz (15/50/fopen): adding to final database dump
+0343.399 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_commentmeta.table.gz (16/50/fopen): adding to final database dump
+0343.401 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_comments.table.tmpr12.gz (17/50/fopen): adding to final database dump
+0343.406 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_comments.table.gz (18/50/fopen): adding to final database dump
+0343.408 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_links.table.tmpr0.gz (19/50/fopen): adding to final database dump
+0343.411 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_links.table.gz (20/50/fopen): adding to final database dump
+0343.412 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_postmeta.table.tmpr9152.gz (21/50/fopen): adding to final database dump
+0343.629 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_postmeta.table.gz (22/50/fopen): adding to final database dump
+0343.630 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_posts.table.tmpr2317.gz (23/50/fopen): adding to final database dump
+0350.171 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_posts.table.gz (24/50/fopen): adding to final database dump
+0350.173 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_snippets.table.tmpr6.gz (25/50/fopen): adding to final database dump
+0350.178 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_snippets.table.gz (26/50/fopen): adding to final database dump
+0350.180 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_term_relationships.table.tmpr100001.gz (27/50/fopen): adding to final database dump
+0350.183 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_term_relationships.table.gz (28/50/fopen): adding to final database dump
+0350.185 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_term_taxonomy.table.tmpr45.gz (29/50/fopen): adding to final database dump
+0350.191 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_term_taxonomy.table.gz (30/50/fopen): adding to final database dump
+0350.192 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_termmeta.table.tmpr0.gz (31/50/fopen): adding to final database dump
+0350.195 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_termmeta.table.gz (32/50/fopen): adding to final database dump
+0350.196 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_terms.table.tmpr45.gz (33/50/fopen): adding to final database dump
+0350.200 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_terms.table.gz (34/50/fopen): adding to final database dump
+0350.201 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_checkpoints.table.tmpr0.gz (35/50/fopen): adding to final database dump
+0350.204 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_checkpoints.table.gz (36/50/fopen): adding to final database dump
+0350.205 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_journal.table.tmpr0.gz (37/50/fopen): adding to final database dump
+0350.207 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_journal.table.gz (38/50/fopen): adding to final database dump
+0350.209 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_oauth_clients.table.tmpr1001.gz (39/50/fopen): adding to final database dump
+0350.211 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_oauth_clients.table.gz (40/50/fopen): adding to final database dump
+0350.213 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_oauth_tokens.table.tmpr19.gz (41/50/fopen): adding to final database dump
+0350.217 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_oauth_tokens.table.gz (42/50/fopen): adding to final database dump
+0350.218 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_previews.table.tmpr1.gz (43/50/fopen): adding to final database dump
+0350.221 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_previews.table.gz (44/50/fopen): adding to final database dump
+0350.223 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_runs.table.tmpr0.gz (45/50/fopen): adding to final database dump
+0350.225 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_awfah_runs.table.gz (46/50/fopen): adding to final database dump
+0350.227 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_e_events.table.tmpr0.gz (47/50/fopen): adding to final database dump
+0350.229 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_e_events.table.gz (48/50/fopen): adding to final database dump
+0350.231 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_elm_ship_couriers.table.tmpr0.gz (49/50/fopen): adding to final database dump
+0350.233 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_elm_ship_couriers.table.gz (50/50/fopen): adding to final database dump
+0350.234 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_elm_ship_events.table.tmpr0.gz (51/50/fopen): adding to final database dump
+0350.237 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_elm_ship_events.table.gz (52/50/fopen): adding to final database dump
+0350.238 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_elm_ship_shipments.table.tmpr0.gz (53/50/fopen): adding to final database dump
+0350.241 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_elm_ship_shipments.table.gz (54/50/fopen): adding to final database dump
+0350.243 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_ewwwio_images.table.tmpr2326.gz (55/50/fopen): adding to final database dump
+0350.298 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_ewwwio_images.table.gz (56/50/fopen): adding to final database dump
+0350.300 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_ewwwio_pages.table.tmpr0.gz (57/50/fopen): adding to final database dump
+0350.302 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_ewwwio_pages.table.gz (58/50/fopen): adding to final database dump
+0350.303 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_ewwwio_queue.table.tmpr0.gz (59/50/fopen): adding to final database dump
+0350.305 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_ewwwio_queue.table.gz (60/50/fopen): adding to final database dump
+0350.306 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_options.table.tmpr0.gz (61/50/fopen): adding to final database dump
+0350.309 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_options.table.gz (62/50/fopen): adding to final database dump
+0350.311 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_plugins.table.tmpr0.gz (63/50/fopen): adding to final database dump
+0350.313 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_plugins.table.gz (64/50/fopen): adding to final database dump
+0350.315 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_postmeta.table.tmpr0.gz (65/50/fopen): adding to final database dump
+0350.319 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_postmeta.table.gz (66/50/fopen): adding to final database dump
+0350.321 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_posts.table.tmpr0.gz (67/50/fopen): adding to final database dump
+0350.324 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_posts.table.gz (68/50/fopen): adding to final database dump
+0350.326 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_term_relationships.table.tmpr0.gz (69/50/fopen): adding to final database dump
+0350.329 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_term_relationships.table.gz (70/50/fopen): adding to final database dump
+0350.331 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_terms.table.tmpr0.gz (71/50/fopen): adding to final database dump
+0350.333 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_terms.table.gz (72/50/fopen): adding to final database dump
+0350.335 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_theme_mods.table.tmpr0.gz (73/50/fopen): adding to final database dump
+0350.338 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_version_theme_mods.table.gz (74/50/fopen): adding to final database dump
+0350.339 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_versions.table.tmpr0.gz (75/50/fopen): adding to final database dump
+0350.343 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_ai_versions.table.gz (76/50/fopen): adding to final database dump
+0350.346 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_reach_carts.table.tmpr1.gz (77/50/fopen): adding to final database dump
+0350.350 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_reach_carts.table.gz (78/50/fopen): adding to final database dump
+0350.353 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_reach_contact_lists.table.tmpr0.gz (79/50/fopen): adding to final database dump
+0350.356 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_reach_contact_lists.table.gz (80/50/fopen): adding to final database dump
+0350.358 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_reach_forms.table.tmpr0.gz (81/50/fopen): adding to final database dump
+0350.362 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_hostinger_reach_forms.table.gz (82/50/fopen): adding to final database dump
+0350.364 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_jetpack_sync_queue.table.tmpr0.gz (83/50/fopen): adding to final database dump
+0350.367 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_jetpack_sync_queue.table.gz (84/50/fopen): adding to final database dump
+0350.377 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_chats.table.tmpr12.gz (85/50/fopen): adding to final database dump
+0350.382 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_chats.table.gz (86/50/fopen): adding to final database dump
+0350.384 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_filemeta.table.tmpr0.gz (87/50/fopen): adding to final database dump
+0350.386 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_filemeta.table.gz (88/50/fopen): adding to final database dump
+0350.387 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_files.table.tmpr0.gz (89/50/fopen): adding to final database dump
+0350.389 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_files.table.gz (90/50/fopen): adding to final database dump
+0350.390 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_mcp_oauth_clients.table.tmpr0.gz (91/50/fopen): adding to final database dump
+0350.392 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_mcp_oauth_clients.table.gz (92/50/fopen): adding to final database dump
+0350.394 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_mcp_oauth_tokens.table.tmpr0.gz (93/50/fopen): adding to final database dump
+0350.396 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_mcp_oauth_tokens.table.gz (94/50/fopen): adding to final database dump
+0350.397 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_tasklogs.table.tmpr343.gz (95/50/fopen): adding to final database dump
+0350.402 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_tasklogs.table.gz (96/50/fopen): adding to final database dump
+0350.403 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_tasks.table.tmpr5.gz (97/50/fopen): adding to final database dump
+0350.405 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_mwai_tasks.table.gz (98/50/fopen): adding to final database dump
+0350.407 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_wpfm_backup.table.tmpr0.gz (99/50/fopen): adding to final database dump
+0350.410 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db-table-wp_wpfm_backup.table.gz (100/50/fopen): adding to final database dump
+0350.415 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db.gz: finished writing out complete database file (8843.6 KB)
+0350.570 (1) Total database tables backed up: 50 (backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db.gz, size: 9056003, sha1: b3506d573a293ec63dfbee7888534deb66ab1bac, sha256: ada2a2e94e4d62a3dac051bc42faea1639fe3073e828000a8fbd4c004305488d)
+0350.583 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-plugins.zip: plugins: This file has already been successfully processed
+0350.585 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-themes.zip: themes: This file has already been successfully processed
+0350.587 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads.zip: uploads: This file has already been successfully processed
+0350.589 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-uploads2.zip: uploads: This file has already been successfully processed
+0350.591 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-mu-plugins.zip: mu-plugins: This file has already been successfully processed
+0350.593 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others.zip: others: This file has already been successfully processed
+0350.595 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-others2.zip: others: This file has already been successfully processed
+0350.597 (1) backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db.gz: db: This file has not yet been successfully uploaded: will queue
+0350.599 (1) Saving backup history. Total backup size: 1.1 GB
+0350.604 (1) Requesting upload of the files that have not yet been successfully uploaded (1)
+0350.610 (1) Cloud backup selection (1/1): none with instance (1/1) (last)
+0350.612 (1) No remote despatch: user chose no remote backup service
+0350.615 (1) Recording as successfully uploaded: backup_2026-12-27-1430_elmagdegcom_ae92cf8fc56b-db.gz
+0350.620 (1) Retain: beginning examination of existing backup sets; user setting: retain_files=2, retain_db=2
+0350.622 (1) Number of backup sets in history: 5; groups (db): 1
+0350.623 (1) Examining (for databases) backup set with group_id=0, nonce=ae92cf8fc56b, datestamp=1798374637 (Dec 27 2026 12:30:37)
+0350.625 (1) This backup set is the backup set just made, so will not be deleted.
+0350.625 (1) Examining (for databases) backup set with group_id=0, nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0350.625 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0350.626 (1) Examining (for databases) backup set with group_id=0, nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0350.626 (1) This backup set (1798148943) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.626 (1) Examining (for databases) backup set with group_id=0, nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0350.626 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.626 (1) Examining (for databases) backup set with group_id=0, nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0350.627 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.627 (1) Number of backup sets in history: 5; groups (files): 1
+0350.628 (1) Examining (for files) backup set with nonce=ae92cf8fc56b, datestamp=1798374637 (Dec 27 2026 12:30:37)
+0350.629 (1) This backup set is the backup set just made, so will not be deleted.
+0350.630 (1) This backup set is the backup set just made, so will not be deleted.
+0350.630 (1) This backup set is the backup set just made, so will not be deleted.
+0350.630 (1) This backup set is the backup set just made, so will not be deleted.
+0350.631 (1) This backup set is the backup set just made, so will not be deleted.
+0350.631 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0350.632 (1) Examining (for files) backup set with nonce=1cb9827235d8, datestamp=1798338495 (Dec 27 2026 02:28:15)
+0350.633 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0350.633 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0350.633 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0350.633 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0350.633 (1) This backup set (1798338495) was an 'Always Keep' backup, and we have not yet reached any retain limits, so it should be counted in the count of how many have been retained for purposes of the 'how many to retain' count. It will not be pruned. Skipping.
+0350.634 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0350.634 (1) Examining (for files) backup set with nonce=117e3f5cc0a6, datestamp=1798148943 (Dec 24 2026 21:49:03)
+0350.634 (1) This backup set (1798148943) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.634 (1) This backup set (1798148943) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.635 (1) This backup set (1798148943) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.635 (1) This backup set (1798148943) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.635 (1) This backup set (1798148943) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.635 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0350.635 (1) Examining (for files) backup set with nonce=03289e06cd30, datestamp=1797417603 (Dec 16 2026 10:40:03)
+0350.635 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.636 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.636 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.636 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.636 (1) This backup set (1797417603) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.636 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0350.637 (1) Examining (for files) backup set with nonce=f2d34e7d94e5, datestamp=1797417448 (Dec 16 2026 10:37:28)
+0350.637 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.637 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.637 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.637 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.638 (1) This backup set (1797417448) was an 'Always Keep' backup, so it will not be pruned. Skipping.
+0350.638 (1) This backup set remains non-empty (f=1/d=1); will retain in history
+0350.638 (1) Retain: saving new backup history (sets now: 5) and finishing retain operation
+0350.647 (1) Resume backup (ae92cf8fc56b, 1): finish run
+0350.661 (1) [Info] Lock option (updraft_lock_udp_backupjob_ae92cf8fc56b, wp_options) was deleted from the database
+0350.663 (1) There were no errors in the uploads, so the 'resume' event (2) is being unscheduled
+0350.669 (1) No email will/can be sent - the user has not configured an email address.
+0350.670 (1) The backup succeeded and is now complete
