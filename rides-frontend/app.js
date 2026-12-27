@@ -4,6 +4,7 @@ import { getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, o
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
+import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","databaseURL","projectId","appId"];
 if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_"))) {
@@ -13,14 +14,14 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app), rtdb=getDatabase(app);
 const call=name=>httpsCallable(functions,name);
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, watchId=null, lastGpsAt=0, registrationInProgress=false;
+let user=null, profile=null, pickup=null, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, watchId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMarkers={};
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
-function stopLive(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(stopLocations){stopLocations();stopLocations=null;}}
+function stopLive(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMap=null;$("liveMap").replaceChildren();}
 function setBusy(btn,busy){btn.disabled=busy;}
 $("authForm").addEventListener("submit",async e=>{
  e.preventDefault(); const btn=e.submitter; setBusy(btn,true); msg("authMessage","");
@@ -67,7 +68,9 @@ function startLocationTracking(){
   const d=snap.val();if(!d){msg("liveStatus","بانتظار أول تحديث للموقع.");return;}
   msg("liveStatus","تحديث مباشر لموقعي الطرفين عند توفر الإشارة.");
   const el=$("locations");el.replaceChildren();
-  for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){const row=document.createElement("div");row.className="location";const a=document.createElement("a");a.href=mapLink(d[key]);a.target="_blank";a.rel="noopener";a.textContent=label+" — فتح على الخريطة";row.append(a);el.append(row);}
+  if(!liveMap){liveMap=L.map("liveMap").setView([d.captain?.lat??d.customer?.lat??30.0444,d.captain?.lng??d.customer?.lng??31.2357],14);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(liveMap);}
+  for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){const pos=[d[key].lat,d[key].lng];if(!liveMarkers[key])liveMarkers[key]=L.marker(pos).addTo(liveMap).bindPopup(label);else liveMarkers[key].setLatLng(pos);const row=document.createElement("div");row.className="location";const a=document.createElement("a");a.href=mapLink(d[key]);a.target="_blank";a.rel="noopener";a.textContent=label+" — فتح على الخريطة";row.append(a);el.append(row);}
+  const pts=Object.values(d).filter(v=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)).map(v=>[v.lat,v.lng]);if(pts.length>1)liveMap.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length===1)liveMap.setView(pts[0],15);
  });
  if(watchId===null&&navigator.geolocation)watchId=navigator.geolocation.watchPosition(async pos=>{
   if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
