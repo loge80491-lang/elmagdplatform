@@ -8,14 +8,23 @@ BEGIN
     RAISE EXCEPTION 'captain_not_approved' USING ERRCODE='42501';
   END IF;
 
-  -- Global lock order: trip -> own offer -> captain presence.
-  -- Dispatch locks trip then presence (SKIP LOCKED), so the shared presence
-  -- lock prevents dispatch from allocating another trip during acceptance.
+  -- Lock order: trip -> captain presence -> own offer.
+  -- The availability endpoint locks presence before expiring offers; matching
+  -- that order avoids a presence/offer deadlock during an offline transition.
   PERFORM 1 FROM mobility_trips
    WHERE id=p_trip_id AND captain_id IS NULL AND state='offered'
    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'trip_unavailable' USING ERRCODE='40001';
+  END IF;
+
+  PERFORM 1 FROM mobility_captain_presence
+   WHERE captain_id=p_captain_id
+     AND is_online=true
+     AND last_seen_at>now()-interval '90 seconds'
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'captain_not_online' USING ERRCODE='40001';
   END IF;
 
   PERFORM 1 FROM mobility_trip_offers
@@ -24,17 +33,6 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'captain_offer_not_active' USING ERRCODE='40001';
-  END IF;
-
-  -- Lock the presence row, not just read it: availability updates and
-  -- dispatch candidate selection must serialize against this acceptance.
-  PERFORM 1 FROM mobility_captain_presence
-   WHERE captain_id=p_captain_id
-     AND is_online=true
-     AND last_seen_at>now()-interval '90 seconds'
-   FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'captain_not_online' USING ERRCODE='40001';
   END IF;
 
   -- Recheck assignment constraints after acquiring the shared captain lock.
