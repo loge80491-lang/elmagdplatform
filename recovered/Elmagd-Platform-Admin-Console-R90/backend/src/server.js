@@ -26,6 +26,19 @@ async function needPendingCaptainAuth(req,res) {
   if(actor.state!=='pending'){json(res,403,{error:actor.state==='approved'?'captain_document_upload_not_available':'account_inactive'});return null;}
   return {...actor,sub:actor.id};
 }
+async function captainDocumentsAvailable(){
+  if(process.env.CAPTAIN_DOCUMENTS_ENABLED!=='1')return false;
+  try{
+    require('./document-storage').loadConfig();
+    const q=await pool.query("SELECT to_regclass('public.partner_documents') AS table_name");
+    return Boolean(q.rows[0]?.table_name);
+  }catch{return false;}
+}
+async function requireCaptainDocuments(res){
+  if(await captainDocumentsAvailable())return true;
+  json(res,503,{error:'captain_documents_not_configured'});
+  return false;
+}
 let captainDocumentStorageInstance;
 function captainDocumentStorage(){
   if(!captainDocumentStorageInstance){
@@ -428,11 +441,13 @@ async function route(req,res) {
   }
   if(method==='GET'&&path==='/v1/captain/documents/mine'){
     const a=await needPendingCaptainAuth(req,res);if(!a)return;
+    if(!await requireCaptainDocuments(res))return;
     const q=await pool.query(`SELECT id,document_type,expected_content_type,byte_size,state,created_at,submitted_at,reviewed_at,rejection_reason FROM partner_documents WHERE applicant_actor_id=$1 ORDER BY created_at DESC LIMIT 20`,[a.sub]);
     return json(res,200,{documents:q.rows});
   }
   if(method==='POST'&&path==='/v1/captain/documents/upload-intent'){
     const a=await needPendingCaptainAuth(req,res);if(!a)return;
+    if(!await requireCaptainDocuments(res))return;
     const b=await body(req),type=clean(b.document_type),contentType=clean(b.content_type),size=Number(b.byte_size);
     const {ALLOWED_TYPES,MAX_BYTES}=require('./document-storage');
     if(!['identity_document','vehicle_document','driving_license'].includes(type)||!ALLOWED_TYPES.has(contentType)||!Number.isSafeInteger(size)||size<1||size>MAX_BYTES)return json(res,400,{error:'document_upload_constraints_invalid'});
@@ -444,6 +459,7 @@ async function route(req,res) {
   const captainDocumentComplete=path.match(/^\/v1\/captain\/documents\/([0-9a-f-]+)\/complete$/i);
   if(method==='POST'&&captainDocumentComplete){
     const a=await needPendingCaptainAuth(req,res);if(!a)return;
+    if(!await requireCaptainDocuments(res))return;
     const initial=await pool.query(`SELECT id,object_key,expected_content_type,byte_size,state FROM partner_documents WHERE id=$1 AND applicant_actor_id=$2`,[captainDocumentComplete[1],a.sub]);
     if(!initial.rowCount)throw Object.assign(new Error('document_not_found'),{status:404});
     const doc=initial.rows[0];if(doc.state!=='upload_pending')throw Object.assign(new Error('document_not_pending_upload'),{status:409});
@@ -486,6 +502,7 @@ async function route(req,res) {
   }
   if(method==='GET'&&path==='/v1/admin/captain-documents'){
     const a=await needAuth(req,res,['admin']);if(!a)return;
+    if(!await requireCaptainDocuments(res))return;
     const state=clean(url.searchParams.get('state')||'submitted');
     if(!['submitted','verified','rejected'].includes(state))return json(res,400,{error:'invalid_document_state'});
     const q=await pool.query(`SELECT d.id,d.applicant_actor_id,a.display_name,d.document_type,d.expected_content_type,d.byte_size,d.checksum_sha256,d.state,d.created_at,d.submitted_at,d.reviewed_at,d.rejection_reason FROM partner_documents d JOIN actors a ON a.id=d.applicant_actor_id WHERE d.state=$1 ORDER BY d.submitted_at ASC NULLS LAST LIMIT 100`,[state]);
@@ -494,6 +511,7 @@ async function route(req,res) {
   const captainDocumentPreview=path.match(/^\/v1\/admin\/captain-documents\/([0-9a-f-]+)\/preview$/i);
   if(method==='GET'&&captainDocumentPreview){
     const a=await needAuth(req,res,['admin']);if(!a)return;
+    if(!await requireCaptainDocuments(res))return;
     const q=await pool.query(`SELECT object_key,state FROM partner_documents WHERE id=$1 AND state IN ('submitted','verified','rejected')`,[captainDocumentPreview[1]]);
     if(!q.rowCount)return json(res,404,{error:'document_not_available'});
     const signed=captainDocumentStorage().presignGet(q.rows[0].object_key);
@@ -502,6 +520,7 @@ async function route(req,res) {
   const captainDocumentReview=path.match(/^\/v1\/admin\/captain-documents\/([0-9a-f-]+)\/review$/i);
   if(method==='POST'&&captainDocumentReview){
     const a=await needAuth(req,res,['admin']);if(!a)return;
+    if(!await requireCaptainDocuments(res))return;
     const b=await body(req),decision=clean(b.decision),reason=clean(b.reason);
     if(!['verified','rejected'].includes(decision)||(decision==='rejected'&&(reason.length<3||reason.length>500))||(decision==='verified'&&reason))return json(res,400,{error:'invalid_document_review'});
     const result=await withTransaction(async c=>{
