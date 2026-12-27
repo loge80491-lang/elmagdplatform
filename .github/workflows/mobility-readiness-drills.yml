@@ -120,4 +120,28 @@ jobs:
           docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --schema-only --no-owner --no-acl > "$source_schema"
           docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_restore_target --schema-only --no-owner --no-acl > "$restored_schema"
           diff -u "$source_schema" "$restored_schema"
-          echo "Full disposable platform restore passed: migrations=$restored_migrations tables=$restored_tables probe_rows=$restored_probe; schema definitions match"
+          # Compare row counts for every public base table after the restore.
+          table_list="$RUNNER_TEMP/elmagd-public-tables.txt"
+          docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$table_list"
+          while IFS= read -r table; do
+            [[ -n "$table" ]] || continue
+            source_count="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM public.\"$table\"")"
+            restored_count="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM public.\"$table\"")"
+            if [[ "$source_count" != "$restored_count" ]]; then
+              echo "Restore row-count mismatch for public.$table: source=$source_count restored=$restored_count" >&2
+              exit 1
+            fi
+          done < "$table_list"
+          # Compare sequence state, including whether nextval has ever been called.
+          sequence_list="$RUNNER_TEMP/elmagd-public-sequences.txt"
+          docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT sequencename FROM pg_sequences WHERE schemaname='public' ORDER BY sequencename" > "$sequence_list"
+          while IFS= read -r sequence; do
+            [[ -n "$sequence" ]] || continue
+            source_state="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT last_value || ':' || is_called FROM public.\"$sequence\"")"
+            restored_state="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT last_value || ':' || is_called FROM public.\"$sequence\"")"
+            if [[ "$source_state" != "$restored_state" ]]; then
+              echo "Restore sequence mismatch for public.$sequence: source=$source_state restored=$restored_state" >&2
+              exit 1
+            fi
+          done < "$sequence_list"
+          echo "Full disposable platform restore passed: migrations=$restored_migrations tables=$restored_tables probe_rows=$restored_probe; schema, table row counts, and sequence states match"
