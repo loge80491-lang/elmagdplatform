@@ -1,9 +1,11 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getDatabase } from "firebase-admin/database";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 initializeApp();
 const db = getFirestore();
+const rtdb = getDatabase();
 type State = "requested" | "accepted" | "arrived" | "started" | "finished" | "cancelled";
 const next: Record<State, State[]> = {
   requested: ["accepted", "cancelled"], accepted: ["arrived", "cancelled"],
@@ -105,5 +107,29 @@ export const advanceTrip = onCall(async r=>{
     tx.create(event,{actorId:actor,from:state,to:nextState,at:FieldValue.serverTimestamp()});
     output={tripId,state:nextState};
   });
+  if(output?.state==="finished"||output?.state==="cancelled") {
+    await rtdb.ref(`tripLocations/${tripId}`).remove();
+  }
   return output;
+});
+
+/**
+ * Captains publish GPS through this callable only. Direct client writes to RTDB are denied.
+ * The client should send updates only while an assigned trip is active.
+ */
+export const updateCaptainLocation = onCall(async r=>{
+  const captainId=uid(r), {tripId,location}=r.data??{};
+  if(typeof tripId!=="string"||!pointOk(location))
+    throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
+  const trip=await db.collection("trips").doc(tripId).get();
+  if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+  const d=trip.data()!;
+  if(d.captainId!==captainId)
+    throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
+  if(!["accepted","arrived","started"].includes(d.state))
+    throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
+  await rtdb.ref(`tripLocations/${tripId}`).set({
+    captainId, lat:location.lat, lng:location.lng, updatedAt:Date.now()
+  });
+  return {tripId,updated:true};
 });
