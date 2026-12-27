@@ -26,7 +26,7 @@ async function worker(id) {
     const endpoint = endpoints[index++ % endpoints.length];
     const started = performance.now();
     try {
-      const response = await fetch(new URL(endpoint, base), {method:'GET', headers:{accept:'application/json'}, signal:AbortSignal.timeout(5000)});
+      const response = await fetch(new URL(endpoint, base), {method:'GET', headers:{accept:'application/json'}, redirect:'error', signal:AbortSignal.timeout(5000)});
       let body = ''; try { body = await response.text(); } catch {}
       results.push({endpoint, status:response.status, ms:performance.now()-started, ok:response.ok, body:body.slice(0,160)});
     } catch (error) { results.push({endpoint, status:0, ms:performance.now()-started, ok:false, body:error.name || 'request_error'}); }
