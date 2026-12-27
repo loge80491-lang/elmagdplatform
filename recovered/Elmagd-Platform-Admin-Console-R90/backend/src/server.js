@@ -506,4 +506,11 @@ async function route(req,res) {
 const server=http.createServer(async(req,res)=>{const requestId=crypto.randomUUID();res.setHeader('x-request-id',requestId);try{await route(req,res);}catch(e){if(res.headersSent)return res.destroy();const codeMap={'23505':[409,'conflict'],'40001':[409,'conflict'],'42501':[403,'forbidden'],'23514':[400,'invalid_data'],'23502':[400,'invalid_data'],'23503':[400,'related_record_missing'],'22P02':[400,'invalid_data'],'22001':[400,'invalid_data']};const mapped=codeMap[e.code];const status=e.status||(mapped?mapped[0]:500);const error=e.status?e.message:(mapped?mapped[1]:'internal_error');console.error(JSON.stringify({request_id:requestId,status,code:e.code||'application_error'}));json(res,status,{error,request_id:requestId});}});
 server.requestTimeout=15000;server.headersTimeout=10000;server.keepAliveTimeout=5000;server.timeout=30000;server.maxRequestsPerSocket=1000;
 server.listen(PORT,()=>console.log(`Elmagd API listening on ${PORT}`));
-const shutdown=()=>server.close(async()=>{await pool.end();process.exit(0);});process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+// Offers expire after 30 seconds. Sweep independently of customer/captain page polling,
+// so an abandoned or offline captain's expired offer is promptly reassigned.
+const offerSweepTimer=setInterval(async()=>{
+  try{await pool.query('SELECT dispatch_expired_mobility_offers()');}
+  catch(e){console.error(JSON.stringify({event:'mobility_offer_sweep_failed',code:e.code||'application_error'}));}
+},5000);
+offerSweepTimer.unref();
+const shutdown=()=>{clearInterval(offerSweepTimer);server.close(async()=>{await pool.end();process.exit(0);});};process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
