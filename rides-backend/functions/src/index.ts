@@ -111,7 +111,7 @@ export const advanceTrip = onCall(async r=>{
 });
 
 /**
- * Captains publish GPS through this callable only. Direct client writes to RTDB are denied.
+ * Captains publish GPS through this callable only. Firestore rules deny direct client writes.
  * The client should send updates only while an assigned trip is active.
  */
 export const updateCaptainLocation = onCall(async r=>{
