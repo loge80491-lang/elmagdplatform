@@ -333,3 +333,11 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Source-validation CI now builds a disposable PostgreSQL schema from the recovered source migrations while explicitly excluding `020_captain_documents.sql`; it verifies that `partner_documents` remains absent until private object storage and its security controls are provisioned.
 - These runs use disposable CI PostgreSQL only. Migration 024 has **not** been applied to Neon or production. No fare/commission settings, Neon data, private storage, hosting, live API, or real rides were changed.
 - The PR remains Draft and unmerged. Physical-device GPS/background/network acceptance and full end-to-end operational acceptance remain outstanding.
+
+
+## Recovered-source preflight sequencing correction (2026-12-27)
+
+- An initial supplementary preflight run, `52036645057` (run 224), exposed a CI workflow-order defect: the recovered-source test command ran before the disposable source database schema was created. The resulting missing-table errors were test-environment setup failures, not application test failures.
+- Corrected the step order so the workflow installs dependencies, checks syntax and the read-only migration plan, prepares the disposable source database (excluding migration 020), records only the migrations actually applied, and only then runs the recovered-source test suite.
+- GitHub Actions preflight run **228** (`52036816158`) completed successfully after the correction: archive validation, PostgreSQL integration suite, recovered-source validation, and API container build all passed. The recovered-source test output reported **335 passed, 0 failed, 0 skipped**.
+- The archive-validation stage retains its isolated disposable-database workflow. The current recovered-source validation stage explicitly excludes `020_captain_documents.sql` and verifies that `partner_documents` is absent. Neither stage changes Neon or production.
