@@ -37,6 +37,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(captainA.call("createTrip",{pickup,destination,requestId:id("captain-trip")}));
   const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(created.data.tripId,tripId);
+  const initialLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
+  assert.equal(initialLocations.customerId,customer.uid);
+  assert.equal(initialLocations.captainId,null,"new trip location record must be initialized atomically with trip creation");
   const repeated=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(repeated.data.tripId,tripId);
   await assert.rejects(customer.call("createTrip",{pickup,destination:point(30.1,31.3),requestId:tripId}));
@@ -51,6 +54,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const assigned=acceptResults[0].status==="fulfilled"?captainA:captainB;
   const other=assigned===captainA?captainB:captainA;
   assert.equal((await adminDb.collection("trips").doc(tripId).get()).data().state,"accepted");
+  const acceptedLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
+  assert.equal(acceptedLocations.customerId,customer.uid);
+  assert.equal(acceptedLocations.captainId,assigned.uid,"captain assignment must be committed with trip acceptance");
   await assigned.call("acceptTrip",{tripId,requestId:assigned===captainA?acceptAId:acceptBId});
 
   await customer.call("updateCustomerLocation",{tripId,location:point(30.045,31.236)});
