@@ -371,3 +371,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The first integration attempt exposed a PostgreSQL enum/text parameter-type mismatch (SQLSTATE `42804`) in the generic account-state route. Added explicit `record_state` and `text` casts, then aligned the captain approval and admin-review static regression assertions with the explicit casts. Existing guardrails preventing generic captain approval remain in place.
 - Recovered-source GitHub Actions run **478** (`52038215996`) completed successfully: unit/syntax suite **318 passed, 0 failed, 1 skipped**; the HTTP/PostgreSQL integration test for suspend/reactivate session revocation passed; PostgreSQL release checks passed; API container build passed; cleanup passed.
 - No Neon or production account was changed. The tests used disposable CI PostgreSQL. PR #2 remains Draft and unmerged.
+
+
+## Administrative suspension and dispatch-test isolation (2026-12-27)
+
+- Confirmed the R119 acceptance-versus-suspension PostgreSQL regression was leaving its synthetic customer trip in `requested` state after suspending the captain. The later HTTP integration test correctly dispatched the oldest pending request to its newly-online captain, so its assumption that the captain would receive the new test trip was invalid.
+- Added deterministic teardown for the R119 race fixture: cancel its synthetic trip, expire its offers, clear captain presence, and suspend the synthetic actors. The scheduled-expiry fixture cleanup was also made atomic and follows trip-before-offer lock order.
+- Added failure-only dispatch diagnostics to the HTTP integration assertion so future failures report presence freshness, actor state, active assignments, pending offers, and the associated customer/trip.
+- Recovered-source GitHub Actions run **521** (`52040678911`) completed successfully: full test suite **342 passed, 0 failed, 0 skipped**; PostgreSQL integration subtests passed; cleanup succeeded.
+- R90 preflight run **338** (`52040678943`) completed successfully: live disposable PostgreSQL integration suite **6/6 passed**, source migration validation passed, API container build passed, and cleanup succeeded.
+- The fix is limited to test-fixture isolation and diagnostics; no production dispatch logic or migration behavior was changed. No Neon/production data, fares/commission, private storage, hosting, or live rides were touched. PR #2 remains Draft and unmerged.
