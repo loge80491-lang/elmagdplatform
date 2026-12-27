@@ -1,4 +1,5 @@
 name: R90 recovered source validation
+# Re-run source validation when backend cancellation regression tests change.
 on:
   push:
     branches:
