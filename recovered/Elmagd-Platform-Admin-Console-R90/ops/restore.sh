@@ -21,7 +21,7 @@ restart_api() {
   if [[ "$api_stopped" -eq 1 ]]; then docker compose up -d api >/dev/null || echo "WARNING: API restart failed; manual recovery is required." >&2; fi
 }
 cleanup_restore() {
-  if [[ -n "$restore_snapshot" ]]; then rm -f -- "$restore_snapshot" "$restore_snapshot.sha256"; fi
+  if [[ -n "$restore_snapshot" ]]; then rm -f -- "$restore_snapshot" "$restore_snapshot.sha256" || echo "WARNING: unable to remove restore snapshot temporary files." >&2; fi
   restart_api
 }
 trap cleanup_restore EXIT
