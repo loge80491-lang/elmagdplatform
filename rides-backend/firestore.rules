@@ -35,7 +35,7 @@ service cloud.firestore {
         return tripMember(parentTrip())
           && parentTrip().state in ['accepted', 'arrived', 'started'];
       }
-      allow read: if tripMember(parentTrip());
+      allow read: if activeTripMember();
       allow create: if activeTripMember()
         && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
         && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
