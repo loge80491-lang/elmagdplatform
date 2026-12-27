@@ -43,6 +43,7 @@ export const createTrip = onCall(async r => {
     tx.create(db.collection("tripEvents").doc(requestId).collection("events").doc("created"),
       {actorId:customerId,from:null,to:"requested",at:FieldValue.serverTimestamp()});
   });
+  await rtdb.ref(`tripLocations/${requestId}`).update({customerId,captainId:null});
   return {tripId:requestId,state:"requested"};
 });
 
@@ -68,6 +69,7 @@ export const acceptTrip = onCall(async r=>{
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
   });
+  await rtdb.ref(`tripLocations/${tripId}`).update({captainId});
   return {tripId,state:"accepted"};
 });
 
