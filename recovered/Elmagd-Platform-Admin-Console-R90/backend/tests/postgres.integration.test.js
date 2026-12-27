@@ -294,6 +294,40 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
     const secret='integration-test-secret-012345678901234567890123456789';const routeStub=http.createServer((req,res)=>{res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({code:'Ok',routes:[{distance:12000,duration:900}]}));});await new Promise(resolve=>routeStub.listen(0,'127.0.0.1',resolve));const routePort=routeStub.address().port;const child=spawn(process.execPath,[path.join(__dirname,'../src/server.js')],{env:{...process.env,DATABASE_URL:url,JWT_SECRET:secret,PGSSLMODE:'disable',PORT:String(port),OSRM_BASE_URL:`http://127.0.0.1:${routePort}`},stdio:'ignore'});
     const base=`http://127.0.0.1:${port}`;let ready=false;try{for(let i=0;i<60;i++){if(child.exitCode!==null)throw new Error('API process exited before ready');try{const r=await fetch(base+'/health');if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(ready,'API did not become ready');
 const live=await fetch(base+'/health/live');assert.equal(live.status,200);assert.equal((await live.json()).status,'alive');const readyCheck=await fetch(base+'/health/ready');assert.equal(readyCheck.status,200);const home=await fetch(base+'/');assert.equal(home.status,200);assert.match(home.headers.get('content-security-policy')||'',/frame-ancestors https:\/\/elmagdeg\.com https:\/\/www\.elmagdeg\.com/);assert.ok(home.headers.get('x-request-id'));for(const route of ['/admin','/portal','/track']){const page=await fetch(base+route);assert.equal(page.status,200,`static route ${route}`);assert.match(page.headers.get('content-type')||'',/text\/html/)}
+      // The API's independent five-second sweeper must reassign expired offers
+      // even when no captain/customer endpoint is polled.
+      {
+        const suffix=crypto.randomUUID();
+        const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Scheduled-sweep customer ${suffix}`]);
+        const captains=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved'),('captain',$2,'approved') RETURNING id`,[`Scheduled-sweep first ${suffix}`,`Scheduled-sweep second ${suffix}`]);
+        const customerId=customer.rows[0].id,firstId=captains.rows[0].id,secondId=captains.rows[1].id;
+        let tripId=null;
+        try{
+          await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now()),($2,true,30.0500,31.2400,now())`,[firstId,secondId]);
+          const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customerId]);
+          tripId=trip.rows[0].id;
+          const initial=await pool.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripId]);
+          assert.equal(initial.rows[0].captain_id,firstId);
+          await pool.query(`UPDATE mobility_trip_offers SET expires_at=now()-interval '1 second' WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[tripId,firstId]);
+          let reassigned=null;
+          for(let attempt=0;attempt<12;attempt++){
+            await new Promise(resolve=>setTimeout(resolve,500));
+            reassigned=await pool.query(`SELECT o.captain_id,o.status,t.state FROM mobility_trip_offers o JOIN mobility_trips t ON t.id=o.trip_id WHERE o.trip_id=$1 AND o.status='offered' AND o.expires_at>now()`,[tripId]);
+            if(reassigned.rowCount)break;
+          }
+          assert.equal(reassigned?.rowCount,1,'scheduled sweep should create a fresh offer without an API request');
+          assert.equal(reassigned.rows[0].captain_id,secondId);
+          assert.equal(reassigned.rows[0].status,'offered');
+          assert.equal(reassigned.rows[0].state,'offered');
+          const old=await pool.query(`SELECT status FROM mobility_trip_offers WHERE trip_id=$1 AND captain_id=$2`,[tripId,firstId]);
+          assert.equal(old.rows[0].status,'expired');
+        }finally{
+          if(tripId)await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
+          if(tripId)await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
+          await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=ANY($1::uuid[])`,[[firstId,secondId]]);
+          await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,firstId,secondId]]);
+        }
+      }
       const email=`r37-${crypto.randomUUID()}@example.test`,password='Integration-Passphrase-2026!';const reg=await fetch(base+'/v1/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({display_name:'R37 Integration Customer',email,password})});assert.equal(reg.status,201);const created=await reg.json();
       const login=await fetch(base+'/v1/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({identity:email,password})});assert.equal(login.status,200);const session=await login.json();
       const me=await fetch(base+'/v1/me',{headers:{authorization:`Bearer ${session.token}`}});assert.equal(me.status,200);
