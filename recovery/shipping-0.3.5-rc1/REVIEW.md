@@ -1,34 +1,28 @@
-# Elmagdeg Shipping 0.3.5-rc1 — lifecycle patch
+# Elmagdeg Shipping 0.3.5-rc1 — lifecycle hardening review
 
 Date: 2026-12-27
-Parent source: recovered 0.3.4 archive. This is a development candidate, not a production release.
+Parent source: recovered 0.3.4 archive. Development candidate only.
 
-## Changes
+## Lifecycle controls
 
-- Added an explicit allowed-transition map:
-  - new -> picked_up or failed
-  - picked_up -> with_courier or failed
-  - with_courier -> out_for_delivery or failed
-  - out_for_delivery -> delivered or failed
-  - failed -> with_courier, out_for_delivery, or returned
-  - delivered -> returned
-  - returned -> terminal
-- Rejected same-state updates and all unlisted transitions.
+- Explicit allowed-transition map; rejects same-state and unlisted transitions.
 - Requires an assigned active courier before with_courier or out_for_delivery.
-- Courier assignment no longer automatically changes a new shipment to with_courier; assignment is not proof of physical pickup.
-- Prevents courier reassignment on delivered/returned shipments.
+- Assignment no longer implies physical pickup.
+- Delivered/returned shipments cannot have their courier reassigned.
+- Status updates now lock the shipment row with SELECT ... FOR UPDATE before validating the current state, preventing stale concurrent transitions.
+- Courier assignment locks the shipment row and active courier row inside the transaction.
+- Assignment history is recorded as a same-status event, not a fabricated status transition.
 
-## Local checks
+## Local verification
 
-- PHP lint: PASS for plugin entrypoint and main class.
-- Standalone lifecycle tests: 18/18 PASS.
+- PHP syntax: PASS for entrypoint and main class on PHP 8.4.24.
+- Lifecycle unit checks: 18/18 PASS.
 - ZIP integrity: PASS.
-- Candidate archive SHA-256: cc4b9b4c2dcfaaeb3fc2c85598548014f39499f8349a2d3d33a9d45889d2226b
+- Updated candidate ZIP SHA-256: `1d5ad8d60d5272a3031248a6564c95b4200b440577154547e8d5cbf6b25ffa4b`.
+- GitHub patch for the transaction/locking hardening: `recovery/shipping-0.3.5-rc1/lifecycle-hardening.patch`.
 
-## Not yet verified
+## Remaining release gates
 
-No WordPress runtime, MySQL/InnoDB migration, admin form workflow, concurrency/race test, public tracking test, checkout, courier workflow, or end-to-end shipment test. These require a dedicated isolated WordPress + MySQL environment. Shared staging is excluded because it contains protected MEP components.
+No WordPress runtime, MySQL/InnoDB migration, admin form workflow, concurrent request test, public tracking test, checkout, carrier integration, notification, courier workflow, or end-to-end shipment test has been run. The 18 checks cover transition decisions only; they do not prove database behavior.
 
-## Release gate
-
-Do not deploy or activate this RC on production. Keep production 0.3.2 unchanged until isolated integration tests and compatibility review pass.
+A dedicated isolated WordPress + MySQL/InnoDB environment is still required. Do not use shared staging because it contains protected MEP components. Do not deploy or activate this RC on production; keep production 0.3.2 unchanged until integration tests pass.
