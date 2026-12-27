@@ -4,6 +4,7 @@ name: R90 recovered source validation
 # Include API-level cancellation location privacy integration coverage.
 # Validate the corrected cancellation event assertion.
 # Validate create-only initial administrator provisioning.
+# Include admin suspension/reactivation token-revocation regression.
 on:
   push:
     branches:
