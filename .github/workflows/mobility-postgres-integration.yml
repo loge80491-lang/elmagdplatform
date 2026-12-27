@@ -60,12 +60,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: recovered/Elmagd-Platform-Admin-Console-R90/backend/package-lock.json
 
       - name: Install backend dependency
         working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
-        run: npm install --no-audit --no-fund --ignore-scripts
+        run: npm install --no-audit --no-fund --ignore-scripts --no-package-lock
 
       - name: Apply isolated migration allowlist (020 intentionally excluded)
         working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
