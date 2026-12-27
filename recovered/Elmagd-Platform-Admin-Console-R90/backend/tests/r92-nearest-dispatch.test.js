@@ -8,6 +8,7 @@ const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
 const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'015_mobility_nearest_dispatch.sql'),'utf8');
 const acceptance=fs.readFileSync(path.join(root,'023_mobility_accept_requires_fresh_presence.sql'),'utf8');
+const serializedAcceptance=fs.readFileSync(path.join(root,'024_mobility_accept_serializes_captain_assignments.sql'),'utf8');
 
 test('trip creation requires valid pickup coordinates for proximity dispatch',()=>{
   assert.match(src,/valid_route_coordinates_required/);
@@ -73,4 +74,15 @@ test('acceptance route wraps the database transition and pickup-code issuance in
   assert.ok(accept.includes("withTransaction(async c=>"));
   assert.ok(accept.includes("accept_mobility_trip"));
   assert.ok(accept.includes("pickup_code_hash"));
+});
+
+
+test('acceptance locks captain presence and rejects overlapping live assignments or offers',()=>{
+  assert.ok(serializedAcceptance.includes('FOR UPDATE'));
+  assert.ok(serializedAcceptance.includes("last_seen_at>now()-interval '90 seconds'"));
+  assert.ok(serializedAcceptance.includes("id<>p_trip_id"));
+  assert.ok(serializedAcceptance.includes("state IN ('accepted','arriving','in_progress')"));
+  assert.ok(serializedAcceptance.includes("status='offered'"));
+  assert.ok(serializedAcceptance.includes('captain_already_assigned'));
+  assert.ok(serializedAcceptance.includes('captain_has_other_offer'));
 });
