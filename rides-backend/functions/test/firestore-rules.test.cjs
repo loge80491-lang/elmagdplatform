@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc } = require("firebase/firestore");
 
 let env;
 test.before(async()=>{
@@ -37,8 +37,11 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
   const chatMessage = {senderId:"customer-1",text:"أنا وصلت لنقطة الانطلاق",createdAt:serverTimestamp()};
-  await assertSucceeds(addDoc(collection(customer,"trips","owned","messages"),chatMessage));
+  const createdMessage = await assertSucceeds(addDoc(collection(customer,"trips","owned","messages"),chatMessage));
   await assertSucceeds(getDocs(collection(assignedCaptain,"trips","owned","messages")));
+  await assertFails(getDocs(collection(stranger,"trips","owned","messages")));
+  await assertFails(updateDoc(createdMessage,{text:"تم العبث بالرسالة"}));
+  await assertFails(deleteDoc(createdMessage));
   await assertFails(addDoc(collection(stranger,"trips","owned","messages"),{...chatMessage,senderId:"stranger"}));
   await assertFails(addDoc(collection(customer,"trips","owned","messages"),{...chatMessage,senderId:"someone-else"}));
   await assertFails(addDoc(collection(customer,"trips","owned","messages"),{...chatMessage,text:"x".repeat(1001)}));
