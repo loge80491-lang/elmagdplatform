@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elmagdeg Platform Shipping Bridge
  * Description: Arabic RTL shipping section for the Elmagdeg Platform page.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Author: Elmagdeg
  * Text Domain: elmagdeg-platform-shipping
  */
@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class Elmagdeg_Platform_Shipping_Bridge {
-	const VERSION = '0.1.1';
+	const VERSION = '0.1.2';
 
 	public static function init() {
 		add_shortcode( 'elmagdeg_platform_shipping', array( __CLASS__, 'render' ) );
@@ -22,7 +22,8 @@ final class Elmagdeg_Platform_Shipping_Bridge {
 		$atts = shortcode_atts(
 			array(
 				'whatsapp'  => '201142209001',
-				'store_url' => home_url( '/متجر-المجد/' ),
+				'store_url'       => home_url( '/متجر-المجد/' ),
+				'enable_tracking' => '0',
 			),
 			$atts,
 			'elmagdeg_platform_shipping'
@@ -40,6 +41,7 @@ final class Elmagdeg_Platform_Shipping_Bridge {
 
 		$whatsapp_url = 'https://wa.me/' . $whatsapp . '?text=' . rawurlencode( 'مرحباً، أريد الاستفسار عن خدمة الشحن من منصة المجد.' );
 		$tracking_available = shortcode_exists( 'elmagdeg_shipping_track' );
+		$tracking_enabled   = in_array( strtolower( (string) $atts['enable_tracking'] ), array( '1', 'true', 'yes' ), true );
 		$section_id = function_exists( 'wp_unique_id' ) ? wp_unique_id( 'elmagdeg-shipping-' ) : 'elmagdeg-shipping-' . substr( md5( __FILE__ ), 0, 8 );
 
 		ob_start();
@@ -77,10 +79,10 @@ final class Elmagdeg_Platform_Shipping_Bridge {
 			</div>
 			<div class="em-ship-track">
 				<h3>استعلام عن شحنة</h3>
-				<?php if ( $tracking_available ) : ?>
+				<?php if ( $tracking_available && $tracking_enabled ) : ?>
 					<?php echo do_shortcode( '[elmagdeg_shipping_track]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 				<?php else : ?>
-					<p>خدمة التتبع المباشر غير متاحة من خلال هذه الصفحة حالياً. للاستعلام، تواصل معنا عبر واتساب واذكر رقم الشحنة فقط.</p>
+					<p>التتبع المباشر غير مفعّل للعرض العام حالياً ضمن مراجعة الخصوصية والحماية. للاستعلام، تواصل معنا عبر واتساب واذكر رقم الشحنة فقط.</p>
 					<a class="em-ship-btn" href="<?php echo esc_url( $whatsapp_url ); ?>" target="_blank" rel="noopener noreferrer">الاستعلام عبر واتساب</a>
 				<?php endif; ?>
 				<p class="em-ship-note">لخصوصيتك، لا ترسل كلمات مرور أو بيانات دفع أو مستندات شخصية في خانة الاستعلام. لا تعرض هذه الواجهة موقعاً جغرافياً مباشراً أو وقت وصول مضموناً.</p>
