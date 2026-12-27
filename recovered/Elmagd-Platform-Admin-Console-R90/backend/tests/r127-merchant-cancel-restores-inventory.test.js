@@ -17,6 +17,10 @@ test('merchant cancellation restores every snapshotted item quantity inside the 
   assert.match(route,/if\(a\.kind==='merchant'&&next==='cancelled'\)/);
   assert.match(route,/UPDATE marketplace_products SET stock=stock\+\$2,updated_at=now\(\) WHERE id=\$1/);
   assert.match(route,/Number\.isSafeInteger\(quantity\)&&quantity>0/);
+  assert.match(route,/order_inventory_snapshot_invalid/);
+  assert.match(route,/order_inventory_product_missing/);
+  assert.match(route,/restored\.rowCount!==1/);
+  assert.match(route,/order_inventory_snapshot_missing/);
   assert.ok(route.indexOf("if(a.kind==='merchant'&&next==='cancelled')")<route.indexOf("INSERT INTO service_events"),'inventory restoration must precede the audit event and commit');
   assert.match(route,/inventory_restored:inventoryRestored/);
 });
