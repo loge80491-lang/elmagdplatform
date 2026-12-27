@@ -1,0 +1,110 @@
+name: Mobility readiness drills (bounded load + backup restore)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [ops/export-r90-source]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobility-readiness-drills-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bounded-load-and-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: elmagd_test
+          POSTGRES_PASSWORD: elmagd_test_password
+          POSTGRES_DB: elmagd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd_test -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      JWT_SECRET: ci-only-secret-012345678901234567890123456789
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: 127.0.0.1
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+      PGPASSWORD: elmagd_test_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Apply migrations to disposable PostgreSQL
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm run migrate
+      - name: Run source checks and automated suite
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: |
+          npm run check
+          npm test
+          npm run release-check
+      - name: Start API on disposable CI database
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: |
+          set -euo pipefail
+          nohup node src/server.js > "$RUNNER_TEMP/elmagd-api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/elmagd-api.pid"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8080/health/ready >/dev/null; then
+              echo "API readiness endpoint is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/elmagd-api.log"
+          exit 1
+      - name: Bounded readiness HTTP load smoke (12 workers, 20 seconds)
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        env:
+          READINESS_BASE_URL: http://127.0.0.1:8080
+          LOAD_CONCURRENCY: "12"
+          LOAD_DURATION_SECONDS: "20"
+        run: node scripts/readiness-load-smoke.js
+      - name: Stop API process
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/elmagd-api.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/elmagd-api.pid")" 2>/dev/null || true
+          fi
+      - name: Disposable PostgreSQL backup and restore rehearsal
+        shell: bash
+        run: |
+          set -euo pipefail
+          createdb -h 127.0.0.1 -U elmagd_test readiness_backup_source
+          createdb -h 127.0.0.1 -U elmagd_test readiness_restore_target
+          psql -h 127.0.0.1 -U elmagd_test -d readiness_backup_source -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE restore_probe(id integer PRIMARY KEY, marker text NOT NULL);
+          INSERT INTO restore_probe VALUES (1, 'elmagd-disposable-restore-check'), (2, 'row-two');
+          SQL
+          archive="$RUNNER_TEMP/elmagd-readiness.dump"
+          pg_dump -h 127.0.0.1 -U elmagd_test -d readiness_backup_source --format=custom --no-owner --no-acl -f "$archive"
+          test -s "$archive"
+          sha256sum "$archive" | tee "$archive.sha256"
+          sha256sum --check "$archive.sha256"
+          pg_restore --list "$archive" >/dev/null
+          pg_restore -h 127.0.0.1 -U elmagd_test -d readiness_restore_target --no-owner --no-acl "$archive"
+          source_rows="$(psql -h 127.0.0.1 -U elmagd_test -d readiness_backup_source -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
+          restored_rows="$(psql -h 127.0.0.1 -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
+          test "$source_rows" = "2"
+          test "$restored_rows" = "$source_rows"
+          echo "Disposable backup/restore rehearsal passed: source=$source_rows restored=$restored_rows"
