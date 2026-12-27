@@ -29,7 +29,8 @@ $("authForm").addEventListener("submit",async e=>{
   let credential, created=false;
   try{credential=await signInWithEmailAndPassword(auth,email,password);}
   catch(err){if(err.code!=="auth/user-not-found")throw err;if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");registrationInProgress=true;credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
-  const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef);
+  const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef), captainSnap=await getDoc(doc(db,"captains",u.uid));
+  if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن ولا يمكن تحويله إلى حساب عميل.");
   if(!snap.exists()){
    if(role==="captain"){await call("requestCaptainAccess")({displayName:name});}
    else await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
