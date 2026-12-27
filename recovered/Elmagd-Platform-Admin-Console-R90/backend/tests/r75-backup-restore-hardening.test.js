@@ -37,3 +37,12 @@ test('restore attempts to restart API if restore fails after stop', () => {
   assert.match(restore, /if \[\[ "\$api_stopped" -eq 1 \]\]/);
   assert.match(restore, /docker compose up -d api/);
 });
+
+test('restore consumes the same private snapshot whose checksum and archive were verified', () => {
+  assert.match(restore, /restore_snapshot=\"\$\(mktemp/);
+  assert.match(restore, /actual_digest=.*sha256sum < \"\$restore_snapshot\"/);
+  assert.match(restore, /verify-backup\.sh.*\"\$restore_snapshot\"/);
+  assert.match(restore, /pg_restore .*< \"\$restore_snapshot\"/);
+  assert.doesNotMatch(restore, /cat \"\$file\" \| docker compose exec/);
+  assert.match(restore, /cleanup_restore\(\)/);
+});
