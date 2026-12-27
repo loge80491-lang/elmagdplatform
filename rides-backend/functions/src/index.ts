@@ -1,0 +1,93 @@
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+
+initializeApp();
+const db = getFirestore();
+type State = "requested" | "accepted" | "arrived" | "started" | "finished" | "cancelled";
+const next: Record<State, State[]> = {
+  requested: ["accepted", "cancelled"], accepted: ["arrived", "cancelled"],
+  arrived: ["started", "cancelled"], started: ["finished"], finished: [], cancelled: []
+};
+const uid = (r: any) => {
+  if (!r.auth?.uid) throw new HttpsError("unauthenticated", "تسجيل الدخول مطلوب");
+  return r.auth.uid as string;
+};
+const pointOk = (p: any) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
+  && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
+const km = (a: any,b: any) => {
+  const rad=(n:number)=>n*Math.PI/180, d1=rad(b.lat-a.lat), d2=rad(b.lng-a.lng);
+  const h=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;
+  return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+};
+// Development placeholder only. Replace with an approved tariff and road-route distance before launch.
+const fare = (distance:number, minutes:number) => ({
+  currency:"EGP", tariffVersion:"DEV_ONLY", base:15, distance:distance*5,
+  time:minutes*0.5, total:Math.max(20,Math.round((15+distance*5+minutes*.5)*100)/100)
+});
+
+export const createTrip = onCall(async r => {
+  const customerId=uid(r), {pickup,destination,requestId}=r.data ?? {};
+  if (!pointOk(pickup)||!pointOk(destination)||typeof requestId!=="string"||requestId.length<12)
+    throw new HttpsError("invalid-argument","بيانات الرحلة أو requestId غير صحيحة");
+  const ref=db.collection("trips").doc(requestId);
+  await db.runTransaction(async tx=>{
+    const old=await tx.get(ref);
+    if(old.exists) { if(old.data()?.customerId!==customerId) throw new HttpsError("already-exists","معرّف مستخدم"); return; }
+    tx.create(ref,{customerId,captainId:null,pickup,destination,state:"requested" as State,requestedAt:FieldValue.serverTimestamp()});
+    tx.create(db.collection("tripEvents").doc(requestId).collection("events").doc("created"),
+      {actorId:customerId,from:null,to:"requested",at:FieldValue.serverTimestamp()});
+  });
+  return {tripId:requestId,state:"requested"};
+});
+
+export const acceptTrip = onCall(async r=>{
+  const captainId=uid(r), {tripId,requestId}=r.data??{};
+  if(typeof tripId!=="string"||typeof requestId!=="string"||requestId.length<8)
+    throw new HttpsError("invalid-argument","بيانات القبول غير صحيحة");
+  const trip=db.collection("trips").doc(tripId);
+  const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
+  await db.runTransaction(async tx=>{
+    const [t,e,c]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId))]);
+    if(e.exists) return;
+    if(!t.exists||t.data()?.state!=="requested"||t.data()?.captainId)
+      throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
+    if(!c.exists||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
+      throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
+    tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
+    tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
+  });
+  return {tripId,state:"accepted"};
+});
+
+export const advanceTrip = onCall(async r=>{
+  const actor=uid(r), {tripId,nextState,requestId}=r.data??{};
+  const allowed:State[]=["arrived","started","finished","cancelled"];
+  if(typeof tripId!=="string"||typeof requestId!=="string"||requestId.length<8||!allowed.includes(nextState))
+    throw new HttpsError("invalid-argument","أمر غير صالح");
+  const trip=db.collection("trips").doc(tripId);
+  const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
+  let output:any;
+  await db.runTransaction(async tx=>{
+    const [t,e]=await Promise.all([tx.get(trip),tx.get(event)]);
+    if(e.exists){output={tripId,state:t.data()?.state,repeated:true};return;}
+    if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    const d=t.data()!, state=d.state as State;
+    if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
+    if(!next[state].includes(nextState)) throw new HttpsError("failed-precondition","انتقال حالة غير مسموح");
+    if(nextState!=="cancelled"&&d.captainId!==actor) throw new HttpsError("permission-denied","الإجراء للكابتن فقط");
+    const patch:any={state:nextState};
+    if(nextState==="arrived") patch.arrivedAt=FieldValue.serverTimestamp();
+    if(nextState==="started") patch.startedAt=FieldValue.serverTimestamp();
+    if(nextState==="finished"){
+      patch.finishedAt=FieldValue.serverTimestamp();
+      const start=d.startedAt?.toMillis?.() ?? Date.now();
+      patch.fare=fare(km(d.pickup,d.destination),Math.max(0,(Date.now()-start)/60000));
+    }
+    if(nextState==="cancelled") patch.cancelledAt=FieldValue.serverTimestamp();
+    tx.update(trip,patch);
+    tx.create(event,{actorId:actor,from:state,to:nextState,at:FieldValue.serverTimestamp()});
+    output={tripId,state:nextState};
+  });
+  return output;
+});
