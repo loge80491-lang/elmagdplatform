@@ -14,6 +14,7 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'customer'
+        && !exists(/databases/$(database)/documents/captains/$(uid))
         && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
       allow update, delete: if false;
     }
