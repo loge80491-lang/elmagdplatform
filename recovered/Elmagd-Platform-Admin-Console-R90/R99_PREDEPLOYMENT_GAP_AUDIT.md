@@ -119,3 +119,12 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Log inspection isolated the issue to the new test harness: its mocked API left the second request unresolved, so Node cancelled the test and dependent pending tests. This was not an application assertion failure.
 - Corrected the mock so the first request remains deferred while the second request resolves normally. Test fix commit: `50377f9c533453464815b9de0703a827a92e1245`.
 - Re-run status must be checked before claiming this change verified. No production, Neon, hosting, or deployment changes.
+
+## Captain GPS cleanup on cancellation and terminal trip state (2026-12-27)
+
+- Added a shared `stopCaptainLocationSharing(tripId)` cleanup helper. It clears the browser geolocation watch, pending GPS point, and retry timer only for the matching active trip; it deliberately does not release the global in-flight request lock while an older HTTP request is still pending.
+- Applied cleanup after a successful explicit trip cancellation, after captain terminal status transitions (`completed` / `cancelled`), and when a refreshed captain trip list no longer contains the tracked trip in an active state. Manual stop uses the same helper.
+- Added three source regression tests for cancellation/terminal-state cleanup, refreshed-list reconciliation, and preserving the in-flight lock during cleanup.
+- Code commit: `5f96cb4bd7f8aaffebcffbbc0c9eaf1d2232d956`; test commit: `5f3c38e5545db01e8da087d44aa055f28ef1f2ea`.
+- CI run `52031732296` (run 296) was queued when this audit entry was written. Do not treat this new lifecycle change as verified until the workflow completes successfully.
+- This remains browser-code validation only; physical-device background GPS, OS permission revocation, and real network interruption still require device testing. No staging ride, database, hosting, or production changes.
