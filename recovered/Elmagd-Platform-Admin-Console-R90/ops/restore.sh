@@ -14,19 +14,54 @@ if [[ "$CONFIRM_RESTORE_HOST" != "db" || "$CONFIRM_RESTORE_PORT" != "5432" || "$
   echo "Restore target confirmation does not match this Compose deployment (db:5432/elmagd)." >&2
   exit 1
 fi
-# Shared, non-destructive verifier is also usable as a preflight command.
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-"$SCRIPT_DIR/verify-backup.sh" "$file"
+restore_snapshot=""
 api_stopped=0
 restart_api() {
   if [[ "$api_stopped" -eq 1 ]]; then docker compose up -d api >/dev/null || echo "WARNING: API restart failed; manual recovery is required." >&2; fi
 }
-trap restart_api EXIT
+cleanup_restore() {
+  if [[ -n "$restore_snapshot" ]]; then rm -f -- "$restore_snapshot" "$restore_snapshot.sha256"; fi
+  restart_api
+}
+trap cleanup_restore EXIT
+
+# Snapshot the selected archive and validate that exact snapshot against the
+# selected archive's checksum sidecar. The same immutable snapshot is restored.
+if [[ ! -f "$file.sha256" || -L "$file.sha256" ]]; then
+  echo "Required checksum file is missing or invalid: $file.sha256" >&2
+  exit 1
+fi
+restore_snapshot="$(mktemp "${TMPDIR:-/tmp}/elmagd-restore.XXXXXX")"
+if ! cp -- "$file" "$restore_snapshot"; then
+  echo "Unable to snapshot backup archive: $file" >&2
+  exit 1
+fi
+backup_name="$(basename -- "$file")"
+mapfile -t checksum_lines < "$file.sha256"
+if [[ "${#checksum_lines[@]}" -ne 1 || ! "${checksum_lines[0]}" =~ ^([[:xdigit:]]{64})\ \ (.+)$ ]]; then
+  echo "Checksum sidecar must contain exactly one SHA-256 entry" >&2
+  exit 1
+fi
+expected_digest="${BASH_REMATCH[1],,}"
+sidecar_name="${BASH_REMATCH[2]}"
+if [[ "$sidecar_name" != "$backup_name" ]]; then
+  echo "Checksum sidecar filename does not match the selected backup" >&2
+  exit 1
+fi
+actual_digest="$(sha256sum < "$restore_snapshot" | awk '{print $1}')"
+if [[ "$actual_digest" != "$expected_digest" ]]; then
+  echo "Backup checksum verification failed: $file" >&2
+  exit 1
+fi
+snapshot_name="$(basename -- "$restore_snapshot")"
+printf '%s  %s\n' "$expected_digest" "$snapshot_name" > "$restore_snapshot.sha256"
+"$SCRIPT_DIR/verify-backup.sh" "$restore_snapshot"
+
 docker compose stop api
 api_stopped=1
-cat "$file" | docker compose exec -T db pg_restore -U elmagd -d elmagd --clean --if-exists --no-owner --no-acl
+docker compose exec -T db pg_restore -U elmagd -d elmagd --clean --if-exists --no-owner --no-acl < "$restore_snapshot"
 # Restart explicitly; clear trap state only after successful startup.
 docker compose up -d api
 api_stopped=0
-trap - EXIT
 echo "Restore command completed. Verify application health and business records before reopening traffic."
