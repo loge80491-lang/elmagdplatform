@@ -45,8 +45,12 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(addDoc(collection(stranger,"trips","owned","messages"),{...chatMessage,senderId:"stranger"}));
   await assertFails(addDoc(collection(customer,"trips","owned","messages"),{...chatMessage,senderId:"someone-else"}));
   await assertFails(addDoc(collection(customer,"trips","owned","messages"),{...chatMessage,text:"x".repeat(1001)}));
-  await assertFails(addDoc(collection(env.authenticatedContext("customer-4").firestore(),"trips","finished","messages"),{senderId:"customer-4",text:"بعد انتهاء الرحلة",createdAt:serverTimestamp()}));
-  await assertFails(addDoc(collection(env.authenticatedContext("customer-5").firestore(),"trips","cancelled","messages"),{senderId:"customer-5",text:"بعد الإلغاء",createdAt:serverTimestamp()}));
+  const finished=env.authenticatedContext("customer-4").firestore();
+  const cancelled=env.authenticatedContext("customer-5").firestore();
+  await assertFails(getDocs(collection(finished,"trips","finished","messages")));
+  await assertFails(getDocs(collection(cancelled,"trips","cancelled","messages")));
+  await assertFails(addDoc(collection(finished,"trips","finished","messages"),{senderId:"customer-4",text:"بعد انتهاء الرحلة",createdAt:serverTimestamp()}));
+  await assertFails(addDoc(collection(cancelled,"trips","cancelled","messages"),{senderId:"customer-5",text:"بعد الإلغاء",createdAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"trips","owned"),{state:"finished"}));
   await assertFails(setDoc(doc(customer,"trips","forged"),{customerId:"customer-1",state:"requested"}));
   await assertSucceeds(getDoc(doc(customer,"tripLocations","owned")));
@@ -60,4 +64,3 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   assert.ok(results.size>=2);
 });
 test.after(async()=>{if(env)await env.cleanup();});
-
