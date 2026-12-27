@@ -15,6 +15,8 @@
     "firebase-functions": "^6.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase-tools": "^14.7.0"
   }
 }
