@@ -508,9 +508,14 @@ server.requestTimeout=15000;server.headersTimeout=10000;server.keepAliveTimeout=
 server.listen(PORT,()=>console.log(`Elmagd API listening on ${PORT}`));
 // Offers expire after 30 seconds. Sweep independently of customer/captain page polling,
 // so an abandoned or offline captain's expired offer is promptly reassigned.
-const offerSweepTimer=setInterval(async()=>{
-  try{await pool.query('SELECT dispatch_expired_mobility_offers()');}
-  catch(e){console.error(JSON.stringify({event:'mobility_offer_sweep_failed',code:e.code||'application_error'}));}
+let offerSweepInFlight=false;
+let offerSweepPromise=Promise.resolve();
+const offerSweepTimer=setInterval(()=>{
+  if(offerSweepInFlight)return;
+  offerSweepInFlight=true;
+  offerSweepPromise=pool.query('SELECT dispatch_expired_mobility_offers()')
+    .catch(e=>console.error(JSON.stringify({event:'mobility_offer_sweep_failed',code:e.code||'application_error'})))
+    .finally(()=>{offerSweepInFlight=false;});
 },5000);
 offerSweepTimer.unref();
-const shutdown=()=>{clearInterval(offerSweepTimer);server.close(async()=>{await pool.end();process.exit(0);});};process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+const shutdown=()=>{clearInterval(offerSweepTimer);server.close(async()=>{await offerSweepPromise;await pool.end();process.exit(0);});};process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
