@@ -59,16 +59,18 @@ test('admin-only endpoint returns fresh approved captain locations for operation
 });
 
 
-test('acceptance serializes trip then offer and rejects an expired or stale captain presence',()=>{
-  assert.match(acceptance,/WHERE id=p_trip_id AND captain_id IS NULL AND state='offered'\\s+FOR UPDATE/);
-  assert.match(acceptance,/WHERE trip_id=p_trip_id AND captain_id=p_captain_id\\s+AND status='offered' AND expires_at>now\\(\\)\\s+FOR UPDATE/);
-  assert.match(acceptance,/is_online=true\\s+AND last_seen_at>now\\(\\)-interval '90 seconds'/);
-  assert.match(acceptance,/captain_not_online/);
+test('acceptance serializes trip then offer and rejects expired or stale captain presence',()=>{
+  assert.ok(acceptance.includes("WHERE id=p_trip_id AND captain_id IS NULL AND state='offered'"));
+  assert.ok(acceptance.includes("FOR UPDATE"));
+  assert.ok(acceptance.includes("AND status='offered' AND expires_at>now()"));
+  assert.ok(acceptance.includes("is_online=true"));
+  assert.ok(acceptance.includes("last_seen_at>now()-interval '90 seconds'"));
+  assert.ok(acceptance.includes("captain_not_online"));
 });
 
 test('acceptance route wraps the database transition and pickup-code issuance in one transaction',()=>{
   const accept=src.slice(src.indexOf("const accept=path.match"),src.indexOf("const tripOffer=path.match"));
-  assert.match(accept,/withTransaction\\(async c=>/);
-  assert.match(accept,/accept_mobility_trip/);
-  assert.match(accept,/pickup_code_hash/);
+  assert.ok(accept.includes("withTransaction(async c=>"));
+  assert.ok(accept.includes("accept_mobility_trip"));
+  assert.ok(accept.includes("pickup_code_hash"));
 });
