@@ -274,3 +274,11 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Latest validation: GitHub Actions push run `52034194232` (run 362) completed successfully. Migration application, syntax/unit tests (including the no-client-polling scheduler test), PostgreSQL release/integration checks, and API container build all passed.
 - The sweep is only running in the CI API container for these tests; no staging API has been deployed or started. No Neon data, fare/commission settings, storage, hosting, or live trips were changed.
 - Multi-instance production behavior still depends on PostgreSQL row locking in the existing dispatch function; the integration coverage validates the single API process and PostgreSQL path, not a multi-replica deployment.
+
+
+## Concurrent expiry-worker safety (2026-12-27)
+
+- Added PostgreSQL two-session regression coverage that starts two expiry sweepers against the same expired trip offer while the first transaction holds the trip lock.
+- Verified the second sweeper waits for the trip lock, observes the first replacement offer, and does not create a duplicate active offer. The trip ends with exactly one live offer.
+- GitHub Actions push run `52034354275` (run 365) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
+- This verifies concurrent sweeper behavior at the PostgreSQL function/transaction level; it is not a live multi-replica deployment test. No Neon migration/data changes or production deployment were made.
