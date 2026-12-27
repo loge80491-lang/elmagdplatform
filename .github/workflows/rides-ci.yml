@@ -28,9 +28,12 @@ jobs:
       - name: Install backend dependencies
         working-directory: rides-backend/functions
         run: npm install --no-audit --no-fund
-      - name: Build and run unit plus Firestore rules emulator tests
+      - name: Build TypeScript and run state-machine unit tests
+        working-directory: rides-backend/functions
+        run: npm test
+      - name: Run Firestore rules and callable integration tests
         working-directory: rides-backend
-        run: ./functions/node_modules/.bin/firebase emulators:exec --project demo-elmagd-rides --only firestore "cd functions && npm test"
+        run: ./functions/node_modules/.bin/firebase emulators:exec --project demo-elmagd-rides --only auth,firestore,functions "cd functions && npm run test:emulator"
       - name: Check frontend JavaScript syntax
         run: node --input-type=module --check < rides-frontend/app.js
       - name: Validate Firebase configuration JSON
