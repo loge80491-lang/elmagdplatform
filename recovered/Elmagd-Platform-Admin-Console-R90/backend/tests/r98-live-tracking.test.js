@@ -73,7 +73,7 @@ test('tracking flush serializes requests and never clears a newer GPS point',asy
 
 test('switching trips does not release an in-flight location request lock',async()=>{
   let release,attempts=0;
-  const context={locationTripId:'trip-old',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{onLine:true},Date,api:()=>{attempts++;return new Promise(resolve=>{release=resolve;});},$:()=>({set textContent(value){void value;}})};
+  const context={locationTripId:'trip-old',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{onLine:true},Date,api:()=>{attempts++;if(attempts===1)return new Promise(resolve=>{release=resolve;});return Promise.resolve();},$:()=>({set textContent(value){void value;}})};
   loadTrackingFlush(context);
   const oldRequest=context.flushTripLocation();
   context.locationTripId='trip-new';
