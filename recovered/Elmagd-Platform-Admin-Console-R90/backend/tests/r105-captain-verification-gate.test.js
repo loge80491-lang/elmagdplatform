@@ -31,7 +31,7 @@ test('generic admin state changes cannot approve or reactivate captains',()=>{
   const end=server.indexOf('const actorApproval=',start);
   assert.ok(start>=0 && end>start,'admin actor-state route must remain present');
   const route=server.slice(start,end);
-  assert.ok(route.includes("kind IN ('courier','carrier','merchant') AND $2 IN ('approved','suspended','inactive')"));
-  assert.ok(route.includes("kind='captain' AND $2 IN ('suspended','inactive')"));
+  assert.ok(route.includes("kind IN ('courier','carrier','merchant') AND $2::text IN ('approved','suspended','inactive')"));
+  assert.ok(route.includes("kind='captain' AND $2::text IN ('suspended','inactive')"));
   assert.ok(!route.includes("kind IN ('captain','courier','carrier','merchant') AND $2 IN ('approved'"));
 });
