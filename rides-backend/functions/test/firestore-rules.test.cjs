@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp } = require("firebase/firestore");
 
 let env;
 test.before(async()=>{
@@ -18,6 +18,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"trips","owned"),{customerId:"customer-1",captainId:"captain-1",state:"started",requestedAt:new Date()});
     await setDoc(doc(db,"trips","open"),{customerId:"customer-2",captainId:null,state:"requested",requestedAt:new Date()});
     await setDoc(doc(db,"trips","private"),{customerId:"customer-3",captainId:null,state:"requested",requestedAt:new Date()});
+    await setDoc(doc(db,"trips","finished"),{customerId:"customer-4",captainId:"captain-4",state:"finished",requestedAt:new Date()});
+    await setDoc(doc(db,"trips","cancelled"),{customerId:"customer-5",captainId:"captain-5",state:"cancelled",requestedAt:new Date()});
     await setDoc(doc(db,"tripLocations","owned"),{customerId:"customer-1",captainId:"captain-1",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"captains","captain-verified"),{verificationStatus:"verified",availability:"online"});
@@ -34,6 +36,14 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(updateDoc(doc(customer,"users","customer-1"),{role:"captain"}));
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
+  const chatMessage = {senderId:"customer-1",text:"أنا وصلت لنقطة الانطلاق",createdAt:serverTimestamp()};
+  await assertSucceeds(addDoc(collection(customer,"trips","owned","messages"),chatMessage));
+  await assertSucceeds(getDocs(collection(assignedCaptain,"trips","owned","messages")));
+  await assertFails(addDoc(collection(stranger,"trips","owned","messages"),{...chatMessage,senderId:"stranger"}));
+  await assertFails(addDoc(collection(customer,"trips","owned","messages"),{...chatMessage,senderId:"someone-else"}));
+  await assertFails(addDoc(collection(customer,"trips","owned","messages"),{...chatMessage,text:"x".repeat(1001)}));
+  await assertFails(addDoc(collection(env.authenticatedContext("customer-4").firestore(),"trips","finished","messages"),{senderId:"customer-4",text:"بعد انتهاء الرحلة",createdAt:serverTimestamp()}));
+  await assertFails(addDoc(collection(env.authenticatedContext("customer-5").firestore(),"trips","cancelled","messages"),{senderId:"customer-5",text:"بعد الإلغاء",createdAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"trips","owned"),{state:"finished"}));
   await assertFails(setDoc(doc(customer,"trips","forged"),{customerId:"customer-1",state:"requested"}));
   await assertSucceeds(getDoc(doc(customer,"tripLocations","owned")));
