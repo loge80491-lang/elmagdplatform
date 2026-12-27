@@ -120,6 +120,12 @@ jobs:
           docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --schema-only --no-owner --no-acl > "$source_schema"
           docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_restore_target --schema-only --no-owner --no-acl > "$restored_schema"
           diff -u "$source_schema" "$restored_schema"
+          # Compare the complete logical table data, not just row counts.
+          source_data="$RUNNER_TEMP/elmagd-source-data.sql"
+          restored_data="$RUNNER_TEMP/elmagd-restored-data.sql"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --data-only --no-owner --no-acl > "$source_data"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_restore_target --data-only --no-owner --no-acl > "$restored_data"
+          diff -u "$source_data" "$restored_data"
           # Compare row counts for every public base table after the restore.
           table_list="$RUNNER_TEMP/elmagd-public-tables.txt"
           docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$table_list"
