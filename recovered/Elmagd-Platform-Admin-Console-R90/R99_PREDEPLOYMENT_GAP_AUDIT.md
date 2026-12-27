@@ -139,3 +139,20 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Code commit: `5f96cb4bd7f8aaffebcffbbc0c9eaf1d2232d956`; test commit: `5f3c38e5545db01e8da087d44aa055f28ef1f2ea`.
 - CI run `52031732296` (run 296) was queued when this audit entry was written. Do not treat this new lifecycle change as verified until the workflow completes successfully.
 - This remains browser-code validation only; physical-device background GPS, OS permission revocation, and real network interruption still require device testing. No staging ride, database, hosting, or production changes.
+
+
+## GPS API coordinate validation hardening (2026-12-27)
+
+- The captain location API now requires JSON number types for latitude and longitude before range checks; values such as `null` and numeric strings are rejected rather than coerced to valid-looking coordinates.
+- PostgreSQL-backed HTTP integration tests now verify null and numeric-string coordinates return HTTP 400, and location writes after trip completion return HTTP 409.
+- Code commit: `4c778b90bc536881a41451b950592cbe72af8e7a`; test commit: `0fe3dccb88b78c66661e70c0c0bcfa64f41ce867`.
+- Push CI run `52032063963` (run 301) completed successfully. The PostgreSQL-backed test suite passed 315/315; the standalone release-check suite passed 306 with 0 failures and 1 intentional skip because it runs with `TEST_DATABASE_URL` unset; PostgreSQL migration/release checks and API container build completed successfully.
+- No live Neon data or fare/commission configuration was changed.
+
+## GPS watch-generation protection (2026-12-27)
+
+- A further race was found: clearing a browser geolocation watch does not guarantee that an already queued callback will never arrive. A callback from an old watch could match the same trip ID if sharing was stopped and immediately restarted for that same trip.
+- Added a monotonically increasing watch-generation token. Watch callbacks and foreground-resume callbacks must match both the active trip ID and generation; stop/logout invalidates the prior generation.
+- Added dynamic regressions for a late callback from an old watch after same-trip restart and a late foreground GPS response after same-trip restart.
+- Code commit: `a60799373decb3dbbc0ceca9cc7d3c27c87c99e5`; test commit: `55054347f382076c2ce4097235164397ea83b528`.
+- Latest CI run `52032141557` (run 305) is in progress; do not treat generation-guard tests as verified until it completes.
