@@ -301,3 +301,12 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Added dynamic Node VM tests for: no heartbeat while offline; immediate coordinate refresh after reconnect; and rejection of a late callback after presence generation changes. Updated the prior portal test to assert the new shared helper rather than the old inline interval callback.
 - GitHub Actions push run `52034767438` (run 375) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
 - This validates client logic in a Node VM and server/database integration in CI; it does not replace physical Android/browser GPS, battery-saver, background-throttling, or real network transition testing.
+
+
+## Captain presence freshness UI regression verification (2026-12-27)
+
+- Added a portal regression assertion for the 90-second server freshness window and the successful-heartbeat timestamp shown to the captain.
+- The first commit contained a malformed test block due to literal escaped newline sequences; corrected the test source in commit `c56a73a6816e26f98f8089758ee9b945d3bd463b`.
+- GitHub Actions PR run `52035457471` (run 383) completed successfully. Migration application, syntax/unit tests, PostgreSQL release checks, API container build, and cleanup all passed.
+- The successful run is CI evidence only. No Neon migration/data changes, fare/commission changes, storage provisioning, hosting selection, production deployment, or real ride operation occurred.
+- Physical Android/browser GPS, background throttling, battery-saver, and real network transition acceptance remain outstanding.
