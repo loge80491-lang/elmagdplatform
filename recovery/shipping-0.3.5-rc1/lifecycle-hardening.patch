@@ -1,0 +1,102 @@
+--- a/includes/class-elm-shipping.php
++++ b/includes/class-elm-shipping.php
+@@ -114,6 +114,24 @@
+         );
+     }
+ 
++    /** Explicit shipment lifecycle; terminal states cannot be reopened. */
++    public static function allowed_transitions() {
++        return array(
++            'new' => array('picked_up', 'failed'),
++            'picked_up' => array('with_courier', 'failed'),
++            'with_courier' => array('out_for_delivery', 'failed'),
++            'out_for_delivery' => array('delivered', 'failed'),
++            'failed' => array('with_courier', 'out_for_delivery', 'returned'),
++            'delivered' => array('returned'),
++            'returned' => array()
++        );
++    }
++
++    public static function can_transition($old_status, $new_status) {
++        $map = self::allowed_transitions();
++        return isset($map[$old_status]) && in_array($new_status, $map[$old_status], true);
++    }
++
+     public static function menu() {
+         add_menu_page('المجد للشحن', 'المجد للشحن', 'manage_options', 'elm-shipping', array(__CLASS__, 'dashboard'), 'dashicons-location-alt', 26);
+         add_submenu_page('elm-shipping', 'إدارة المناديب', 'المناديب', 'manage_options', 'elm-shipping-couriers', array(__CLASS__, 'couriers_page'));
+@@ -305,30 +323,32 @@
+         $courier_id = absint($_POST['courier_id'] ?? 0);
+         global $wpdb;
+         $shipments = self::table('shipments');
+-        $shipment = $wpdb->get_row($wpdb->prepare("SELECT status,assigned_courier_id FROM $shipments WHERE id=%d", $id));
+-        if (!$shipment) { wp_die('الشحنة غير موجودة.'); }
++        $couriers = self::table('couriers');
++        if ($wpdb->query('START TRANSACTION') === false) { wp_die('تعذر بدء معاملة قاعدة البيانات؛ لم يتم تغيير الشحنة.'); }
++        $shipment = $wpdb->get_row($wpdb->prepare("SELECT status,assigned_courier_id FROM $shipments WHERE id=%d FOR UPDATE", $id));
++        if (!$shipment) { $wpdb->query('ROLLBACK'); wp_die('الشحنة غير موجودة.'); }
++        if (in_array((string) $shipment->status, array('delivered', 'returned'), true)) { $wpdb->query('ROLLBACK'); wp_die('لا يمكن تغيير المندوب لشحنة نهائية.'); }
+         $courier_name = '';
+         $courier_phone = '';
+         if ($courier_id) {
+-            $courier = $wpdb->get_row($wpdb->prepare('SELECT id,name,phone FROM ' . self::table('couriers') . ' WHERE id=%d AND active=1', $courier_id));
+-            if (!$courier) { wp_die('المندوب غير موجود أو غير نشط.'); }
++            $courier = $wpdb->get_row($wpdb->prepare("SELECT id,name,phone FROM $couriers WHERE id=%d AND active=1 FOR UPDATE", $courier_id));
++            if (!$courier) { $wpdb->query('ROLLBACK'); wp_die('المندوب غير موجود أو غير نشط.'); }
+             $courier_name = (string) $courier->name;
+             $courier_phone = (string) $courier->phone;
+         }
+         $old_status = (string) $shipment->status;
+-        $new_status = ($courier_id && $old_status === 'new') ? 'with_courier' : $old_status;
+-        if ($wpdb->query('START TRANSACTION') === false) { wp_die('تعذر بدء معاملة قاعدة البيانات؛ لم يتم تغيير الشحنة.'); }
++        // Assignment alone does not mean the parcel was physically picked up.
+         $updated = $wpdb->update(
+             $shipments,
+-            array('assigned_courier_id' => $courier_id, 'assigned_courier_name' => $courier_name, 'assigned_courier_phone' => $courier_phone, 'status' => $new_status, 'updated_at' => current_time('mysql')),
++            array('assigned_courier_id' => $courier_id, 'assigned_courier_name' => $courier_name, 'assigned_courier_phone' => $courier_phone, 'updated_at' => current_time('mysql')),
+             array('id' => $id),
+-            array('%d', '%s', '%s', '%s', '%s'),
++            array('%d', '%s', '%s', '%s'),
+             array('%d')
+         );
+         if ($updated === false) { $wpdb->query('ROLLBACK'); wp_die('تعذر تحديث إسناد الشحنة.'); }
+-        if ((int) $shipment->assigned_courier_id !== $courier_id || $old_status !== $new_status) {
++        if ((int) $shipment->assigned_courier_id !== $courier_id) {
+             $note = $courier_id ? 'إسناد المندوب: ' . $courier_name . ' (' . $courier_phone . ')' : 'إلغاء إسناد المندوب';
+-            if (!self::event($id, $old_status, $new_status, $note)) {
++            if (!self::event($id, $old_status, $old_status, $note)) {
+                 $wpdb->query('ROLLBACK');
+                 wp_die('تعذر تسجيل حدث الإسناد؛ تم التراجع عن التعديل بالكامل.');
+             }
+@@ -391,15 +411,24 @@
+     public static function change_status() {
+         if (!current_user_can('manage_options')) { wp_die('غير مصرح لك.'); }
+         $id = absint($_POST['shipment_id'] ?? 0);
++        if (!$id) { wp_die('رقم الشحنة غير صحيح.'); }
+         check_admin_referer('elm_ship_status_' . $id);
+         $new = sanitize_key(wp_unslash($_POST['status'] ?? ''));
+-        if (!$id || !isset(self::statuses()[$new])) { wp_die('بيانات الحالة غير صحيحة.'); }
++        if (!isset(self::statuses()[$new])) { wp_die('بيانات الحالة غير صحيحة.'); }
+         global $wpdb;
+         $table = self::table('shipments');
+-        $old = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table WHERE id=%d", $id));
+-        if ($old === null) { wp_die('الشحنة غير موجودة.'); }
+-        if ($old === 'delivered' && $new !== 'returned') { wp_die('لا يمكن تغيير حالة شحنة تم تسليمها إلا إلى مرتجع.'); }
+         if ($wpdb->query('START TRANSACTION') === false) { wp_die('تعذر بدء معاملة قاعدة البيانات؛ لم يتم تغيير الحالة.'); }
++        // Lock the shipment row before reading/validating the old state to prevent concurrent stale transitions.
++        $shipment = $wpdb->get_row($wpdb->prepare("SELECT status,assigned_courier_id FROM $table WHERE id=%d FOR UPDATE", $id));
++        if (!$shipment) { $wpdb->query('ROLLBACK'); wp_die('الشحنة غير موجودة.'); }
++        $old = (string) $shipment->status;
++        if (!self::can_transition($old, $new)) { $wpdb->query('ROLLBACK'); wp_die('انتقال الحالة غير مسموح وفق مسار الشحنة.'); }
++        if (in_array($new, array('with_courier', 'out_for_delivery'), true)) {
++            $assigned = (int) $shipment->assigned_courier_id;
++            if ($assigned < 1) { $wpdb->query('ROLLBACK'); wp_die('يجب إسناد مندوب نشط قبل نقل الشحنة إلى هذه الحالة.'); }
++            $active = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . self::table('couriers') . ' WHERE id=%d AND active=1 FOR UPDATE', $assigned));
++            if (!$active) { $wpdb->query('ROLLBACK'); wp_die('المندوب المسند غير نشط؛ عيّن مندوبًا نشطًا أولًا.'); }
++        }
+         $updated = $wpdb->update($table, array('status' => $new, 'updated_at' => current_time('mysql')), array('id' => $id));
+         if ($updated === false) { $wpdb->query('ROLLBACK'); wp_die('تعذر تحديث حالة الشحنة.'); }
+         if (!self::event($id, $old, $new, sanitize_textarea_field(wp_unslash($_POST['note'] ?? '')))) {
+             $wpdb->query('ROLLBACK');
+             wp_die('تعذر تسجيل الحركة؛ تم التراجع عن تغيير الحالة بالكامل.');
+         }
