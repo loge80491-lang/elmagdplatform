@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - chore/prisma-compute-preview-workflow-20261226
+      - ops/export-r90-source
   workflow_dispatch:
 
 permissions:
@@ -202,7 +203,34 @@ jobs:
           npm run check
           npm test
           npm run migrate:plan
-          npm run migrate
+          # Apply only the mobility/test schema migrations; migration 020 is intentionally
+          # excluded until private object storage and its security controls are provisioned.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
+          for migration in \
+            002_atomic_workflows.sql \
+            003_api_foundation.sql \
+            004_operations_and_audit.sql \
+            005_mobility_lifecycle.sql \
+            006_marketplace_catalog.sql \
+            007_mobility_location.sql \
+            008_platform_projects.sql \
+            009_append_only_audit.sql \
+            010_actor_token_version.sql \
+            011_trip_location_retention.sql \
+            012_project_quotes.sql \
+            013_shared_rate_limits.sql \
+            014_mobility_captain_presence.sql \
+            015_mobility_nearest_dispatch.sql \
+            016_mobility_route_fares.sql \
+            017_mobility_pickup_code.sql \
+            018_mobility_cash_ratings.sql \
+            019_mobility_cancellation_incidents.sql \
+            021_mobility_accept_lock_order.sql \
+            022_mobility_accept_requires_online_captain.sql \
+            023_mobility_accept_requires_fresh_presence.sql \
+            024_mobility_accept_serializes_captain_assignments.sql; do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
           node --test tests/postgres.integration.test.js
 
       - name: Build API container
