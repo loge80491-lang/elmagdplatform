@@ -7,10 +7,11 @@ Base implementation: R98, commit `b447004c7d7944115e1d6693a227cf1772e9be67`
 
 ## Verification completed
 
-Latest successful code-validation runs were executed for code head `458264fd5dbdff1fa300f69f6ab28e7b73c65fb2`:
-- PR validation run `52029110965` (run 249): success.
-- Release preflight run `52029110913` (run 121): success.
-- Two subsequent commits updated documentation only (this audit and the R106 supersession notice). GitHub Actions returned no runs for the resulting documentation-only PR tip at the time of this refresh. These CI/preflight checks are not a live deployment or provider-backed acceptance test.
+Latest successful code-validation runs were executed for code head `aabc1b2772c96cb11609085de3fbff88d80d9ea8`:
+- Push validation run `52029866056` (run 255): success.
+- PR validation run `52029870627` (run 257): success.
+- Release preflight run `52029870624` (run 126): success, including disposable PostgreSQL 17 migrations, the live PostgreSQL integration suite, and API container build.
+- The tested changes add PostgreSQL integration coverage for expired-offer redispatch to the next eligible captain and HTTP rejection of duplicate cash-receipt confirmation. These checks ran against disposable CI databases, not the Neon staging branch. They are not a live deployment or provider-backed acceptance test.
 
 Earlier full R98 integration evidence remains:
 - `npm run check && npm test`: 262 tests, 262 passed, 0 failed, 0 skipped.
@@ -40,6 +41,12 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 5. Login is password-based; phone OTP/SMS is not implemented. Captain document workflow implementation and automated tests (R108–R114) are committed, including private S3-compatible POST upload policy, object verification, immutable server-side finalization, admin review, and a transactional two-document approval gate. Migration 020 remains unapplied; no private bucket, credentials, exact staging CORS, lifecycle/retention policy, or provider-backed upload acceptance test is provisioned.
 6. Notifications are authenticated in-app polling, not push/SMS. Incident reports go to the admin queue and do not call emergency services. Automatic cancellation-fee charging is absent.
 7. No live ride with real rider/captain accounts, physical devices, and an external routing provider has been performed.
+
+## Mobility lifecycle edge-case verification (2026-12-27)
+
+- Added a PostgreSQL integration test that expires a captain offer while preserving the offer timestamp constraint, runs `dispatch_expired_mobility_offers()`, and verifies the next eligible captain receives a fresh offer.
+- Extended the HTTP trip lifecycle integration to confirm a second cash-received request returns HTTP 409 after the first successful confirmation.
+- The new tests passed on disposable PostgreSQL CI. They do not create or alter real trips, actors, fare settings, or commission settings in Neon.
 
 ## R114 implementation verification (2026-12-27)
 
