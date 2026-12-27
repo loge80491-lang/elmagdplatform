@@ -231,19 +231,36 @@ async function route(req,res) {
       lat=Number(b.latitude);lng=Number(b.longitude);
       if(!Number.isFinite(lat)||lat < -90||lat > 90||!Number.isFinite(lng)||lng < -180||lng > 180)return json(res,400,{error:'valid_location_required'});
     }
-    const q=await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at)
-      VALUES($1,$2,$3,$4,now())
-      ON CONFLICT(captain_id) DO UPDATE SET is_online=EXCLUDED.is_online,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,last_seen_at=now(),updated_at=now()
-      RETURNING captain_id,is_online,latitude,longitude,last_seen_at`,[a.sub,online,lat,lng]);
-    if(online){
-      await pool.query('SELECT dispatch_expired_mobility_offers()');
-      const pending=await pool.query(`SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested' ORDER BY created_at ASC`);
-      for(const trip of pending.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[trip.id]);
-    }else{
-      const released=await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE captain_id=$1 AND status='offered' RETURNING trip_id`,[a.sub]);
-      for(const offer of released.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[offer.trip_id]);
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      // Serialize heartbeat transitions for this captain. A fresh online heartbeat
+      // must update location only; it must not rescan every pending trip.
+      const prior=await client.query(`SELECT (is_online AND last_seen_at>now()-interval '90 seconds') AS fresh
+        FROM mobility_captain_presence WHERE captain_id=$1 FOR UPDATE`,[a.sub]);
+      const wasFresh=Boolean(prior.rows[0]?.fresh);
+      const q=await client.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at)
+        VALUES($1,$2,$3,$4,now())
+        ON CONFLICT(captain_id) DO UPDATE SET is_online=EXCLUDED.is_online,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,last_seen_at=now(),updated_at=now()
+        RETURNING captain_id,is_online,latitude,longitude,last_seen_at`,[a.sub,online,lat,lng]);
+      if(online&&!wasFresh){
+        // Reconnect/first-online transition only: wake pending dispatch once,
+        // rather than on every 30-second heartbeat.
+        await client.query('SELECT dispatch_expired_mobility_offers()');
+        const pending=await client.query(`SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested' ORDER BY created_at ASC`);
+        for(const trip of pending.rows) await client.query('SELECT dispatch_mobility_trip($1)',[trip.id]);
+      }else if(!online){
+        const released=await client.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE captain_id=$1 AND status='offered' RETURNING trip_id`,[a.sub]);
+        for(const offer of released.rows) await client.query('SELECT dispatch_mobility_trip($1)',[offer.trip_id]);
+      }
+      await client.query('COMMIT');
+      return json(res,200,{availability:q.rows[0]});
+    }catch(error){
+      await client.query('ROLLBACK');
+      throw error;
+    }finally{
+      client.release();
     }
-    return json(res,200,{availability:q.rows[0]});
   }
 
   if(method==='POST' && path==='/v1/mobility/trips'){
