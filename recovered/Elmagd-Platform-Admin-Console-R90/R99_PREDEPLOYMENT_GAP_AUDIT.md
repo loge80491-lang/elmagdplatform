@@ -103,3 +103,12 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 Keep PR #2 in Draft. Do not merge to `main`, publish the WordPress ride page as a working service, or describe the service as launched until the API is deployed, the staging runtime is configured, administrator-controlled pricing is set, private document storage is verified, and a live end-to-end acceptance test passes.
 
 Hosting provider selection and payment method remain deliberately deferred to the final pre-publication step, as agreed with the project owner.
+
+## GPS request lock continuity during trip switching (2026-12-27)
+
+- Lifecycle review found that starting location sharing for a new trip reset the global in-flight request lock even when a previous trip's location POST had not settled. That could permit overlapping requests across trip sessions; the old request's `finally` could also release the lock while a newer request was active.
+- Removed the premature lock reset. The single-flight lock now remains held until the original request's `finally` executes; the old response still cannot clear a pending point belonging to a different trip because the trip-ID and sequence guards remain in place.
+- Added a dynamic Node VM regression test proving a new trip waits for the previous request to settle, the old response cannot clear the new trip's pending point, and the new point sends after lock release. Added a source assertion preventing the share-location handler from resetting the lock.
+- Code commits: portal fix `4ebcad5d725f42c719a187841301a1b92bab9ee4`; test `8b6d6c30357bfe06e0e4b41911ce29a4df31488a`.
+- CI status at audit update: no workflow run was yet returned for the test commit. Treat the change as committed but **not CI-verified** until a push/PR workflow run completes.
+- No browser/device, staging ride, database, hosting, or production changes were performed.
