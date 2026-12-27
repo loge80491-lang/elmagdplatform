@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, addDoc, serverTimestamp, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
@@ -13,14 +13,14 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
 const call=name=>httpsCallable(functions,name);
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, watchId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={};
+let user=null, profile=null, pickup=null, destination=null, selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, chatTripId=null, watchId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={};
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
-function stopLive(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
+function stopLive(){if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){btn.disabled=busy;}
 function initRequestMap(){
  if(requestMap)return;
@@ -72,8 +72,45 @@ function renderTrip(){
  if(!customer&&t.state==="accepted")addAction(el,"وصلت لموقع العميل","arrived");
  if(!customer&&t.state==="arrived")addAction(el,"بدء الرحلة","started");
  if(!customer&&t.state==="started")addAction(el,"إنهاء الرحلة","finished");
+ renderTripChat(el,t);
  startLocationTracking();
 }
+
+function renderTripChat(el,t){
+ if(stopChat){stopChat();stopChat=null;}chatTripId=null;
+ const box=document.createElement("section");box.className="trip-chat";
+ const heading=document.createElement("h3");heading.textContent="محادثة الرحلة";box.append(heading);
+ const active=["accepted","arrived","started"].includes(t.state);
+ if(!active){const note=document.createElement("p");note.className="muted";note.textContent="تُتاح المحادثة بعد قبول الرحلة، وتُغلق عند انتهائها أو إلغائها.";box.append(note);el.append(box);return;}
+ const list=document.createElement("div");list.className="chat-messages";list.setAttribute("aria-live","polite");box.append(list);
+ const form=document.createElement("form");form.className="chat-form";
+ const input=document.createElement("input");input.type="text";input.maxLength=1000;input.autocomplete="off";input.placeholder="اكتب رسالة للطرف الآخر";input.setAttribute("aria-label","رسالة المحادثة");input.required=true;
+ const send=document.createElement("button");send.type="submit";send.textContent="إرسال";form.append(input,send);box.append(form);el.append(box);
+ chatTripId=t.id;
+ const messagesQuery=query(collection(db,"trips",t.id,"messages"),orderBy("createdAt","asc"),limit(100));
+ stopChat=onSnapshot(messagesQuery,snap=>{
+  if(chatTripId!==t.id)return;
+  list.replaceChildren();
+  snap.forEach(item=>{
+   const data=item.data(), row=document.createElement("div");
+   row.className="chat-message"+(data.senderId===user?.uid?" mine":"");
+   const who=document.createElement("strong");who.textContent=data.senderId===user?.uid?"أنت":"الطرف الآخر";
+   const body=document.createElement("p");body.textContent=typeof data.text==="string"?data.text:"";
+   row.append(who,body);list.append(row);
+  });
+  list.scrollTop=list.scrollHeight;
+ },err=>{const note=document.createElement("p");note.className="muted";note.textContent="تعذر تحميل المحادثة: "+err.message;list.replaceChildren(note);});
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();const text=input.value.trim();if(!text||text.length>1000||chatTripId!==t.id)return;
+  send.disabled=true;input.disabled=true;
+  try{
+   await addDoc(collection(db,"trips",t.id,"messages"),{senderId:user.uid,text,createdAt:serverTimestamp()});
+   input.value="";input.focus();
+  }catch(err){alert("تعذر إرسال الرسالة. تأكد أن الرحلة ما زالت نشطة. "+(err.message||""));}
+  finally{send.disabled=false;input.disabled=false;}
+ });
+}
+
 function addAction(el,label,nextState){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{b.disabled=true;try{const result=await call("advanceTrip")({tripId:activeTrip.id,nextState,requestId:requestId()});activeTrip.state=result.data.state;await loadTrip(activeTrip.id);}catch(e){alert(e.message||"تعذر تحديث حالة الرحلة.");b.disabled=false;}};el.append(b);}
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
