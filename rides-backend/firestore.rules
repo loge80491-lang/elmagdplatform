@@ -27,6 +27,25 @@ service cloud.firestore {
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
       allow create, update, delete: if false;
     }
+    match /trips/{tripId}/messages/{messageId} {
+      function parentTrip() {
+        return get(/databases/$(database)/documents/trips/$(tripId)).data;
+      }
+      function activeTripMember() {
+        return tripMember(parentTrip())
+          && parentTrip().state in ['accepted', 'arrived', 'started'];
+      }
+      allow read: if tripMember(parentTrip());
+      allow create: if activeTripMember()
+        && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
     match /tripLocations/{tripId} {
       allow read: if signedIn()
         && exists(/databases/$(database)/documents/trips/$(tripId))
