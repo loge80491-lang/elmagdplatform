@@ -310,3 +310,15 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - GitHub Actions PR run `52035457471` (run 383) completed successfully. Migration application, syntax/unit tests, PostgreSQL release checks, API container build, and cleanup all passed.
 - The successful run is CI evidence only. No Neon migration/data changes, fare/commission changes, storage provisioning, hosting selection, production deployment, or real ride operation occurred.
 - Physical Android/browser GPS, background throttling, battery-saver, and real network transition acceptance remain outstanding.
+
+
+## Captain acceptance versus concurrent assignment hardening (2026-12-27)
+
+- Review found that acceptance checked captain online/fresh state but did not lock the presence row. A dispatch transaction could therefore race with acceptance across different trips, and two separately offered trips could attempt to be accepted by the same captain.
+- Added migration `024_mobility_accept_serializes_captain_assignments.sql`: acceptance now locks in the order trip → own offer → captain presence, repeats the 90-second online/freshness gate under that lock, and rejects acceptance when the captain already has another active trip or another unexpired offer.
+- Registered migration 024 in the explicit migration runner; updated read-only migration-plan assertions and the PostgreSQL integration migration inventory.
+- Added PostgreSQL integration coverage for competing live offers and concurrent acceptance attempts, then verifies one accepted trip is the maximum and that a second acceptance is rejected while the first trip is active.
+- Added static regression assertions for the lock and overlapping-assignment guards.
+- GitHub Actions PR run `52035848485` (run 394) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
+- A later assertion-only update to the migration-plan test was committed as `5ec9be98c6f51e05cb806f14e41d23a575871d7a`; that final tiny test-source adjustment is not included in run 394.
+- CI verifies disposable PostgreSQL behavior only. Migration 024 has not been applied to Neon or production; no fare/commission settings, private storage, hosting, deployment, or live ride operations were changed.
