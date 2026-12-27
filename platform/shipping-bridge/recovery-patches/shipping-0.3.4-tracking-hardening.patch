@@ -1,0 +1,65 @@
+--- a/includes/class-elm-shipping.php
++++ b/includes/class-elm-shipping.php
+@@ -424,29 +424,49 @@
+         return $result !== false;
+     }
+ 
++    /** Best-effort application rate limit; use a WAF/edge limiter for atomic enforcement. */
++    private static function tracking_rate_limited() {
++        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
++        if ($ip === '') { return true; }
++        $key = 'elm_ship_track_' . hash_hmac('sha256', $ip, wp_salt('auth'));
++        $bucket = get_transient($key);
++        if (!is_array($bucket) || !isset($bucket['count'], $bucket['started']) || (time() - (int) $bucket['started']) >= 300) {
++            set_transient($key, array('count' => 1, 'started' => time()), 300);
++            return false;
++        }
++        if ((int) $bucket['count'] >= 12) { return true; }
++        $bucket['count'] = (int) $bucket['count'] + 1;
++        set_transient($key, $bucket, max(1, 300 - (time() - (int) $bucket['started'])));
++        return false;
++    }
++
+     public static function tracking_page() {
+         global $wpdb;
+-        $code = sanitize_text_field(wp_unslash($_GET['tracking'] ?? ''));
++        $raw_code = sanitize_text_field(wp_unslash($_GET['tracking'] ?? ''));
++        $code = strtoupper($raw_code);
++        $valid_code = ($code === '' || preg_match('/^ELM-[0-9]{6}-[A-Z0-9]{7}$/', $code));
++        $blocked = ($raw_code !== '' && self::tracking_rate_limited());
+         ob_start(); ?>
+         <div class="elm-shipping-tracking" dir="rtl">
+           <form method="get">
+             <label for="elm-tracking">رقم التتبع</label>
+-            <input id="elm-tracking" name="tracking" value="<?php echo esc_attr($code); ?>" required>
++            <input id="elm-tracking" name="tracking" value="<?php echo esc_attr($raw_code); ?>" maxlength="40" autocomplete="off" required>
+             <button type="submit">تتبع الشحنة</button>
+           </form>
+-          <?php if ($code !== '') :
+-            $s = $wpdb->get_row($wpdb->prepare('SELECT id,tracking_code,destination_area,status,updated_at FROM ' . self::table('shipments') . ' WHERE tracking_code=%s', $code));
+-            if ($s) :
+-              $events = $wpdb->get_results($wpdb->prepare('SELECT new_status,created_at FROM ' . self::table('events') . ' WHERE shipment_id=%d ORDER BY id ASC', $s->id)); ?>
++          <?php if ($raw_code !== '') : ?>
++            <?php if ($blocked) : ?>
++              <p role="status">تم تجاوز عدد محاولات الاستعلام. يرجى الانتظار قليلاً ثم المحاولة لاحقاً.</p>
++            <?php elseif (!$valid_code) : ?>
++              <p role="status">رقم التتبع غير صحيح.</p>
++            <?php else :
++              $s = $wpdb->get_row($wpdb->prepare('SELECT tracking_code,status FROM ' . self::table('shipments') . ' WHERE tracking_code=%s', $code));
++              if ($s) : ?>
+               <section><h3>الشحنة <?php echo esc_html($s->tracking_code); ?></h3>
+-                <p>منطقة التسليم: <?php echo esc_html($s->destination_area); ?></p>
+                 <p>الحالة الحالية: <strong><?php echo esc_html(self::statuses()[$s->status] ?? $s->status); ?></strong></p>
+-                <h4>سجل حركة الشحنة</h4><ol>
+-                <?php foreach ($events as $ev) : ?>
+-                  <li><?php echo esc_html(self::statuses()[$ev->new_status] ?? $ev->new_status); ?> — <?php echo esc_html($ev->created_at); ?></li>
+-                <?php endforeach; ?>
+-                </ol></section>
+-            <?php else : ?><p>لم نعثر على شحنة بهذا الرقم.</p><?php endif; endif; ?>
++              </section>
++              <?php else : ?><p role="status">لم نعثر على شحنة بهذا الرقم.</p><?php endif; ?>
++            <?php endif; ?>
++          <?php endif; ?>
+         </div>
+         <?php return ob_get_clean();
+     }
