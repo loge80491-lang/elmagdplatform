@@ -26,8 +26,9 @@ on:
 permissions:
   contents: read
 
+# All events share one test database, so serialize runs across push/PR refs.
 concurrency:
-  group: mobility-postgres-integration-${{ github.ref }}
+  group: mobility-postgres-integration-test-database
   cancel-in-progress: false
 
 jobs:
@@ -94,8 +95,17 @@ jobs:
           )
           for migration in "${migrations[@]}"; do
             test -f "$migration"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
             sha256="$(sha256sum "$migration" | awk '{print $1}')"
+            existing_sha="$(psql "$DATABASE_URL" -Atqc "SELECT sha256 FROM elmagd_schema_migrations WHERE file_name = '$migration'")"
+            if [[ -n "$existing_sha" ]]; then
+              if [[ "$existing_sha" != "$sha256" ]]; then
+                echo "Migration checksum mismatch for $migration; refusing to continue." >&2
+                exit 1
+              fi
+              echo "Already applied with matching checksum: $migration"
+              continue
+            fi
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v sha256="$sha256" <<'SQL'
           INSERT INTO elmagd_schema_migrations(file_name,sha256)
           VALUES (:'file_name', :'sha256');
