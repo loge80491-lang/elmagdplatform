@@ -173,3 +173,14 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The pull-request validation run `52032147672` (run 306) also completed successfully on the watch-generation changes.
 - TAP results match the push run: 317/317 main tests passed; 308 release checks passed with 0 failures and 1 intentional skip. PostgreSQL migrations/release checks and API container build succeeded.
 - This is a second CI confirmation of the same source/test commit. Physical mobile-device and deployed staging acceptance remain outstanding.
+
+
+## Trip state authorization and captain reassignment location cleanup (2026-12-27)
+
+- API review confirmed trip status updates are conditional on authenticated actor role, ownership/assignment, and current state. Added HTTP integration assertions for customer attempts to advance or complete a trip, captain attempts to skip the pickup/start transition, and customer/captain cancellation attempts after a trip has entered `in_progress`.
+- Fixed stale captain-location exposure during captain cancellation/reassignment: the same conditional UPDATE that clears `captain_id` and returns the trip to `requested` now also clears `captain_lat`, `captain_lng`, and `captain_location_at`. This is necessary because the terminal-location trigger does not run when a trip is reassigned to a non-terminal `requested` state.
+- Added a PostgreSQL-backed HTTP integration assertion that first writes a captain location, performs captain cancellation/reassignment, and verifies all three location fields are NULL.
+- Commits: role/state integration tests `532e5e136006ec91a03c4b0f2b30bcea0e3be339`; server fix `b8d955af7331d80161ddc970ce685becc158e1e3`; reassignment test `f8b4fa85542ff3ef6a3adf019f6055a34ff40f67`.
+- Push CI run `52032427075` (run 312) completed successfully: main suite 317 passed, 0 failed, 0 cancelled; release-check suite 308 passed, 0 failed, 1 intentional skip; migrations/release checks and API container build succeeded.
+- Pull-request preflight run `52032436076` (run 158) has completed the live disposable PostgreSQL integration suite successfully; API container build is the remaining active step at this audit update.
+- No live Neon data, fare/commission settings, storage configuration, hosting, production deployment, merge, or migration 020 was changed.
