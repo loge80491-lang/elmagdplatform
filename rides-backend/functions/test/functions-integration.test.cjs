@@ -1,0 +1,80 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { initializeApp } = require("firebase/app");
+const { getAuth, connectAuthEmulator, createUserWithEmailAndPassword } = require("firebase/auth");
+const { getFunctions, connectFunctionsEmulator, httpsCallable } = require("firebase/functions");
+const { initializeApp: initializeAdminApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+
+const projectId = "demo-elmagd-rides";
+const adminApp = initializeAdminApp({ projectId }, "rides-integration-admin");
+const adminDb = getFirestore(adminApp);
+let serial = 0;
+
+async function makeActor(role) {
+  const app = initializeApp({ apiKey:"demo-key", authDomain:"localhost", projectId }, `actor-${role}-${++serial}`);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings:true });
+  const credential = await createUserWithEmailAndPassword(auth, `${role}-${serial}@example.test`, "TestPassword123!");
+  const functions = getFunctions(app, "us-central1");
+  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+  return { uid:credential.user.uid, call:(name,data)=>httpsCallable(functions,name)(data) };
+}
+const point = (lat,lng)=>({lat,lng});
+const id = prefix=>`${prefix}-${Date.now()}-${++serial}-integration`;
+
+test("callable integration: registration, atomic acceptance, GPS, lifecycle, fare and cancellation", async () => {
+  const customer = await makeActor("customer");
+  const captainA = await makeActor("captain");
+  const captainB = await makeActor("captain");
+  await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
+  await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
+
+  const tripId=id("trip");
+  const pickup=point(30.0444,31.2357), destination=point(30.0626,31.2497);
+  const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
+  assert.equal(created.data.tripId,tripId);
+  const repeated=await customer.call("createTrip",{pickup,destination,requestId:tripId});
+  assert.equal(repeated.data.tripId,tripId);
+
+  const acceptResults=await Promise.allSettled([
+    captainA.call("acceptTrip",{tripId,requestId:id("accept-a")}),
+    captainB.call("acceptTrip",{tripId,requestId:id("accept-b")})
+  ]);
+  assert.equal(acceptResults.filter(x=>x.status==="fulfilled").length,1,"exactly one captain must win atomic acceptance");
+  const assigned=acceptResults[0].status==="fulfilled"?captainA:captainB;
+  const other=assigned===captainA?captainB:captainA;
+  assert.equal((await adminDb.collection("trips").doc(tripId).get()).data().state,"accepted");
+
+  await customer.call("updateCustomerLocation",{tripId,location:point(30.045,31.236)});
+  await assigned.call("updateCaptainLocation",{tripId,location:point(30.046,31.237)});
+  await assert.rejects(other.call("updateCaptainLocation",{tripId,location:point(30.047,31.238)}));
+  const gps=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
+  assert.equal(gps.customer.lat,30.045);
+  assert.equal(gps.captain.lat,30.046);
+
+  const arriveId=id("arrive");
+  await assigned.call("advanceTrip",{tripId,nextState:"arrived",requestId:arriveId});
+  const repeatedAdvance=await assigned.call("advanceTrip",{tripId,nextState:"arrived",requestId:arriveId});
+  assert.equal(repeatedAdvance.data.repeated,true);
+  await assigned.call("advanceTrip",{tripId,nextState:"started",requestId:id("start")});
+  await customer.call("updateCustomerLocation",{tripId,location:point(30.05,31.24)});
+  await assert.rejects(customer.call("advanceTrip",{tripId,nextState:"cancelled",requestId:id("late-cancel")}));
+  await assigned.call("advanceTrip",{tripId,nextState:"finished",requestId:id("finish")});
+  const finished=(await adminDb.collection("trips").doc(tripId).get()).data();
+  assert.equal(finished.state,"finished");
+  assert.equal(finished.fare.tariffVersion,"DEV_ONLY");
+  assert.ok(finished.fare.total>=20);
+  assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
+
+  const cancelId=id("cancel-trip");
+  await customer.call("createTrip",{pickup,destination,requestId:cancelId});
+  await customer.call("advanceTrip",{tripId:cancelId,nextState:"cancelled",requestId:id("cancel")});
+  assert.equal((await adminDb.collection("trips").doc(cancelId).get()).data().state,"cancelled");
+  assert.equal((await adminDb.collection("tripLocations").doc(cancelId).get()).exists,false);
+
+  const captainRequest=await makeActor("new-captain");
+  const pending=await captainRequest.call("requestCaptainAccess",{displayName:"Pending Captain"});
+  assert.equal(pending.data.verificationStatus,"pending");
+  await assert.rejects(captainRequest.call("setCaptainAvailability",{availability:"online"}));
+});
