@@ -121,7 +121,7 @@ function loadRefreshTracking(context){
 }
 test('foreground resume requests a fresh GPS point and sends it for the active trip',async()=>{
   let requested=null,sent=0;
-  const context={locationTripId:'trip-foreground',locationSequence:4,lastLocationSent:Date.now(),pendingTripLocation:null,navigator:{onLine:true,geolocation:{getCurrentPosition(ok,fail,options){requested={ok,fail,options};}}},document:{visibilityState:'visible'},flushTripLocation:async()=>{sent++;},$:()=>({set textContent(value){void value;}})};
+  const context={locationTripId:'trip-foreground',locationWatchGeneration:7,locationSequence:4,lastLocationSent:Date.now(),pendingTripLocation:null,navigator:{onLine:true,geolocation:{getCurrentPosition(ok,fail,options){requested={ok,fail,options};}}},document:{visibilityState:'visible'},flushTripLocation:async()=>{sent++;},$:()=>({set textContent(value){void value;}})};
   loadRefreshTracking(context);
   await context.refreshTripLocation();
   assert.ok(requested);
@@ -136,32 +136,58 @@ test('foreground resume requests a fresh GPS point and sends it for the active t
 });
 test('foreground GPS refresh does nothing while hidden or offline',async()=>{
   let calls=0;
-  const context={locationTripId:'trip-hidden',locationSequence:0,navigator:{onLine:false,geolocation:{getCurrentPosition(){calls++;}}},document:{visibilityState:'hidden'},flushTripLocation:async()=>{},$:()=>({set textContent(value){void value;}})};
+  const context={locationTripId:'trip-hidden',locationWatchGeneration:0,locationSequence:0,navigator:{onLine:false,geolocation:{getCurrentPosition(){calls++;}}},document:{visibilityState:'hidden'},flushTripLocation:async()=>{},$:()=>({set textContent(value){void value;}})};
   loadRefreshTracking(context);
   await context.refreshTripLocation();
   assert.equal(calls,0);
 });
 
 function loadCaptainQueue(context){
-  const start=portal.indexOf('function queueCaptainLocation(tripId,pos){');
+  const start=portal.indexOf('function queueCaptainLocation(tripId,pos,generation){');
   const end=portal.indexOf('\nasync function refreshTripLocation',start);
   assert.ok(start>=0&&end>start,'captain location queue helper must be present');
   vm.runInNewContext(portal.slice(start,end)+';globalThis.queueCaptainLocation=queueCaptainLocation;',context);
 }
 test('late GPS callback from a previous trip cannot enqueue a point for the new trip',()=>{
-  const context={locationTripId:'trip-new',pendingTripLocation:{latitude:30.5,longitude:31.5,sequence:9},locationSequence:9,flushTripLocation:()=>{throw new Error('stale trip must not flush');}};
+  const context={locationTripId:'trip-new',locationWatchGeneration:5,pendingTripLocation:{latitude:30.5,longitude:31.5,sequence:9},locationSequence:9,flushTripLocation:()=>{throw new Error('stale trip must not flush');}};
   loadCaptainQueue(context);
-  context.queueCaptainLocation('trip-old',{coords:{latitude:29.9,longitude:30.9}});
+  context.queueCaptainLocation('trip-old',{coords:{latitude:29.9,longitude:30.9}},5);
   assert.equal(context.pendingTripLocation.latitude,30.5);
   assert.equal(context.pendingTripLocation.sequence,9);
   assert.equal(context.locationSequence,9);
 });
 test('GPS callback for the active trip queues the newest point',()=>{
   let flushes=0;
-  const context={locationTripId:'trip-current',pendingTripLocation:null,locationSequence:2,flushTripLocation:()=>{flushes++;return Promise.resolve();}};
+  const context={locationTripId:'trip-current',locationWatchGeneration:3,pendingTripLocation:null,locationSequence:2,flushTripLocation:()=>{flushes++;return Promise.resolve();}};
   loadCaptainQueue(context);
-  context.queueCaptainLocation('trip-current',{coords:{latitude:30.6,longitude:31.6}});
+  context.queueCaptainLocation('trip-current',{coords:{latitude:30.6,longitude:31.6}},3);
   assert.equal(context.pendingTripLocation.latitude,30.6);
   assert.equal(context.pendingTripLocation.sequence,3);
   assert.equal(flushes,1);
+});
+
+
+test('late callback from a stopped watch is ignored after restarting the same trip',()=>{
+  let flushes=0;
+  const context={locationTripId:'trip-same',locationWatchGeneration:12,pendingTripLocation:null,locationSequence:4,flushTripLocation:()=>{flushes++;return Promise.resolve();}};
+  loadCaptainQueue(context);
+  context.queueCaptainLocation('trip-same',{coords:{latitude:29.9,longitude:30.9}},11);
+  assert.equal(context.pendingTripLocation,null,'callback from the previous watch generation must be ignored');
+  assert.equal(flushes,0);
+  context.queueCaptainLocation('trip-same',{coords:{latitude:30.7,longitude:31.7}},12);
+  assert.equal(context.pendingTripLocation.latitude,30.7);
+  assert.equal(context.pendingTripLocation.sequence,5);
+  assert.equal(flushes,1);
+});
+
+test('late foreground GPS response is ignored after same-trip watch restart',async()=>{
+  let requested=null,flushes=0;
+  const context={locationTripId:'trip-resume',locationWatchGeneration:20,locationSequence:0,navigator:{onLine:true,geolocation:{getCurrentPosition(ok,fail,options){requested={ok,fail,options};}}},document:{visibilityState:'visible'},flushTripLocation:async()=>{flushes++;},$:()=>({set textContent(value){void value;}})};
+  loadRefreshTracking(context);
+  await context.refreshTripLocation();
+  context.locationWatchGeneration++;
+  requested.ok({coords:{latitude:30.8,longitude:31.8}});
+  await Promise.resolve();
+  assert.equal(context.pendingTripLocation,undefined);
+  assert.equal(flushes,0);
 });
