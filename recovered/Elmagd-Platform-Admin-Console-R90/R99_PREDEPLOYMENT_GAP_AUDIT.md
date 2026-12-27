@@ -184,3 +184,12 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Push CI run `52032427075` (run 312) completed successfully: main suite 317 passed, 0 failed, 0 cancelled; release-check suite 308 passed, 0 failed, 1 intentional skip; migrations/release checks and API container build succeeded.
 - Pull-request preflight run `52032436076` (run 158) has completed the live disposable PostgreSQL integration suite successfully; API container build is the remaining active step at this audit update.
 - No live Neon data, fare/commission settings, storage configuration, hosting, production deployment, merge, or migration 020 was changed.
+
+
+## Final preflight confirmation for lifecycle and reassignment changes (2026-12-27)
+
+- Pull-request preflight run `52032436076` (run 158) completed successfully, including the live disposable PostgreSQL 17 integration suite and API container build.
+- Preflight TAP results: 219/220 main checks passed with 0 failures (one intentional skip because the generic release-check invocation has no `TEST_DATABASE_URL`); separate disposable PostgreSQL integration suite passed 6/6 with 0 failures.
+- The live PostgreSQL API integration scenario containing the captain cancellation/reassignment and stale-coordinate assertions completed successfully as part of the integration suite.
+- The main branch CI run `52032427075` (run 312) also passed: 317/317 main tests and 308 release checks, 0 failures, 1 intentional skip; migration/release checks and API container build succeeded.
+- This is CI validation against disposable PostgreSQL only. It does not represent a deployed staging API or physical phone acceptance test.
