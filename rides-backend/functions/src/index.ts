@@ -2,15 +2,12 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getDatabase } from "firebase-admin/database";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { canTransition, type TripState } from "./trip-state";
 
 initializeApp();
 const db = getFirestore();
 const rtdb = getDatabase();
-type State = "requested" | "accepted" | "arrived" | "started" | "finished" | "cancelled";
-const next: Record<State, State[]> = {
-  requested: ["accepted", "cancelled"], accepted: ["arrived", "cancelled"],
-  arrived: ["started", "cancelled"], started: ["finished"], finished: [], cancelled: []
-};
+type State = TripState;
 const uid = (r: any) => {
   if (!r.auth?.uid) throw new HttpsError("unauthenticated", "تسجيل الدخول مطلوب");
   return r.auth.uid as string;
@@ -92,7 +89,7 @@ export const advanceTrip = onCall(async r=>{
         throw new HttpsError("already-exists","معرّف الطلب مستخدم");
       output={tripId,state,repeated:true}; return;
     }
-    if(!next[state].includes(nextState)) throw new HttpsError("failed-precondition","انتقال حالة غير مسموح");
+    if(!canTransition(state,nextState)) throw new HttpsError("failed-precondition","انتقال حالة غير مسموح");
     if(nextState!=="cancelled"&&d.captainId!==actor) throw new HttpsError("permission-denied","الإجراء للكابتن فقط");
     const patch:any={state:nextState};
     if(nextState==="arrived") patch.arrivedAt=FieldValue.serverTimestamp();
@@ -128,8 +125,50 @@ export const updateCaptainLocation = onCall(async r=>{
     throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
   if(!["accepted","arrived","started"].includes(d.state))
     throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
-  await rtdb.ref(`tripLocations/${tripId}`).set({
-    captainId, customerId:d.customerId, lat:location.lat, lng:location.lng, updatedAt:Date.now()
+  await rtdb.ref(`tripLocations/${tripId}`).update({
+    captainId, customerId:d.customerId,
+    captain:{lat:location.lat,lng:location.lng,updatedAt:Date.now()}
+  });
+  return {tripId,updated:true};
+});
+
+
+/** A captain may request access, but only a trusted administrator may verify or enable the account. */
+export const requestCaptainAccess = onCall(async r=>{
+  const captainId=uid(r), displayName=String(r.data?.displayName??"").trim();
+  if(displayName.length<2||displayName.length>100)
+    throw new HttpsError("invalid-argument","الاسم مطلوب وبطول صحيح");
+  const ref=db.collection("captains").doc(captainId);
+  let status="pending";
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(snap.exists){
+      const d=snap.data()!;
+      status=String(d.verificationStatus??"pending");
+      if(status==="verified") return;
+      tx.update(ref,{displayName,updatedAt:FieldValue.serverTimestamp()});
+    } else {
+      tx.create(ref,{displayName,role:"captain",verificationStatus:"pending",availability:"offline",createdAt:FieldValue.serverTimestamp()});
+    }
+  });
+  return {verificationStatus:status};
+});
+
+/** Customers publish only their own GPS while their trip is active. */
+export const updateCustomerLocation = onCall(async r=>{
+  const customerId=uid(r), {tripId,location}=r.data??{};
+  if(typeof tripId!=="string"||!pointOk(location))
+    throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
+  const trip=await db.collection("trips").doc(tripId).get();
+  if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+  const d=trip.data()!;
+  if(d.customerId!==customerId)
+    throw new HttpsError("permission-denied","الموقع متاح لصاحب الرحلة فقط");
+  if(!["accepted","arrived","started"].includes(d.state))
+    throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
+  await rtdb.ref(`tripLocations/${tripId}`).update({
+    customerId, captainId:d.captainId,
+    customer:{lat:location.lat,lng:location.lng,updatedAt:Date.now()}
   });
   return {tripId,updated:true};
 });
