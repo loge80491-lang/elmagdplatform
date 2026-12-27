@@ -22,6 +22,7 @@ test('captain availability read is authenticated, self-scoped, and applies the d
 
 test('portal restores a captain session presence state before rendering availability controls',()=>{
   const render=portal.slice(portal.indexOf('async function render()'),portal.indexOf('function stopCaptainLocationSharing'));
+  assert.ok(render.startsWith("async function render(){if(actor.kind==='captain'&&actor.state==='approved'&&!captainPresenceInitialized){"),'only approved captains should load their live availability');
   assert.ok(render.indexOf("api('/v1/captain/availability')")>=0);
   assert.ok(render.indexOf("api('/v1/captain/availability')")<render.indexOf('actions();'),'presence must be loaded before the button label is rendered');
   assert.match(render,/captainOnline=Boolean\(presence\.availability\?\.online\)/);
