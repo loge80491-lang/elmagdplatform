@@ -231,6 +231,34 @@ jobs:
             024_mobility_accept_serializes_captain_assignments.sql; do
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const { Pool } = require('pg');
+          const files = [
+            'schema.sql',
+            '002_atomic_workflows.sql','003_api_foundation.sql','004_operations_and_audit.sql',
+            '005_mobility_lifecycle.sql','006_marketplace_catalog.sql','007_mobility_location.sql',
+            '008_platform_projects.sql','009_append_only_audit.sql','010_actor_token_version.sql',
+            '011_trip_location_retention.sql','012_project_quotes.sql','013_shared_rate_limits.sql',
+            '014_mobility_captain_presence.sql','015_mobility_nearest_dispatch.sql','016_mobility_route_fares.sql',
+            '017_mobility_pickup_code.sql','018_mobility_cash_ratings.sql','019_mobility_cancellation_incidents.sql',
+            '021_mobility_accept_lock_order.sql','022_mobility_accept_requires_online_captain.sql',
+            '023_mobility_accept_requires_fresh_presence.sql','024_mobility_accept_serializes_captain_assignments.sql'
+          ];
+          (async () => {
+            const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+            try {
+              await pool.query(`CREATE TABLE IF NOT EXISTS elmagd_schema_migrations(
+                file_name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()
+              )`);
+              for (const file of files) {
+                const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+                await pool.query('INSERT INTO elmagd_schema_migrations(file_name,sha256) VALUES($1,$2)', [file, sha]);
+              }
+            } finally { await pool.end(); }
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
           node --test tests/postgres.integration.test.js
 
       - name: Build API container
