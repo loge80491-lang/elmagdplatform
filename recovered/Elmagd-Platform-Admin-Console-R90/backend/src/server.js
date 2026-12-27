@@ -245,7 +245,7 @@ async function route(req,res) {
       const pending=await pool.query(`SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested' ORDER BY created_at ASC`);
       for(const trip of pending.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[trip.id]);
     }else if(!online){
-      const released=await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE captain_id=$1 AND status='offered' RETURNING trip_id`,[a.sub]);
+      const released=await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE captain_id=$1 AND status='offered' AND EXISTS (SELECT 1 FROM mobility_captain_presence p WHERE p.captain_id=$1 AND p.is_online=false) RETURNING trip_id`,[a.sub]);
       for(const offer of released.rows) await pool.query('SELECT dispatch_mobility_trip($1)',[offer.trip_id]);
     }
     return json(res,200,{availability:q.rows[0]});
