@@ -7,6 +7,7 @@ const root=path.join(__dirname,'..');
 const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
 const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'015_mobility_nearest_dispatch.sql'),'utf8');
+const acceptance=fs.readFileSync(path.join(root,'023_mobility_accept_requires_fresh_presence.sql'),'utf8');
 
 test('trip creation requires valid pickup coordinates for proximity dispatch',()=>{
   assert.match(src,/valid_route_coordinates_required/);
@@ -55,4 +56,19 @@ test('admin-only endpoint returns fresh approved captain locations for operation
   const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
   assert.match(admin,/api\('\/v1\/admin\/mobility\/captains\/online'\)/);
   assert.match(admin,/google\.com\/maps\?q=/);
+});
+
+
+test('acceptance serializes trip then offer and rejects an expired or stale captain presence',()=>{
+  assert.match(acceptance,/WHERE id=p_trip_id AND captain_id IS NULL AND state='offered'\\s+FOR UPDATE/);
+  assert.match(acceptance,/WHERE trip_id=p_trip_id AND captain_id=p_captain_id\\s+AND status='offered' AND expires_at>now\\(\\)\\s+FOR UPDATE/);
+  assert.match(acceptance,/is_online=true\\s+AND last_seen_at>now\\(\\)-interval '90 seconds'/);
+  assert.match(acceptance,/captain_not_online/);
+});
+
+test('acceptance route wraps the database transition and pickup-code issuance in one transaction',()=>{
+  const accept=src.slice(src.indexOf("const accept=path.match"),src.indexOf("const tripOffer=path.match"));
+  assert.match(accept,/withTransaction\\(async c=>/);
+  assert.match(accept,/accept_mobility_trip/);
+  assert.match(accept,/pickup_code_hash/);
 });
