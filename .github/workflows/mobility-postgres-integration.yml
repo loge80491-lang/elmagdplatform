@@ -1,6 +1,7 @@
 name: Mobility PostgreSQL integration
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/src/**'
@@ -33,24 +34,9 @@ jobs:
   postgres-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: elmagd_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d elmagd_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     env:
-      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elmagd_test
-      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elmagd_test
-      PGSSLMODE: disable
+      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
       JWT_SECRET: isolated-postgres-integration-secret-0123456789
     steps:
       - name: Check out source
@@ -60,6 +46,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Require isolated Neon test secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${TEST_DATABASE_URL:-}" ]]; then
+            echo "TEST_DATABASE_URL secret is required for the isolated PostgreSQL integration workflow." >&2
+            exit 1
+          fi
 
       - name: Install backend dependency
         working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
@@ -100,10 +95,10 @@ jobs:
           for migration in "${migrations[@]}"; do
             test -f "$migration"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
-            checksum="$(sha256sum "$migration" | awk '{print $1}')"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v checksum="$checksum" <<'SQL'
+            sha256="$(sha256sum "$migration" | awk '{print $1}')"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v sha256="$sha256" <<'SQL'
           INSERT INTO elmagd_schema_migrations(file_name,sha256)
-          VALUES (:'file_name', :'checksum');
+          VALUES (:'file_name', :'sha256');
           SQL
           done
           if psql "$DATABASE_URL" -Atqc "SELECT 1 FROM elmagd_schema_migrations WHERE file_name='020_captain_documents.sql'" | grep -q 1; then
