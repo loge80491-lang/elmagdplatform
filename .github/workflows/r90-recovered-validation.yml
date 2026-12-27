@@ -83,7 +83,8 @@ jobs:
             021_mobility_accept_lock_order.sql \
             022_mobility_accept_requires_online_captain.sql \
             023_mobility_accept_requires_fresh_presence.sql \
-            024_mobility_accept_serializes_captain_assignments.sql \\\n            025_mobility_admin_suspension_guard.sql; do
+            024_mobility_accept_serializes_captain_assignments.sql \
+            025_mobility_admin_suspension_guard.sql; do
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
           node <<'NODE'
