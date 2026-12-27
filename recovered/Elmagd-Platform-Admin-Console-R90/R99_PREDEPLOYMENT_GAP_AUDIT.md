@@ -244,5 +244,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Added migration `022_mobility_accept_requires_online_captain.sql`: after locking the trip and offer in the established order, acceptance now requires the captain presence row to remain online. This preserves the lock-order rule from migration 021 and closes the offline/acceptance race.
 - Added a disposable-PostgreSQL integration test that creates a valid live offer, flips the captain offline without yet expiring the offer, and verifies acceptance fails with `captain_not_online` without assigning the trip.
 - Migration, runner, and regression test commits: `127f44371044261374084598ad67cfec7bdb99cf`, `8bb626c69c236fe00c30604687a65b32b8d72666`, `78ecba01fa339a0ccab3d3937e408d8540b7f2ad`, `3867738c771598fa0f01176b044d0360442536c2`.
-- CI verification is pending for migration 022 and the new offline-acceptance test. Do not treat them as passed until the disposable PostgreSQL workflow succeeds.
+- Verified by push CI run `52033437758` (run 343): disposable PostgreSQL applied migration 022 and the offline-acceptance regression passed. See the CI verification section below.
 - No Neon migration, production change, fare/commission modification, storage provisioning, or deployment was performed.
+
+## CI verification: offline captain cannot accept after switching availability off (2026-12-27)
+
+- Push validation run `52033437758` (run 343) completed successfully.
+- Disposable PostgreSQL applied `022_mobility_accept_requires_online_captain.sql`; the new offline-captain acceptance integration test passed, confirming that an outstanding offer cannot be accepted after the captain's online flag is false.
+- Main suite: 321 passed, 0 failed, 0 skipped. Separate release-check invocation: 308 passed, 0 failed, 1 intentional skip because it had no `TEST_DATABASE_URL`; the dedicated PostgreSQL integration suite ran in the database job.
+- PostgreSQL migration/release checks and API container build all succeeded.
+- This is automated disposable-CI evidence only. Migration 022 has not been applied to Neon, and no live deployment, physical device test, storage setup, or production operation was performed.
