@@ -28,6 +28,10 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const assignedCaptain=env.authenticatedContext("captain-1").firestore();
   const verified=env.authenticatedContext("captain-verified").firestore();
   const pending=env.authenticatedContext("captain-pending").firestore();
+  await assertSucceeds(setDoc(doc(customer,"users","customer-1"),{displayName:"Test Customer",role:"customer",createdAt:new Date()}));
+  await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
+  await assertFails(setDoc(doc(customer,"captains","customer-1"),{displayName:"Self approved",verificationStatus:"verified"}));
+  await assertFails(updateDoc(doc(customer,"users","customer-1"),{role:"captain"}));
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
   await assertFails(updateDoc(doc(customer,"trips","owned"),{state:"finished"}));
