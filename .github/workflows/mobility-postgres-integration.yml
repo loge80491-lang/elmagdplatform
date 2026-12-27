@@ -102,6 +102,7 @@ jobs:
             test -f "$migration"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
             sha256="$(sha256sum "$migration" | awk '{print $1}')"
+            # Keep psql variable interpolation on stdin; do not put shell comments inside the SQL heredoc.
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v sha256="$sha256" <<'SQL'
           INSERT INTO elmagd_schema_migrations(file_name,sha256)
           VALUES (:'file_name', :'sha256');
