@@ -25,7 +25,7 @@
      public static function menu() {
          add_menu_page('المجد للشحن', 'المجد للشحن', 'manage_options', 'elm-shipping', array(__CLASS__, 'dashboard'), 'dashicons-location-alt', 26);
          add_submenu_page('elm-shipping', 'إدارة المناديب', 'المناديب', 'manage_options', 'elm-shipping-couriers', array(__CLASS__, 'couriers_page'));
-@@ -305,30 +323,36 @@
+@@ -305,30 +323,39 @@
          $courier_id = absint($_POST['courier_id'] ?? 0);
          global $wpdb;
          $shipments = self::table('shipments');
@@ -37,8 +37,11 @@
 +        if (!$shipment) { $wpdb->query('ROLLBACK'); wp_die('الشحنة غير موجودة.'); }
 +        if (in_array((string) $shipment->status, array('delivered', 'returned'), true)) { $wpdb->query('ROLLBACK'); wp_die('لا يمكن تغيير المندوب لشحنة نهائية.'); }
 +        if (in_array((string) $shipment->status, array('with_courier', 'out_for_delivery'), true) && (int) $shipment->assigned_courier_id !== $courier_id) {
-+            $wpdb->query('ROLLBACK');
-+            wp_die('لا يمكن تغيير أو إلغاء المندوب أثناء وجود الشحنة معه أو أثناء التوصيل؛ سجّل تعذر التسليم أولًا.');
++            $current_courier_active = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . $couriers . ' WHERE id=%d AND active=1 FOR UPDATE', (int) $shipment->assigned_courier_id));
++            if ($current_courier_active || !$courier_id) {
++                $wpdb->query('ROLLBACK');
++                wp_die('لا يمكن تغيير أو إلغاء مندوب نشط أثناء وجود الشحنة معه أو أثناء التوصيل؛ إذا توقف المندوب، أسندها إلى مندوب نشط بديل.');
++            }
 +        }
          $courier_name = '';
          $courier_phone = '';
@@ -72,7 +75,7 @@
                  $wpdb->query('ROLLBACK');
                  wp_die('تعذر تسجيل حدث الإسناد؛ تم التراجع عن التعديل بالكامل.');
              }
-@@ -391,15 +415,24 @@
+@@ -391,15 +418,24 @@
      public static function change_status() {
          if (!current_user_can('manage_options')) { wp_die('غير مصرح لك.'); }
          $id = absint($_POST['shipment_id'] ?? 0);
@@ -101,6 +104,3 @@
          $updated = $wpdb->update($table, array('status' => $new, 'updated_at' => current_time('mysql')), array('id' => $id));
          if ($updated === false) { $wpdb->query('ROLLBACK'); wp_die('تعذر تحديث حالة الشحنة.'); }
          if (!self::event($id, $old, $new, sanitize_textarea_field(wp_unslash($_POST['note'] ?? '')))) {
-             $wpdb->query('ROLLBACK');
-             wp_die('تعذر تسجيل الحركة؛ تم التراجع عن تغيير الحالة بالكامل.');
-         }
