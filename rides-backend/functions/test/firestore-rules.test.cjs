@@ -9,8 +9,7 @@ let env;
 test.before(async()=>{
   env = await initializeTestEnvironment({
     projectId: "demo-elmagd-rides",
-    firestore: { rules: fs.readFileSync(path.join(__dirname,"../../firestore.rules"),"utf8") },
-    database: { rules: fs.readFileSync(path.join(__dirname,"../../database.rules.json"),"utf8") }
+    firestore: { rules: fs.readFileSync(path.join(__dirname,"../../firestore.rules"),"utf8") }
   });
 });
 test("Firestore rules enforce participant privacy and server-only trip writes", async () => {
