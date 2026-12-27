@@ -220,3 +220,11 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Main suite: 319 passed, 0 failed, 0 skipped. Separate release-check invocation: 308 passed, 0 failed, 1 intentional skip because that invocation has no `TEST_DATABASE_URL`; the PostgreSQL integration suite ran in the dedicated disposable-database job.
 - PostgreSQL migration/release checks and API container build completed successfully.
 - This verifies the SQL migration and automated integration behavior on disposable CI PostgreSQL. It does not apply migration 020/021 to Neon, provision private storage, or constitute live staging/mobile acceptance.
+
+## Customer cancellation versus concurrent captain acceptance (2026-12-27)
+
+- Added a disposable-PostgreSQL concurrency regression that holds the trip row lock for customer cancellation while a second database session attempts captain acceptance.
+- The test commits cancellation and closes the pending offer before allowing acceptance to continue; acceptance must then fail with `trip_unavailable`, and the persisted trip must remain cancelled with no assigned captain and a declined offer.
+- Test commit: `8cd8b62cdb3a610a6f501163e79252d4789d46c0`.
+- Push CI run `52033227095` (run 334) is queued; do not claim this new race test passed until the PostgreSQL job completes.
+- Test uses disposable CI PostgreSQL and leaves production/Neon, fares, commissions, storage, hosting, and deployment untouched.
