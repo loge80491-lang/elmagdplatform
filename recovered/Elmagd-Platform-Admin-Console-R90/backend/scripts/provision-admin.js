@@ -11,7 +11,7 @@ const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl,max:1,connect
 const displayName=String(process.env.ADMIN_DISPLAY_NAME).trim();
 const email=String(process.env.ADMIN_EMAIL).trim().toLowerCase();
 if(displayName.length<2||displayName.length>120){console.error('ADMIN_DISPLAY_NAME must be 2 to 120 characters');process.exit(1);}
-if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){console.error('ADMIN_EMAIL must be a valid email address');process.exit(1);}
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){console.error('ADMIN_EMAIL must be a valid email address');process.exit(1);}
 (async()=>{try{
   const password_hash=await hashPassword(process.env.ADMIN_PASSWORD);
   const q=await pool.query(`INSERT INTO actors(kind,display_name,email,state,password_hash) VALUES('admin',$1,$2,'approved',$3) ON CONFLICT(kind,email) DO NOTHING RETURNING id,kind,display_name,email,state`,[displayName,email,password_hash]);
