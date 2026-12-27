@@ -25,7 +25,7 @@ test('captain trip tracking retains the latest point and retries after reconnect
   assert.match(portal,/if\(!locationTripId\|\|!pendingTripLocation\|\|locationSendInFlight\|\|!navigator\.onLine\)return/);
   assert.match(portal,/locationRetryTimer=setInterval\(\(\)=>\{if\(pendingTripLocation\)/);
   assert.match(portal,/pendingTripLocation\?\.sequence===point\.sequence/);
-  assert.match(portal,/locationSendInFlight=false\}finally/);
+  assert.match(portal,/finally\{locationSendInFlight=false\}/);
   assert.match(portal,/سيعاد الإرسال تلقائياً عند عودة الاتصال/);
 });
 test('captain trip tracking clears pending retries when sharing stops or the trip ends',()=>{
