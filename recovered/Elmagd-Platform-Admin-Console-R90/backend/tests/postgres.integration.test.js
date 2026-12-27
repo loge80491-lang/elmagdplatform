@@ -11,7 +11,7 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
   await t.test('all schema migrations are recorded and critical objects exist',async()=>{
     const q=await pool.query(`SELECT file_name FROM elmagd_schema_migrations ORDER BY file_name`);
     const names=q.rows.map(x=>x.file_name);
-    for(const f of ['schema.sql','002_atomic_workflows.sql','003_api_foundation.sql','004_operations_and_audit.sql','005_mobility_lifecycle.sql','006_marketplace_catalog.sql','007_mobility_location.sql','008_platform_projects.sql','009_append_only_audit.sql','010_actor_token_version.sql','011_trip_location_retention.sql','012_project_quotes.sql','013_shared_rate_limits.sql','014_mobility_captain_presence.sql','015_mobility_nearest_dispatch.sql','016_mobility_route_fares.sql','017_mobility_pickup_code.sql','018_mobility_cash_ratings.sql','019_mobility_cancellation_incidents.sql','020_captain_documents.sql','021_mobility_accept_lock_order.sql','022_mobility_accept_requires_online_captain.sql'])assert.ok(names.includes(f),`missing migration ${f}`);
+    for(const f of ['schema.sql','002_atomic_workflows.sql','003_api_foundation.sql','004_operations_and_audit.sql','005_mobility_lifecycle.sql','006_marketplace_catalog.sql','007_mobility_location.sql','008_platform_projects.sql','009_append_only_audit.sql','010_actor_token_version.sql','011_trip_location_retention.sql','012_project_quotes.sql','013_shared_rate_limits.sql','014_mobility_captain_presence.sql','015_mobility_nearest_dispatch.sql','016_mobility_route_fares.sql','017_mobility_pickup_code.sql','018_mobility_cash_ratings.sql','019_mobility_cancellation_incidents.sql','020_captain_documents.sql','021_mobility_accept_lock_order.sql','022_mobility_accept_requires_online_captain.sql','023_mobility_accept_requires_fresh_presence.sql'])assert.ok(names.includes(f),`missing migration ${f}`);
     const objects=await pool.query(`SELECT to_regclass('public.actors') actors,to_regclass('public.mobility_trips') trips,to_regclass('public.marketplace_products') products,to_regclass('public.commission_ledger') ledger,to_regprocedure('public.accept_mobility_trip(uuid,uuid)') accept_fn,to_regprocedure('public.dispatch_mobility_trip(uuid)') dispatch_fn,to_regclass('public.mobility_trip_offers') offers,to_regprocedure('public.accrue_service_commission(text,uuid)') commission_fn`);
     for(const [k,v] of Object.entries(objects.rows[0]))assert.ok(v,`missing database object ${k}`);
   });
@@ -173,6 +173,32 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       assert.equal(final.rows[0].state,'offered');
       assert.equal(final.rows[0].captain_id,null);
       assert.equal(final.rows[0].status,'offered','the offline gate must reject acceptance even before the availability handler expires the offer');
+    }finally{
+      if(tripId)await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
+      if(tripId)await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
+      await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=$1`,[captainId]);
+      await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,captainId]]);
+    }
+  });
+  await t.test('stale captain heartbeat cannot accept a still-open offer',async()=>{
+    const suffix=crypto.randomUUID();
+    const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Stale-accept customer ${suffix}`]);
+    const captain=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved') RETURNING id`,[`Stale-accept captain ${suffix}`]);
+    const customerId=customer.rows[0].id,captainId=captain.rows[0].id;
+    let tripId=null;
+    try{
+      await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now()-interval '2 minutes')`,[captainId]);
+      const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination,state) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb,'offered') RETURNING id`,[customerId]);
+      tripId=trip.rows[0].id;
+      await pool.query(`INSERT INTO mobility_trip_offers(trip_id,captain_id,distance_meters,status,offered_at,expires_at) VALUES($1,$2,10,'offered',now(),now()+interval '1 minute')`,[tripId,captainId]);
+      await assert.rejects(
+        ()=>pool.query(`SELECT (accept_mobility_trip($1,$2)).state`,[tripId,captainId]),
+        error=>error.message==='captain_not_online'
+      );
+      const final=await pool.query(`SELECT t.state,t.captain_id,o.status FROM mobility_trips t JOIN mobility_trip_offers o ON o.trip_id=t.id WHERE t.id=$1`,[tripId]);
+      assert.equal(final.rows[0].state,'offered');
+      assert.equal(final.rows[0].captain_id,null);
+      assert.equal(final.rows[0].status,'offered');
     }finally{
       if(tripId)await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
       if(tripId)await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
