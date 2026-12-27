@@ -1,0 +1,43 @@
+--- a/includes/class-elm-shipping.php
++++ b/includes/class-elm-shipping.php
+@@ -388,6 +388,19 @@
+         exit;
+     }
+ 
++    /** Explicit shipment state machine; unknown or skipped transitions are rejected. */
++    private static function allowed_status_transitions() {
++        return array(
++            'new' => array('picked_up', 'failed'),
++            'picked_up' => array('with_courier', 'failed'),
++            'with_courier' => array('out_for_delivery', 'failed', 'returned'),
++            'out_for_delivery' => array('delivered', 'failed'),
++            'failed' => array('with_courier', 'out_for_delivery', 'returned'),
++            'delivered' => array('returned'),
++            'returned' => array(),
++        );
++    }
++
+     public static function change_status() {
+         if (!current_user_can('manage_options')) { wp_die('غير مصرح لك.'); }
+         $id = absint($_POST['shipment_id'] ?? 0);
+@@ -396,12 +409,16 @@
+         if (!$id || !isset(self::statuses()[$new])) { wp_die('بيانات الحالة غير صحيحة.'); }
+         global $wpdb;
+         $table = self::table('shipments');
+-        $old = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table WHERE id=%d", $id));
+-        if ($old === null) { wp_die('الشحنة غير موجودة.'); }
+-        if ($old === 'delivered' && $new !== 'returned') { wp_die('لا يمكن تغيير حالة شحنة تم تسليمها إلا إلى مرتجع.'); }
+         if ($wpdb->query('START TRANSACTION') === false) { wp_die('تعذر بدء معاملة قاعدة البيانات؛ لم يتم تغيير الحالة.'); }
++        $old = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table WHERE id=%d FOR UPDATE", $id));
++        if ($old === null) { $wpdb->query('ROLLBACK'); wp_die('الشحنة غير موجودة.'); }
++        $allowed = self::allowed_status_transitions();
++        if (!isset($allowed[$old]) || !in_array($new, $allowed[$old], true)) {
++            $wpdb->query('ROLLBACK');
++            wp_die('انتقال حالة الشحنة غير مسموح. راجع الحالة الحالية ومسار الشحنة.');
++        }
+         $updated = $wpdb->update($table, array('status' => $new, 'updated_at' => current_time('mysql')), array('id' => $id));
+-        if ($updated === false) { $wpdb->query('ROLLBACK'); wp_die('تعذر تحديث حالة الشحنة.'); }
++        if ($updated === false || $updated === 0) { $wpdb->query('ROLLBACK'); wp_die('تعذر تحديث حالة الشحنة.'); }
+         if (!self::event($id, $old, $new, sanitize_textarea_field(wp_unslash($_POST['note'] ?? '')))) {
+             $wpdb->query('ROLLBACK');
+             wp_die('تعذر تسجيل الحركة؛ تم التراجع عن تغيير الحالة بالكامل.');
