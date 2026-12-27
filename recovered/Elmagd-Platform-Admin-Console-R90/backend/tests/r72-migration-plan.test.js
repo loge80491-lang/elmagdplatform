@@ -25,7 +25,8 @@ test('migration plan runs without DATABASE_URL and does not connect to PostgreSQ
   assert.match(result.stdout, /023_mobility_accept_requires_fresh_presence\.sql/);
   assert.match(result.stdout, /024_mobility_accept_serializes_captain_assignments\.sql/);
   assert.match(result.stdout, /025_mobility_admin_suspension_guard\.sql/);
-  assert.match(result.stdout, /Total: 25 migrations\. No changes were made\./);
+  assert.doesNotMatch(result.stdout, /020_captain_documents\.sql/);
+  assert.match(result.stdout, /Total: 24 migrations\. No changes were made\./);
 });
 
 test('captain document migration is excluded by default and requires verified storage opt-in', () => {
@@ -35,7 +36,7 @@ test('captain document migration is excluded by default and requires verified st
     encoding: 'utf8'
   });
   assert.equal(defaultPlan.status, 0, defaultPlan.stderr);
-  assert.doesNotMatch(defaultPlan.stdout, /020_captain_documents\\.sql/);
+  assert.doesNotMatch(defaultPlan.stdout, /020_captain_documents\.sql/);
 
   const blocked = spawnSync(process.execPath, ['scripts/migrate.js', '--plan'], {
     cwd: path.join(root, 'backend'),
@@ -51,8 +52,8 @@ test('captain document migration is excluded by default and requires verified st
     encoding: 'utf8'
   });
   assert.equal(enabled.status, 0, enabled.stderr);
-  assert.match(enabled.stdout, /020_captain_documents\\.sql/);
-  assert.match(enabled.stdout, /Total: 25 migrations\\. No changes were made\\./);
+  assert.match(enabled.stdout, /020_captain_documents\.sql/);
+  assert.match(enabled.stdout, /Total: 25 migrations\. No changes were made\./);
 });
 
 test('migration planning is exposed as an npm script and documented as read-only', () => {
