@@ -457,16 +457,16 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
     const customerId=customer.rows[0].id,captainId=captain.rows[0].id;
     let tripId=null,first,second;
     try{
-      const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,captain_id,pickup,destination,state,accepted_at,pickup_code_hash,pickup_code_ciphertext,pickup_code_iv,pickup_code_tag,pickup_code_expires_at) VALUES($1,$2,'{}'::jsonb,'{}'::jsonb,'accepted',now(),'test-hash','dGVzdA==','dGVzdGl2','dGVzdGFn',now()+interval '30 minutes') RETURNING id`,[customerId,captainId]);
+      const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,captain_id,pickup,destination,state,accepted_at,captain_lat,captain_lng,captain_location_at,pickup_code_hash,pickup_code_ciphertext,pickup_code_iv,pickup_code_tag,pickup_code_expires_at) VALUES($1,$2,'{}'::jsonb,'{}'::jsonb,'accepted',now(),30.0445,31.2358,now(),'test-hash','dGVzdA==','dGVzdGl2','dGVzdGFn',now()+interval '30 minutes') RETURNING id`,[customerId,captainId]);
       tripId=trip.rows[0].id;
       await pool.query(`INSERT INTO mobility_trip_offers(trip_id,captain_id,distance_meters,status,expires_at,responded_at) VALUES($1,$2,10,'accepted',now()+interval '30 seconds',now())`,[tripId,captainId]);
       first=await pool.connect();second=await pool.connect();
       await first.query('BEGIN');
       await first.query('SELECT id FROM mobility_trips WHERE id=$1 FOR UPDATE',[tripId]);
       await second.query('BEGIN');
-      const duplicate=second.query(`UPDATE mobility_trips SET state='cancelled',cancelled_by=$2,cancellation_reason='duplicate cancellation race',cancelled_at=now(),pickup_code_hash=NULL,pickup_code_ciphertext=NULL,pickup_code_iv=NULL,pickup_code_tag=NULL,pickup_code_expires_at=NULL,updated_at=now() WHERE id=$1 AND customer_id=$2 AND state IN ('requested','offered','accepted','arriving') RETURNING id`,[tripId,customerId]);
+      const duplicate=second.query(`UPDATE mobility_trips SET state='cancelled',cancelled_by=$2,cancellation_reason='duplicate cancellation race',cancelled_at=now(),captain_lat=NULL,captain_lng=NULL,captain_location_at=NULL,pickup_code_hash=NULL,pickup_code_ciphertext=NULL,pickup_code_iv=NULL,pickup_code_tag=NULL,pickup_code_expires_at=NULL,updated_at=now() WHERE id=$1 AND customer_id=$2 AND state IN ('requested','offered','accepted','arriving') RETURNING id`,[tripId,customerId]);
       await new Promise(resolve=>setTimeout(resolve,75));
-      const cancelled=await first.query(`UPDATE mobility_trips SET state='cancelled',cancelled_by=$2,cancellation_reason='first cancellation wins',cancelled_at=now(),pickup_code_hash=NULL,pickup_code_ciphertext=NULL,pickup_code_iv=NULL,pickup_code_tag=NULL,pickup_code_expires_at=NULL,updated_at=now() WHERE id=$1 AND customer_id=$2 AND state IN ('requested','offered','accepted','arriving') RETURNING id`,[tripId,customerId]);
+      const cancelled=await first.query(`UPDATE mobility_trips SET state='cancelled',cancelled_by=$2,cancellation_reason='first cancellation wins',cancelled_at=now(),captain_lat=NULL,captain_lng=NULL,captain_location_at=NULL,pickup_code_hash=NULL,pickup_code_ciphertext=NULL,pickup_code_iv=NULL,pickup_code_tag=NULL,pickup_code_expires_at=NULL,updated_at=now() WHERE id=$1 AND customer_id=$2 AND state IN ('requested','offered','accepted','arriving') RETURNING id`,[tripId,customerId]);
       assert.equal(cancelled.rowCount,1);
       await first.query(`UPDATE mobility_trip_offers SET status='declined',responded_at=now() WHERE trip_id=$1 AND status IN ('offered','accepted')`,[tripId]);
       await first.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('mobility',$1,$2,'trip.cancelled',$3)`,[tripId,customerId,JSON.stringify({reason:'first cancellation wins',reassigned:false})]);
@@ -474,9 +474,12 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       const duplicateResult=await duplicate;
       assert.equal(duplicateResult.rowCount,0,'the second cancellation must not mutate an already-cancelled trip');
       await second.query('COMMIT');second.release();second=null;
-      const final=await pool.query(`SELECT t.state,t.captain_id,t.pickup_code_hash,t.pickup_code_ciphertext,t.pickup_code_iv,t.pickup_code_tag,t.pickup_code_expires_at,o.status,(SELECT count(*) FROM service_events e WHERE e.service_code='mobility' AND e.record_id=t.id AND e.event_type='trip.cancelled') AS cancellation_events FROM mobility_trips t JOIN mobility_trip_offers o ON o.trip_id=t.id WHERE t.id=$1`,[tripId]);
+      const final=await pool.query(`SELECT t.state,t.captain_id,t.captain_lat,t.captain_lng,t.captain_location_at,t.pickup_code_hash,t.pickup_code_ciphertext,t.pickup_code_iv,t.pickup_code_tag,t.pickup_code_expires_at,o.status,(SELECT count(*) FROM service_events e WHERE e.service_code='mobility' AND e.record_id=t.id AND e.event_type='trip.cancelled') AS cancellation_events FROM mobility_trips t JOIN mobility_trip_offers o ON o.trip_id=t.id WHERE t.id=$1`,[tripId]);
       assert.equal(final.rows[0].state,'cancelled');
       assert.equal(final.rows[0].captain_id,captainId,'historical captain assignment remains available for audit');
+      assert.equal(final.rows[0].captain_lat,null,'customer cancellation clears live captain latitude');
+      assert.equal(final.rows[0].captain_lng,null,'customer cancellation clears live captain longitude');
+      assert.equal(final.rows[0].captain_location_at,null,'customer cancellation clears live location timestamp');
       for(const field of ['pickup_code_hash','pickup_code_ciphertext','pickup_code_iv','pickup_code_tag','pickup_code_expires_at'])assert.equal(final.rows[0][field],null,`cancellation clears ${field}`);
       assert.equal(final.rows[0].status,'declined');
       assert.equal(Number(final.rows[0].cancellation_events),1,'only the winning cancellation emits an event');
