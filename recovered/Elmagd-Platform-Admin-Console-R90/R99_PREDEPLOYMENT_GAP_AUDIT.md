@@ -193,3 +193,12 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The live PostgreSQL API integration scenario containing the captain cancellation/reassignment and stale-coordinate assertions completed successfully as part of the integration suite.
 - The main branch CI run `52032427075` (run 312) also passed: 317/317 main tests and 308 release checks, 0 failures, 1 intentional skip; migration/release checks and API container build succeeded.
 - This is CI validation against disposable PostgreSQL only. It does not represent a deployed staging API or physical phone acceptance test.
+
+## Single-captain concurrent offer exclusivity (2026-12-27)
+
+- Added a disposable-PostgreSQL regression test with one eligible captain and two requested trips.
+- The test holds the captain-presence row lock during the first dispatch and verifies a concurrent second dispatch cannot allocate the same captain; after the first transaction commits, the second trip remains blocked while the first offer is live.
+- The test then simulates rejection of the first offer and verifies the captain becomes eligible for the second trip, with exactly one live offer remaining.
+- Test commit: `fa61a85e6de92cb5f7dfffb6468b9caa68cdebec`.
+- CI status for this commit has not yet been confirmed. Treat the regression as committed but unverified until the matching GitHub Actions run completes.
+- This is a test-only change. No Neon data, fare/commission settings, hosting, migration 020, or production state was changed.
