@@ -46,3 +46,8 @@ test('restore consumes the same private snapshot whose checksum and archive were
   assert.doesNotMatch(restore, /cat \"\$file\" \| docker compose exec/);
   assert.match(restore, /cleanup_restore\(\)/);
 });
+
+test('verified restore snapshot is made read-only before archive inspection', () => {
+  assert.ok(restore.indexOf('chmod 400 "$restore_snapshot"') > restore.indexOf('printf'));
+  assert.ok(restore.indexOf('chmod 400 "$restore_snapshot"') < restore.indexOf('verify-backup.sh'));
+});
