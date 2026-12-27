@@ -1,16 +1,18 @@
 name: Elmagd Rides CI
 on:
   pull_request:
+    branches: [main]
     paths:
       - "rides-backend/**"
       - "rides-frontend/**"
       - ".github/workflows/rides-ci.yml"
   push:
-    branches: ["feat/elmagd-rides-firebase"]
+    branches: ["main", "feat/elmagd-rides-firebase"]
     paths:
       - "rides-backend/**"
       - "rides-frontend/**"
       - ".github/workflows/rides-ci.yml"
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
