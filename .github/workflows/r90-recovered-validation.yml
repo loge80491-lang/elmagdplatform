@@ -8,6 +8,7 @@ name: R90 recovered source validation
 # Keep downstream integration checks on the newly issued customer session.
 # Include actionable API error-code diagnostics for account-state regression.
 # Validate explicit enum casts in administrative account-state SQL.
+# Align all account-state and captain-approval guards with enum-cast SQL.
 on:
   push:
     branches:
