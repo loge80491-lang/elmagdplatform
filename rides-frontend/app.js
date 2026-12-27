@@ -35,6 +35,7 @@ function initRequestMap(){
   else requestMarkers[key]=L.marker([p.lat,p.lng]).addTo(requestMap).bindPopup(key==="pickup"?"نقطة الانطلاق":"الوجهة");
  });
 }
+$("pickPickup").onclick=()=>{selectionMode="pickup";msg("selectionStatus","الاختيار الحالي: نقطة الانطلاق — اضغط على الخريطة.");};
 $("pickDestination").onclick=()=>{selectionMode="destination";msg("selectionStatus","الاختيار الحالي: الوجهة — اضغط على الخريطة.");};
 
 $("authForm").addEventListener("submit",async e=>{
