@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10213b"><title>المجد للرحلات</title><link rel="stylesheet" href="./styles.css"></head>
+<body>
+<header><div class="brand">المجد <span>للرحلات</span></div><div id="identity" class="muted">خدمة الرحلات</div></header>
+<main>
+<section id="auth" class="panel">
+<h1>ابدأ رحلتك مع المجد</h1><p class="muted">سجّل الدخول أو أنشئ حسابًا جديدًا.</p>
+<form id="authForm">
+<label>الاسم عند إنشاء الحساب<input id="displayName" autocomplete="name" placeholder="الاسم الكامل"></label>
+<label>البريد الإلكتروني<input id="email" type="email" required autocomplete="email"></label>
+<label>كلمة المرور<input id="password" type="password" required minlength="8" autocomplete="current-password"></label>
+<label>نوع الحساب<select id="role"><option value="customer">عميل</option><option value="captain">كابتن (يحتاج اعتماد الإدارة)</option></select></label>
+<div class="actions"><button type="submit">دخول / إنشاء حساب</button></div>
+</form><p id="authMessage" role="status"></p>
+</section>
+<section id="app" class="hidden">
+<div class="toolbar"><div><h1 id="welcome">مرحبًا</h1><p id="accountState" class="muted"></p></div><button id="signOut" class="secondary">تسجيل الخروج</button></div>
+<section id="customerBox" class="panel hidden">
+<h2>طلب رحلة</h2><p class="muted">حدد موقع الانطلاق والوجهة. يلزم السماح بمشاركة الموقع أثناء الرحلة.</p>
+<div class="actions"><button id="useMyLocation" class="secondary">تحديد موقعي الحالي</button><span id="pickupStatus" class="muted">لم يتم تحديد الموقع</span></div>
+<div class="grid"><label>خط العرض للوجهة<input id="destLat" type="number" step="any" placeholder="مثال: 30.0444"></label><label>خط الطول للوجهة<input id="destLng" type="number" step="any" placeholder="مثال: 31.2357"></label></div>
+<button id="requestTrip">اطلب رحلة</button>
+<div id="customerTrip" class="trip hidden"></div>
+</section>
+<section id="captainBox" class="panel hidden">
+<h2>لوحة الكابتن</h2><p id="captainStatus" class="muted"></p>
+<h3>الرحلات المتاحة</h3><div id="availableTrips" class="stack"></div>
+<div id="captainTrip" class="trip hidden"></div>
+</section>
+<section class="panel"><h2>المتابعة المباشرة</h2><p id="liveStatus" class="muted">لا توجد رحلة نشطة.</p><div id="locations" class="locations"></div></section>
+</section>
+</main><footer>المجد للرحلات · لا تبدأ الرحلات الفعلية قبل اعتماد التشغيل والتعريفة.</footer>
+<script type="module" src="./app.js"></script>
+</body></html>
