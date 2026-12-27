@@ -2,7 +2,7 @@
   "rules": {
     "tripLocations": {
       "$tripId": {
-        ".read": "auth != null && root.child('tripLocations').child($tripId).child('captainId').val() == auth.uid",
+        ".read": "auth != null && (data.child('customerId').val() == auth.uid || data.child('captainId').val() == auth.uid)",
         ".write": false
       }
     },
