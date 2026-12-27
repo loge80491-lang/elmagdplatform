@@ -5,6 +5,7 @@ name: R90 recovered source validation
 # Validate the corrected cancellation event assertion.
 # Validate create-only initial administrator provisioning.
 # Include admin suspension/reactivation token-revocation regression.
+# Keep downstream integration checks on the newly issued customer session.
 on:
   push:
     branches:
