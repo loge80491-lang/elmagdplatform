@@ -61,6 +61,7 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       assert.notEqual(secondDispatch.rows[0].captain_id,firstDispatch.rows[0].captain_id,'a captain locked by another in-flight dispatch must not be assigned twice');
       await first.query('COMMIT');
       await second.query('COMMIT');
+      first.release();first=null;second.release();second=null;
       const offers=await pool.query(`SELECT trip_id,captain_id,status FROM mobility_trip_offers WHERE trip_id=ANY($1::uuid[]) ORDER BY trip_id`,[tripIds]);
       assert.equal(offers.rowCount,2);
       assert.deepEqual(new Set(offers.rows.map(x=>x.captain_id)).size,2);
