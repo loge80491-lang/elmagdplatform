@@ -40,12 +40,14 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await adminClient.query('SELECT id FROM mobility_trips WHERE id=$1 FOR UPDATE',[trip.rows[0].id]);
       await adminClient.query('SELECT id FROM actors WHERE id=$1 FOR UPDATE',[captain.rows[0].id]);
       await adminClient.query(`UPDATE actors SET state='suspended',token_version=token_version+1 WHERE id=$1`,[captain.rows[0].id]);
-      await adminClient.query(`UPDATE mobility_captain_presence SET is_online=false WHERE captain_id=$1`,[captain.rows[0].id]);
+      await adminClient.query(`UPDATE mobility_captain_presence SET is_online=false,latitude=NULL,longitude=NULL WHERE captain_id=$1`,[captain.rows[0].id]);
+      await adminClient.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[trip.rows[0].id,captain.rows[0].id]);
+      await adminClient.query('SELECT dispatch_mobility_trip($1)',[trip.rows[0].id]);
       const acceptance=acceptClient.query('SELECT (accept_mobility_trip($1,$2)).state',[trip.rows[0].id,captain.rows[0].id]);
       await new Promise(resolve=>setTimeout(resolve,75));
       await adminClient.query('COMMIT');
-      await assert.rejects(()=>acceptance,error=>error.message==='captain_not_approved');
-      const state=await pool.query('SELECT state,captain_id FROM mobility_trips WHERE id=$1',[trip.rows[0].id]);assert.equal(state.rows[0].state,'offered');assert.equal(state.rows[0].captain_id,null);
+      await assert.rejects(()=>acceptance,error=>error.message==='trip_unavailable');
+      const state=await pool.query('SELECT state,captain_id FROM mobility_trips WHERE id=$1',[trip.rows[0].id]);assert.equal(state.rows[0].state,'requested');assert.equal(state.rows[0].captain_id,null);
     }catch(error){await adminClient.query('ROLLBACK').catch(()=>{});throw error;}
     finally{adminClient.release();acceptClient.release();}
   });
