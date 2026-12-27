@@ -172,3 +172,19 @@ export const updateCustomerLocation = onCall(async r=>{
   });
   return {tripId,updated:true};
 });
+
+
+/** A verified captain controls only their own availability. */
+export const setCaptainAvailability = onCall(async r=>{
+  const captainId=uid(r), availability=r.data?.availability;
+  if(availability!=="online"&&availability!=="offline")
+    throw new HttpsError("invalid-argument","حالة الإتاحة غير صحيحة");
+  const ref=db.collection("captains").doc(captainId);
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists||snap.data()?.verificationStatus!=="verified")
+      throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
+    tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
+  });
+  return {availability};
+});
