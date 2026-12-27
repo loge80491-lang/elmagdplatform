@@ -201,7 +201,6 @@ jobs:
           PGPASSWORD=elmagd_test_password createdb -h 127.0.0.1 -U elmagd_test elmagd_source_test
           npm install --no-audit --no-fund
           npm run check
-          npm test
           npm run migrate:plan
           # Apply only the mobility/test schema migrations; migration 020 is intentionally
           # excluded until private object storage and its security controls are provisioned.
@@ -259,7 +258,7 @@ jobs:
             } finally { await pool.end(); }
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
-          node --test tests/postgres.integration.test.js
+          npm test
 
       - name: Build API container
         run: docker build -t elmagd-platform-r90-preflight "${{ steps.release.outputs.backend }}"
