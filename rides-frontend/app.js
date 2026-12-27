@@ -88,11 +88,11 @@ function renderTripChat(el,t){
  const input=document.createElement("input");input.type="text";input.maxLength=1000;input.autocomplete="off";input.placeholder="اكتب رسالة للطرف الآخر";input.setAttribute("aria-label","رسالة المحادثة");input.required=true;
  const send=document.createElement("button");send.type="submit";send.textContent="إرسال";form.append(input,send);box.append(form);el.append(box);
  chatTripId=t.id;
- const messagesQuery=query(collection(db,"trips",t.id,"messages"),orderBy("createdAt","asc"),limit(100));
+ const messagesQuery=query(collection(db,"trips",t.id,"messages"),orderBy("createdAt","desc"),limit(100));
  stopChat=onSnapshot(messagesQuery,snap=>{
   if(chatTripId!==t.id)return;
   list.replaceChildren();
-  snap.forEach(item=>{
+  [...snap.docs].reverse().forEach(item=>{
    const data=item.data(), row=document.createElement("div");
    row.className="chat-message"+(data.senderId===user?.uid?" mine":"");
    const who=document.createElement("strong");who.textContent=data.senderId===user?.uid?"أنت":"الطرف الآخر";
