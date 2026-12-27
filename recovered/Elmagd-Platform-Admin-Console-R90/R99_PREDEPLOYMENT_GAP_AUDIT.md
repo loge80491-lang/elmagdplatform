@@ -361,3 +361,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Updated the password-rotation and TLS/provisioning regression tests to assert the create-only contract and ensure no overwrite/reactivation path remains.
 - Recovered-source GitHub Actions run **451** (`52037580447`) completed successfully: syntax/unit tests **317 passed, 0 failed, 1 skipped**, PostgreSQL release checks passed, API container build passed, and cleanup passed. The new create-only provisioning test passed.
 - This is code/test hardening only. The provisioning script was not executed, no admin actor was created or modified, and no Neon/production data, credentials, or hosting were touched.
+
+
+## Administrative account-state session revocation (2026-12-27)
+
+- Found that the generic admin account-state route changed `actors.state` without changing `token_version`. A previously issued session was blocked while suspended, but could become valid again if the account was reactivated before the token expired.
+- Administrative state changes now increment `token_version`, invalidating all sessions issued before the change. Reactivation therefore requires a fresh login; an old token cannot be resurrected.
+- Added HTTP/PostgreSQL integration coverage for the complete lifecycle: authenticate customer, suspend via admin API, verify the old token is rejected, reactivate via admin API, verify the same old token remains rejected, then verify a fresh login works.
+- The first integration attempt exposed a PostgreSQL enum/text parameter-type mismatch (SQLSTATE `42804`) in the generic account-state route. Added explicit `record_state` and `text` casts, then aligned the captain approval and admin-review static regression assertions with the explicit casts. Existing guardrails preventing generic captain approval remain in place.
+- Recovered-source GitHub Actions run **478** (`52038215996`) completed successfully: unit/syntax suite **318 passed, 0 failed, 1 skipped**; the HTTP/PostgreSQL integration test for suspend/reactivate session revocation passed; PostgreSQL release checks passed; API container build passed; cleanup passed.
+- No Neon or production account was changed. The tests used disposable CI PostgreSQL. PR #2 remains Draft and unmerged.
