@@ -29,7 +29,8 @@ const files = [
   '021_mobility_accept_lock_order.sql',
   '022_mobility_accept_requires_online_captain.sql',
   '023_mobility_accept_requires_fresh_presence.sql',
-  '024_mobility_accept_serializes_captain_assignments.sql'
+  '024_mobility_accept_serializes_captain_assignments.sql',
+  '025_mobility_admin_suspension_guard.sql'
 ];
 
 function migrationPlan() {
