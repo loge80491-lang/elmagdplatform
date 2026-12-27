@@ -80,6 +80,7 @@ test('acceptance route wraps the database transition and pickup-code issuance in
 test('acceptance locks captain presence and rejects overlapping live assignments or offers',()=>{
   assert.ok(serializedAcceptance.includes('FOR UPDATE'));
   assert.ok(serializedAcceptance.includes("last_seen_at>now()-interval '90 seconds'"));
+  assert.ok(serializedAcceptance.indexOf('FROM mobility_captain_presence') < serializedAcceptance.indexOf('FROM mobility_trip_offers'),'lock presence before offer to match offline availability updates');
   assert.ok(serializedAcceptance.includes("id<>p_trip_id"));
   assert.ok(serializedAcceptance.includes("state IN ('accepted','arriving','in_progress')"));
   assert.ok(serializedAcceptance.includes("status='offered'"));
