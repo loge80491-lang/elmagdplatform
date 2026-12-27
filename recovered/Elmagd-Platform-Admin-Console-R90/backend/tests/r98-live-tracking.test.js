@@ -17,3 +17,17 @@ test('rider portal polls current trip location while trip is active',()=>{
   assert.match(portal,/setInterval\(poll,15000\)/);
   assert.match(portal,/\/v1\/mobility\/trips\/\$\{id\}\/location/);
 });
+
+test('captain trip tracking retains the latest point and retries after reconnect',()=>{
+  assert.match(portal,/pendingTripLocation=\{latitude:pos\.coords\.latitude,longitude:pos\.coords\.longitude,sequence:\+\+locationSequence\}/);
+  assert.match(portal,/window\.addEventListener\('online'/);
+  assert.match(portal,/window\.addEventListener\('offline'/);
+  assert.match(portal,/if\(!locationTripId\|\|!pendingTripLocation\|\|locationSendInFlight\|\|!navigator\.onLine\)return/);
+  assert.match(portal,/locationRetryTimer=setInterval\(\(\)=>\{if\(pendingTripLocation\)/);
+  assert.match(portal,/pendingTripLocation\?\.sequence===point\.sequence/);
+  assert.match(portal,/locationSendInFlight=false\}finally/);
+  assert.match(portal,/سيعاد الإرسال تلقائياً عند عودة الاتصال/);
+});
+test('captain trip tracking clears pending retries when sharing stops or the trip ends',()=>{
+  assert.match(portal,/pendingTripLocation=null;if\(locationRetryTimer\)clearInterval\(locationRetryTimer\)/);
+});
