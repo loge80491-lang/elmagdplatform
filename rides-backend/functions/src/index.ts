@@ -33,7 +33,13 @@ export const createTrip = onCall(async r => {
   const ref=db.collection("trips").doc(requestId);
   await db.runTransaction(async tx=>{
     const old=await tx.get(ref);
-    if(old.exists) { if(old.data()?.customerId!==customerId) throw new HttpsError("already-exists","معرّف مستخدم"); return; }
+    if(old.exists) {
+      const d=old.data()!;
+      if(d.customerId!==customerId) throw new HttpsError("already-exists","معرّف مستخدم");
+      if(JSON.stringify(d.pickup)!==JSON.stringify(pickup)||JSON.stringify(d.destination)!==JSON.stringify(destination))
+        throw new HttpsError("already-exists","requestId مستخدم لطلب مختلف");
+      return;
+    }
     tx.create(ref,{customerId,captainId:null,pickup,destination,state:"requested" as State,requestedAt:FieldValue.serverTimestamp()});
     tx.create(db.collection("tripEvents").doc(requestId).collection("events").doc("created"),
       {actorId:customerId,from:null,to:"requested",at:FieldValue.serverTimestamp()});
@@ -49,8 +55,14 @@ export const acceptTrip = onCall(async r=>{
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   await db.runTransaction(async tx=>{
     const [t,e,c]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId))]);
-    if(e.exists) return;
-    if(!t.exists||t.data()?.state!=="requested"||t.data()?.captainId)
+    if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    if(e.exists) {
+      const d=t.data()!;
+      if(e.data()?.actorId===captainId && d.captainId===captainId && d.state!=="requested")
+        return;
+      throw new HttpsError("already-exists","معرّف طلب القبول مستخدم");
+    }
+    if(t.data()?.state!=="requested"||t.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
     if(!c.exists||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
@@ -70,10 +82,14 @@ export const advanceTrip = onCall(async r=>{
   let output:any;
   await db.runTransaction(async tx=>{
     const [t,e]=await Promise.all([tx.get(trip),tx.get(event)]);
-    if(e.exists){output={tripId,state:t.data()?.state,repeated:true};return;}
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=t.data()!, state=d.state as State;
     if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
+    if(e.exists) {
+      if(e.data()?.actorId!==actor)
+        throw new HttpsError("already-exists","معرّف الطلب مستخدم");
+      output={tripId,state,repeated:true}; return;
+    }
     if(!next[state].includes(nextState)) throw new HttpsError("failed-precondition","انتقال حالة غير مسموح");
     if(nextState!=="cancelled"&&d.captainId!==actor) throw new HttpsError("permission-denied","الإجراء للكابتن فقط");
     const patch:any={state:nextState};
