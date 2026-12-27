@@ -13,6 +13,7 @@ on:
     paths:
       - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/scripts/**'
       - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/package.json'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/tests/**'
       - '.github/workflows/mobility-probe-validation.yml'
 
 permissions:
