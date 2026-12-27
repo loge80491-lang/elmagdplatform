@@ -90,21 +90,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          createdb -h 127.0.0.1 -U elmagd_test readiness_backup_source
-          createdb -h 127.0.0.1 -U elmagd_test readiness_restore_target
-          psql -h 127.0.0.1 -U elmagd_test -d readiness_backup_source -v ON_ERROR_STOP=1 <<'SQL'
+          pg_container="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -1)"
+          test -n "$pg_container"
+          docker exec "$pg_container" createdb -U elmagd_test readiness_backup_source
+          docker exec "$pg_container" createdb -U elmagd_test readiness_restore_target
+          docker exec -i "$pg_container" psql -U elmagd_test -d readiness_backup_source -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE restore_probe(id integer PRIMARY KEY, marker text NOT NULL);
           INSERT INTO restore_probe VALUES (1, 'elmagd-disposable-restore-check'), (2, 'row-two');
           SQL
           archive="$RUNNER_TEMP/elmagd-readiness.dump"
-          pg_dump -h 127.0.0.1 -U elmagd_test -d readiness_backup_source --format=custom --no-owner --no-acl -f "$archive"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_backup_source --format=custom --no-owner --no-acl > "$archive"
           test -s "$archive"
           sha256sum "$archive" | tee "$archive.sha256"
           sha256sum --check "$archive.sha256"
-          pg_restore --list "$archive" >/dev/null
-          pg_restore -h 127.0.0.1 -U elmagd_test -d readiness_restore_target --no-owner --no-acl "$archive"
-          source_rows="$(psql -h 127.0.0.1 -U elmagd_test -d readiness_backup_source -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
-          restored_rows="$(psql -h 127.0.0.1 -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
+          docker exec -i "$pg_container" pg_restore --list < "$archive" >/dev/null
+          docker exec -i "$pg_container" pg_restore -U elmagd_test -d readiness_restore_target --no-owner --no-acl < "$archive"
+          source_rows="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_backup_source -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
+          restored_rows="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
           test "$source_rows" = "2"
           test "$restored_rows" = "$source_rows"
           echo "Disposable backup/restore rehearsal passed: source=$source_rows restored=$restored_rows"
