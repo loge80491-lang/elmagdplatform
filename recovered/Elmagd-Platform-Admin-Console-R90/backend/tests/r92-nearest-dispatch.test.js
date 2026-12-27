@@ -53,6 +53,9 @@ test('customer cancellation is transactional, idempotent and invalidates pickup 
   const cancel=src.slice(start,end);
   assert.ok(cancel.includes('withTransaction(async c=>'));
   assert.ok(cancel.includes("state IN ('requested','offered','accepted','arriving')"));
+  assert.ok(cancel.includes('captain_lat=NULL'));
+  assert.ok(cancel.includes('captain_lng=NULL'));
+  assert.ok(cancel.includes('captain_location_at=NULL'));
   assert.ok(cancel.includes('pickup_code_hash=NULL'));
   assert.ok(cancel.includes('pickup_code_ciphertext=NULL'));
   assert.ok(cancel.includes('pickup_code_iv=NULL'));
