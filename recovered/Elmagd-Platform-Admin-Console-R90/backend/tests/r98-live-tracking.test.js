@@ -35,7 +35,7 @@ test('captain trip tracking clears pending retries when sharing stops or the tri
 
 function loadTrackingFlush(context){
   const start=portal.indexOf('async function flushTripLocation(){');
-  const end=portal.indexOf('\nwindow.addEventListener',start);
+  const end=portal.indexOf('\nasync function refreshTripLocation',start);
   assert.ok(start>=0&&end>start,'tracking flush helper must be present');
   vm.runInNewContext(portal.slice(start,end)+';globalThis.flushTripLocation=flushTripLocation;',context);
 }
