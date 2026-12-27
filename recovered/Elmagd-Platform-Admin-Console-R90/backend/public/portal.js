@@ -1,10 +1,13 @@
 'use strict';const $=id=>document.getElementById(id);let base='',token='',actor=null,cart=[],riderMaps=new Map(),locationWatchId=null,locationTripId=null,lastLocationSent=0,pendingTripLocation=null,locationSendInFlight=false,locationRetryTimer=null,locationSequence=0,locationWatchGeneration=0,locationPollTimer=null,captainOffersPollTimer=null,notificationTimer=null,notificationPrimed=false,seenNotificationIds=new Set(),captainOnline=false,captainHeartbeat=null;const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,options={}){const r=await fetch(base+path,{...options,headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`} :{}),...(options.headers||{})}});const d=await r.json().catch(()=>({error:'bad_response'}));if(!r.ok)throw Error(d.error||`http_${r.status}`);return d}
+function getCaptainPosition(){return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:12000,maximumAge:5000}))}
+let captainPresenceInFlight=false,captainPresenceGeneration=0;
+async function refreshCaptainPresence(){if(!captainOnline||!actor||actor.kind!=='captain'||!navigator.onLine||!navigator.geolocation||captainPresenceInFlight)return;const generation=captainPresenceGeneration;captainPresenceInFlight=true;try{const pos=await getCaptainPosition();if(!captainOnline||generation!==captainPresenceGeneration)return;await api('/v1/captain/availability',{method:'POST',body:JSON.stringify({online:true,latitude:pos.coords.latitude,longitude:pos.coords.longitude})})}catch(err){$('notice').textContent='تعذر استعادة تواجد الكابتن: '+err.message}finally{captainPresenceInFlight=false}}
 async function flushTripLocation(){if(!locationTripId||!pendingTripLocation||locationSendInFlight||!navigator.onLine)return;if(Date.now()-lastLocationSent<6000)return;const tripId=locationTripId,point=pendingTripLocation;locationSendInFlight=true;try{await api(`/v1/mobility/trips/${tripId}/location`,{method:'POST',body:JSON.stringify({latitude:point.latitude,longitude:point.longitude})});if(locationTripId===tripId&&pendingTripLocation?.sequence===point.sequence){pendingTripLocation=null;lastLocationSent=Date.now();$('notice').textContent='مشاركة موقع الرحلة مفعلة.'}}catch(err){$('notice').textContent='تعذر تحديث الموقع؛ سيعاد الإرسال تلقائياً عند عودة الاتصال: '+err.message}finally{locationSendInFlight=false}}
 function queueCaptainLocation(tripId,pos,generation){if(locationTripId!==tripId||locationWatchGeneration!==generation)return;pendingTripLocation={latitude:pos.coords.latitude,longitude:pos.coords.longitude,sequence:++locationSequence};flushTripLocation().catch(()=>{})}
 async function refreshTripLocation(){if(!locationTripId||!navigator.onLine||!navigator.geolocation||document.visibilityState!=='visible')return;const tripId=locationTripId,generation=locationWatchGeneration;navigator.geolocation.getCurrentPosition(pos=>{if(locationTripId!==tripId||locationWatchGeneration!==generation)return;pendingTripLocation={latitude:pos.coords.latitude,longitude:pos.coords.longitude,sequence:++locationSequence};lastLocationSent=0;flushTripLocation().catch(()=>{})},err=>{$('notice').textContent='تعذر تحديث الموقع بعد العودة للتطبيق: '+err.message},{enableHighAccuracy:true,timeout:10000,maximumAge:0})}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshTripLocation().catch(()=>{})});
-window.addEventListener('online',()=>{if(locationTripId){lastLocationSent=0;flushTripLocation().catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshTripLocation().catch(()=>{});refreshCaptainPresence().catch(()=>{})}});
+window.addEventListener('online',()=>{if(captainOnline)refreshCaptainPresence().catch(()=>{});if(locationTripId){lastLocationSent=0;flushTripLocation().catch(()=>{})}});
 window.addEventListener('offline',()=>{if(locationTripId)$('notice').textContent='الاتصال منقطع؛ تم الاحتفاظ بآخر موقع لإرساله عند عودة الاتصال.'});
 function show(on){$('login').hidden=on;$('app').hidden=!on;$('logout').hidden=!on;$('state').textContent=on?'متصل':'غير متصل'}
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';base=$('apiBase').value.trim().replace(/\/$/,'');try{const d=await api('/v1/auth/login',{method:'POST',body:JSON.stringify({identity:$('identity').value.trim(),password:$('password').value})});actor=d.actor;token=d.token;$('password').value='';show(true);$('welcome').textContent=`أهلاً ${actor.display_name}`;$('role').textContent=`نوع الحساب: ${actor.kind}`;await render()}catch(err){$('loginError').textContent='تعذر الدخول: '+err.message}};
@@ -52,12 +55,11 @@ $('rows').addEventListener('click',async e=>{const b=e.target.closest('button');
     return;
   }
   if(!navigator.geolocation)throw Error('المتصفح لا يدعم تحديد الموقع.');
-  const getPosition=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:12000,maximumAge:5000}));
-  const pos=await getPosition();
+  const pos=await getCaptainPosition();
   await api('/v1/captain/availability',{method:'POST',body:JSON.stringify({online:true,latitude:pos.coords.latitude,longitude:pos.coords.longitude})});
-  captainOnline=true;b.textContent='إيقاف التواجد';
+  captainPresenceGeneration++;captainOnline=true;b.textContent='إيقاف التواجد';
   if(captainHeartbeat)clearInterval(captainHeartbeat);
-  captainHeartbeat=setInterval(async()=>{try{const p=await getPosition();await api('/v1/captain/availability',{method:'POST',body:JSON.stringify({online:true,latitude:p.coords.latitude,longitude:p.coords.longitude})});}catch(err){$('notice').textContent='تعذر تحديث تواجد الكابتن: '+err.message;}},30000);
+  captainHeartbeat=setInterval(()=>refreshCaptainPresence().catch(()=>{}),30000);
   $('notice').textContent='أصبحت متاحاً لاستقبال الرحلات. يتم تحديث موقع التواجد كل 30 ثانية.';
   return;
 }
