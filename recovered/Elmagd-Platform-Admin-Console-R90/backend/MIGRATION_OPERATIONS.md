@@ -23,4 +23,15 @@ Only run `npm run migrate` after verifying all of the following:
 
 The migration runner uses a PostgreSQL advisory lock, applies each migration transactionally, and refuses to silently accept a changed checksum for a migration already recorded as applied.
 
+## Captain document storage migration (020)
+
+`020_captain_documents.sql` is excluded from the normal migration sequence and from the default read-only migration plan. It creates private document metadata that must not be enabled before the private object-storage service is provisioned and verified.
+
+Only after storage provisioning, access controls, private bucket policy, upload constraints, and object verification have been checked, an operator may explicitly include migration 020 by setting both:
+
+- `ENABLE_CAPTAIN_DOCUMENT_MIGRATION=1`
+- `CAPTAIN_DOCUMENT_STORAGE_READY=YES`
+
+The second value is an explicit operator attestation; it does not provision or validate storage by itself. Without both conditions, migration 020 is not included. The normal mobility integration test intentionally continues to run without migration 020.
+
 A successful local plan is not evidence that SQL has been applied. A successful syntax/unit-test run is not a substitute for PostgreSQL integration tests against a disposable database.
