@@ -152,6 +152,53 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customer.rows[0].id,captainId]]);
     }
   });
+  await t.test('concurrent acceptance cannot create overlapping captain assignments',async()=>{
+    const suffix=crypto.randomUUID();
+    const customers=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active'),('customer',$2,'active') RETURNING id`,[`Concurrent-accept customer A ${suffix}`,`Concurrent-accept customer B ${suffix}`]);
+    const captain=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved') RETURNING id`,[`Concurrent-accept captain ${suffix}`]);
+    const customerIds=customers.rows.map(x=>x.id),captainId=captain.rows[0].id;
+    let tripIds=[],first,second;
+    try{
+      await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now())`,[captainId]);
+      const trips=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination,state) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb,'offered'),($2,'{"latitude":30.0501,"longitude":31.2401}'::jsonb,'{}'::jsonb,'offered') RETURNING id`,customerIds);
+      tripIds=trips.rows.map(x=>x.id);
+      await pool.query(`INSERT INTO mobility_trip_offers(trip_id,captain_id,distance_meters,status,expires_at) VALUES($1,$3,10,'offered',now()+interval '30 seconds'),($2,$3,20,'offered',now()+interval '30 seconds')`,[tripIds[0],tripIds[1],captainId]);
+      first=await pool.connect();second=await pool.connect();
+      await first.query('BEGIN');
+      const firstAttempt=first.query(`SELECT (accept_mobility_trip($1,$2)).state`,[tripIds[0],captainId]).then(()=>null,error=>error);
+      const firstError=await firstAttempt;
+      assert.ok(firstError,'first acceptance must detect the competing live offer');
+      assert.equal(firstError.message,'captain_has_other_offer');
+      await second.query('BEGIN');
+      const secondAttempt=second.query(`SELECT (accept_mobility_trip($1,$2)).state`,[tripIds[1],captainId]).then(()=>null,error=>error);
+      await new Promise(resolve=>setTimeout(resolve,75));
+      await first.query('ROLLBACK');first.release();first=null;
+      const secondError=await secondAttempt;
+      assert.ok(secondError,'second acceptance must also be rejected after acquiring the captain lock');
+      assert.equal(secondError.message,'captain_has_other_offer');
+      await second.query('ROLLBACK');second.release();second=null;
+
+      await pool.query(`UPDATE mobility_trip_offers SET status='declined',responded_at=now() WHERE trip_id=$1 AND captain_id=$2`,[tripIds[1],captainId]);
+      const accepted=await pool.query(`SELECT (accept_mobility_trip($1,$2)).state AS state`,[tripIds[0],captainId]);
+      assert.equal(accepted.rows[0].state,'accepted');
+      await pool.query(`UPDATE mobility_trip_offers SET status='offered',responded_at=NULL,expires_at=now()+interval '30 seconds' WHERE trip_id=$1 AND captain_id=$2`,[tripIds[1],captainId]);
+      await assert.rejects(
+        ()=>pool.query(`SELECT (accept_mobility_trip($1,$2)).state`,[tripIds[1],captainId]),
+        error=>error.message==='captain_already_assigned'
+      );
+      const states=await pool.query(`SELECT id,state,captain_id FROM mobility_trips WHERE id=ANY($1::uuid[]) ORDER BY id`,[tripIds]);
+      assert.equal(states.rows.filter(x=>x.state==='accepted'&&x.captain_id===captainId).length,1);
+    }finally{
+      if(first){await first.query('ROLLBACK').catch(()=>{});first.release();}
+      if(second){await second.query('ROLLBACK').catch(()=>{});second.release();}
+      if(tripIds.length){
+        await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=ANY($1::uuid[]) AND status IN ('offered','accepted')`,[tripIds]);
+        await pool.query(`UPDATE mobility_trips SET captain_id=NULL,state='cancelled',updated_at=now() WHERE id=ANY($1::uuid[])`,[tripIds]);
+      }
+      await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=$1`,[captainId]);
+      await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[customerIds.concat([captainId])]);
+    }
+  });
   await t.test('offline captain cannot accept an outstanding offer during availability shutdown',async()=>{
     const suffix=crypto.randomUUID();
     const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Offline-accept customer ${suffix}`]);
