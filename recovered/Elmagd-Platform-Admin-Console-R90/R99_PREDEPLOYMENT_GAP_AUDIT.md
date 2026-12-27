@@ -200,7 +200,7 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The test holds the captain-presence row lock during the first dispatch and verifies a concurrent second dispatch cannot allocate the same captain; after the first transaction commits, the second trip remains blocked while the first offer is live.
 - The test then simulates rejection of the first offer and verifies the captain becomes eligible for the second trip, with exactly one live offer remaining.
 - Test commit: `fa61a85e6de92cb5f7dfffb6468b9caa68cdebec`.
-- CI status for this commit has not yet been confirmed. Treat the regression as committed but unverified until the matching GitHub Actions run completes.
+- Subsequently verified in push run `52032981256` (run 331): the disposable PostgreSQL integration test passed. See the CI verification section below.
 - This is a test-only change. No Neon data, fare/commission settings, hosting, migration 020, or production state was changed.
 
 ## Dispatch lock-order consistency and concurrent accept/reject regression (2026-12-27)
@@ -210,7 +210,7 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Added a PostgreSQL integration test that deliberately holds the trip lock, starts acceptance in a second session, rejects the offer in the first session, then verifies acceptance resumes and returns `captain_offer_not_active` without a deadlock or partial assignment.
 - Also added a one-captain/two-trip concurrency test: simultaneous dispatch cannot issue two live offers to one captain; the second trip stays requested until the first offer is rejected, after which the captain can receive the second offer.
 - Code migration commit: `fd019e09eed7c801c1829ebb5bfcd675bae7dbe3`. Integration regression commit: `be12a15d44030dc7df8768a3e37d0bfbf9de42ab`. Migration runner/test registration commits: `b8b2e8972c5ae02402a5a74fbdf601ed830a11e7`, `7f9a6301d79130b19198302caa21f8e99416b6c5`, `b0e4408de304e0a8f23e364c569f17c45a63dfd0`, and `2996bb94ce999d3fe984c2018b852171eb96b61d`.
-- CI for the consolidated change is queued at run `52032977150` (run 330); do not claim the lock-order or new concurrency tests passed until it completes successfully.
+- The consolidated lock-order and single-captain concurrency changes subsequently passed push run `52032981256` (run 331); see the CI verification section below.
 - Migration 021 is code-only until the approved migration process is run against a disposable/staging target. Migration 020 remains a prerequisite and remains unapplied to Neon; no Neon data, fares, commissions, storage, hosting, or production deployment was changed.
 
 ## CI verification: dispatch exclusivity and acceptance lock ordering (2026-12-27)
@@ -228,3 +228,11 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Test commit: `8cd8b62cdb3a610a6f501163e79252d4789d46c0`.
 - Push CI run `52033227095` (run 334) is queued; do not claim this new race test passed until the PostgreSQL job completes.
 - Test uses disposable CI PostgreSQL and leaves production/Neon, fares, commissions, storage, hosting, and deployment untouched.
+
+## CI verification: customer cancellation versus concurrent acceptance (2026-12-27)
+
+- Push validation run `52033227095` (run 334) completed successfully.
+- Disposable PostgreSQL applied migration `021_mobility_accept_lock_order.sql`; the new `customer cancellation wins cleanly over a concurrent captain acceptance` integration test passed.
+- Main suite: 320 passed, 0 failed, 0 skipped. Separate release-check invocation: 308 passed, 0 failed, 1 intentional skip because that invocation has no `TEST_DATABASE_URL`; the dedicated disposable PostgreSQL integration suite ran and passed.
+- PostgreSQL release checks and API container build completed successfully.
+- This is automated disposable-CI verification only; it does not mean Neon was migrated, a live API was deployed, or physical device acceptance testing was completed.
