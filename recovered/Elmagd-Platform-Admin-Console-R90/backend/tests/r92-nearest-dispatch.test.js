@@ -9,6 +9,7 @@ const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'015_mobility_nearest_dispatch.sql'),'utf8');
 const acceptance=fs.readFileSync(path.join(root,'023_mobility_accept_requires_fresh_presence.sql'),'utf8');
 const serializedAcceptance=fs.readFileSync(path.join(root,'024_mobility_accept_serializes_captain_assignments.sql'),'utf8');
+const adminGuard=fs.readFileSync(path.join(root,'025_mobility_admin_suspension_guard.sql'),'utf8');
 
 test('trip creation requires valid pickup coordinates for proximity dispatch',()=>{
   assert.match(src,/valid_route_coordinates_required/);
@@ -103,3 +104,4 @@ test('acceptance locks captain presence and rejects overlapping live assignments
   assert.ok(serializedAcceptance.includes('captain_already_assigned'));
   assert.ok(serializedAcceptance.includes('captain_has_other_offer'));
 });
+test('acceptance rechecks captain approval after acquiring the trip and actor locks',()=>{assert.ok(adminGuard.includes("WHERE id=p_trip_id AND captain_id IS NULL AND state='offered'"));assert.ok(adminGuard.indexOf('FROM mobility_trips')<adminGuard.indexOf('FROM actors'));assert.ok(adminGuard.indexOf('FROM actors')<adminGuard.indexOf('FROM mobility_captain_presence'));assert.ok(adminGuard.indexOf('FROM mobility_captain_presence')<adminGuard.indexOf('FROM mobility_trip_offers'));assert.ok(adminGuard.includes('FOR UPDATE'));assert.ok(adminGuard.includes('captain_not_approved'));});
