@@ -129,7 +129,7 @@ export const updateCaptainLocation = onCall(async r=>{
   if(!["accepted","arrived","started"].includes(d.state))
     throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
   await rtdb.ref(`tripLocations/${tripId}`).set({
-    captainId, lat:location.lat, lng:location.lng, updatedAt:Date.now()
+    captainId, customerId:d.customerId, lat:location.lat, lng:location.lng, updatedAt:Date.now()
   });
   return {tripId,updated:true};
 });
