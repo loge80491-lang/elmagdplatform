@@ -31,11 +31,11 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
   await t.test('administrative suspension wins a concurrent acceptance after the shared trip and actor locks',async()=>{
     const adminClient=await pool.connect(),acceptClient=await pool.connect();
     try{
-      const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','R119 suspension race customer','active') RETURNING id`);
-      const captain=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','R119 suspension race captain','approved') RETURNING id`);
-      await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now())`,[captain.rows[0].id]);
-      const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customer.rows[0].id]);
-      const offer=await pool.query(`SELECT (dispatch_mobility_trip($1)).id`,[trip.rows[0].id]);assert.ok(offer.rows[0].id);
+      const customer=await adminClient.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','R119 suspension race customer','active') RETURNING id`);
+      const captain=await adminClient.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain','R119 suspension race captain','approved') RETURNING id`);
+      await adminClient.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now())`,[captain.rows[0].id]);
+      const trip=await adminClient.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customer.rows[0].id]);
+      const offer=await adminClient.query(`SELECT (dispatch_mobility_trip($1)).id`,[trip.rows[0].id]);assert.ok(offer.rows[0].id);
       await adminClient.query('BEGIN');
       await adminClient.query('SELECT id FROM mobility_trips WHERE id=$1 FOR UPDATE',[trip.rows[0].id]);
       await adminClient.query('SELECT id FROM actors WHERE id=$1 FOR UPDATE',[captain.rows[0].id]);
@@ -47,7 +47,7 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await new Promise(resolve=>setTimeout(resolve,75));
       await adminClient.query('COMMIT');
       const acceptanceOutcome=await acceptance;assert.equal(acceptanceOutcome.error?.message,'trip_unavailable');
-      const state=await pool.query('SELECT state,captain_id FROM mobility_trips WHERE id=$1',[trip.rows[0].id]);assert.equal(state.rows[0].state,'requested');assert.equal(state.rows[0].captain_id,null);
+      const state=await adminClient.query('SELECT state,captain_id FROM mobility_trips WHERE id=$1',[trip.rows[0].id]);assert.equal(state.rows[0].state,'requested');assert.equal(state.rows[0].captain_id,null);
     }catch(error){await adminClient.query('ROLLBACK').catch(()=>{});throw error;}
     finally{adminClient.release();acceptClient.release();}
   });
