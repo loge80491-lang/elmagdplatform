@@ -102,6 +102,7 @@ jobs:
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
             sha256="$(sha256sum "$migration" | awk '{print $1}')"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v sha256="$sha256" <<'SQL'
+          # Keep psql variable interpolation in stdin; -c sends :'var' to PostgreSQL unchanged.
           INSERT INTO elmagd_schema_migrations(file_name,sha256)
           VALUES (:'file_name', :'sha256');
           SQL
