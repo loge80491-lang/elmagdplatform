@@ -341,3 +341,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Corrected the step order so the workflow installs dependencies, checks syntax and the read-only migration plan, prepares the disposable source database (excluding migration 020), records only the migrations actually applied, and only then runs the recovered-source test suite.
 - GitHub Actions preflight run **228** (`52036816158`) completed successfully after the correction: archive validation, PostgreSQL integration suite, recovered-source validation, and API container build all passed. The recovered-source test output reported **335 passed, 0 failed, 0 skipped**.
 - The archive-validation stage retains its isolated disposable-database workflow. The current recovered-source validation stage explicitly excludes `020_captain_documents.sql` and verifies that `partner_documents` is absent. Neither stage changes Neon or production.
+
+
+## Customer-cancellation location privacy and duplicate-request verification (2026-12-27)
+
+- Customer cancellation now clears `captain_lat`, `captain_lng`, and `captain_location_at` in the same conditional trip update that cancels the trip and invalidates pickup credentials. Historical `captain_id` remains intact for audit; live location data does not.
+- Added a PostgreSQL two-session regression for duplicate customer cancellation. Exactly one transaction succeeds, the second sees the terminal state and updates zero rows, one cancellation event is recorded, the active offer is declined, and all pickup-code fields plus live captain coordinates are cleared.
+- Extended the HTTP integration workflow to accept a trip, write captain coordinates, cancel it through the customer API, and verify the persisted trip is cancelled with all live coordinates cleared.
+- The first CI attempt exposed an overly literal static-test assertion for the cancellation event. The route intentionally selects the event name using a role-based ternary; the assertion was corrected to match the actual implementation. This was a test assertion issue, not an API runtime failure.
+- Recovered-source GitHub Actions run **438** (`52037330039`) completed successfully on the corrected test commit. Syntax/unit suite: **316 passed, 0 failed, 1 skipped**. PostgreSQL integration suite, PostgreSQL release checks, API container build, and cleanup all passed. The duplicate-cancellation PostgreSQL regression and HTTP cancellation/location-privacy integration test both passed.
+- These tests ran against disposable CI PostgreSQL only. No Neon or production database changes were made; migration 020 remains gated pending private object-storage provisioning. PR #2 remains Draft and unmerged.
