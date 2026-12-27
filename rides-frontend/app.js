@@ -91,7 +91,7 @@ async function hydrateUser(u){
   else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
-  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs.find(x=>["requested","accepted","arrived","started"].includes(x.data().state));if(d)loadTrip(d.id);});
+  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
  }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
 }
 onAuthStateChanged(auth,u=>{if(registrationInProgress)return;hydrateUser(u);});
