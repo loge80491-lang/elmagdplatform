@@ -22,6 +22,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"trips","cancelled"),{customerId:"customer-5",captainId:"captain-5",state:"cancelled",requestedAt:new Date()});
     await setDoc(doc(db,"tripLocations","owned"),{customerId:"customer-1",captainId:"captain-1",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
+    await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
+    await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"captains","captain-verified"),{verificationStatus:"verified",availability:"online"});
     await setDoc(doc(db,"captains","captain-pending"),{verificationStatus:"pending",availability:"offline"});
   });
@@ -56,6 +58,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceeds(getDoc(doc(customer,"tripLocations","owned")));
   await assertSucceeds(getDoc(doc(assignedCaptain,"tripLocations","owned")));
   await assertFails(getDoc(doc(stranger,"tripLocations","owned")));
+  await assertFails(getDoc(doc(env.authenticatedContext("customer-4").firestore(),"tripLocations","finished")));
+  await assertFails(getDoc(doc(env.authenticatedContext("customer-5").firestore(),"tripLocations","cancelled")));
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"customer-1",captain:{lat:0,lng:0}}));
   await assertSucceeds(getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
