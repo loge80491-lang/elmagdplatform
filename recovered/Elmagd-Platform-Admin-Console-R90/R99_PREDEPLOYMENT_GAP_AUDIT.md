@@ -381,3 +381,14 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Recovered-source GitHub Actions run **521** (`52040678911`) completed successfully: full test suite **342 passed, 0 failed, 0 skipped**; PostgreSQL integration subtests passed; cleanup succeeded.
 - R90 preflight run **338** (`52040678943`) completed successfully: live disposable PostgreSQL integration suite **6/6 passed**, source migration validation passed, API container build passed, and cleanup succeeded.
 - The fix is limited to test-fixture isolation and diagnostics; no production dispatch logic or migration behavior was changed. No Neon/production data, fares/commission, private storage, hosting, or live rides were touched. PR #2 remains Draft and unmerged.
+
+
+## Captain suspension reapproval gate and acceptance-first race coverage (2026-12-27)
+
+- Reviewed migration 025, the admin actor-state route, dispatch/acceptance migrations, and the PostgreSQL/HTTP integration coverage.
+- The admin state route now explicitly rejects a direct generic transition of a captain to `approved` with HTTP 409 and `captain_reapproval_requires_document_verification`. This keeps captain reapproval behind the document-verification workflow; the generic state route cannot bypass that gate.
+- Added an HTTP integration assertion that a suspended captain remains suspended after the rejected reapproval attempt.
+- Added a two-session PostgreSQL regression for the opposite concurrency interleaving: acceptance acquires the trip/actor locks and commits first; the administrative suspension lock query must then observe the accepted trip and reject suspension rather than suspending the captain. The earlier regression covers suspension winning first.
+- The new race test and reapproval assertion are committed, but their GitHub Actions runs are still queued. They are **not yet verified as passing** and must remain pending in the release checklist.
+- Existing suspension behavior remains: active accepted/arriving/in-progress trips block suspension; pending offers are expired and redispatch is attempted; captain presence is taken offline and coordinates are cleared; administrative state changes increment token_version. No production or Neon database was changed.
+- PR #2 remains Draft and unmerged. Migration 020 remains gated; no API hosting, deployment, live rides, or fare/commission changes were performed.
