@@ -59,7 +59,7 @@ export const acceptTrip = onCall(async r=>{
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locations=db.collection("tripLocations").doc(tripId);
   await db.runTransaction(async tx=>{
-    const [t,e,c,l]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId)),tx.get(locations)]);
+    const [t,e,c]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId))]);
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(e.exists) {
       const d=t.data()!;
@@ -75,9 +75,7 @@ export const acceptTrip = onCall(async r=>{
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
     // Bind the captain to the location document in the same transaction as acceptance.
     tx.set(locations,{
-      customerId:t.data()!.customerId,captainId,
-      createdAt:l.exists?l.data()?.createdAt??FieldValue.serverTimestamp():FieldValue.serverTimestamp(),
-      updatedAt:FieldValue.serverTimestamp()
+      customerId:t.data()!.customerId,captainId,updatedAt:FieldValue.serverTimestamp()
     },{merge:true});
   });
   return {tripId,state:"accepted"};
