@@ -737,6 +737,33 @@ const fareSettings=await request('/v1/admin/mobility/pricing','POST',adminSessio
     await new Promise(resolve=>setTimeout(resolve,2100));
     assert.equal((await invokeExpiry()).allowed,true);
   });
+  await t.test('pickup-code and cash-receipt fields enforce complete atomic bundles',async()=>{
+    const c=await pool.connect();
+    try{
+      await c.query('BEGIN');
+      const suffix=crypto.randomUUID();
+      const customer=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Lifecycle bundle customer ${suffix}`]);
+      const captain=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved') RETURNING id`,[`Lifecycle bundle captain ${suffix}`]);
+      const trip=await c.query(`INSERT INTO mobility_trips(customer_id,captain_id,pickup,destination,fare_amount,state) VALUES($1,$2,'{}'::jsonb,'{}'::jsonb,125,'completed') RETURNING id`,[customer.rows[0].id,captain.rows[0].id]);
+      const tripId=trip.rows[0].id,captainId=captain.rows[0].id;
+      await c.query('SAVEPOINT reject_partial_pickup_code');
+      await assert.rejects(()=>c.query(`UPDATE mobility_trips SET pickup_code_hash='hash-only' WHERE id=$1`,[tripId]),/mobility_pickup_code_bundle_check/);
+      await c.query('ROLLBACK TO SAVEPOINT reject_partial_pickup_code');
+      await c.query(`UPDATE mobility_trips SET pickup_code_hash='hash',pickup_code_ciphertext='ciphertext',pickup_code_iv='iv',pickup_code_tag='tag',pickup_code_expires_at=now()+interval '5 minutes' WHERE id=$1`,[tripId]);
+      const code=await c.query(`SELECT pickup_code_hash,pickup_code_ciphertext,pickup_code_iv,pickup_code_tag,pickup_code_expires_at FROM mobility_trips WHERE id=$1`,[tripId]);
+      for(const field of ['pickup_code_hash','pickup_code_ciphertext','pickup_code_iv','pickup_code_tag','pickup_code_expires_at'])assert.ok(code.rows[0][field],`complete pickup-code bundle includes ${field}`);
+      await c.query(`UPDATE mobility_trips SET pickup_code_hash=NULL,pickup_code_ciphertext=NULL,pickup_code_iv=NULL,pickup_code_tag=NULL,pickup_code_expires_at=NULL WHERE id=$1`,[tripId]);
+      await c.query('SAVEPOINT reject_partial_cash_receipt');
+      await assert.rejects(()=>c.query(`UPDATE mobility_trips SET payment_state='paid' WHERE id=$1`,[tripId]),/mobility_cash_receipt_bundle_check/);
+      await c.query('ROLLBACK TO SAVEPOINT reject_partial_cash_receipt');
+      await assert.rejects(()=>c.query(`SELECT accrue_service_commission('mobility',$1)`,[tripId]),/source_record_not_completed/);
+      await c.query(`UPDATE mobility_trips SET payment_state='paid',cash_received_at=now(),cash_received_by=$2 WHERE id=$1`,[tripId,captainId]);
+      const receipt=await c.query(`SELECT payment_state,cash_received_at,cash_received_by FROM mobility_trips WHERE id=$1`,[tripId]);
+      assert.equal(receipt.rows[0].payment_state,'paid');
+      assert.ok(receipt.rows[0].cash_received_at);
+      assert.equal(receipt.rows[0].cash_received_by,captainId);
+    }finally{await c.query('ROLLBACK');c.release();}
+  });
   await t.test('commission accrual is idempotent and ledger immutable',async()=>{
     const c=await pool.connect();try{await c.query('BEGIN');
       const customer=await c.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer','Commission customer','active') RETURNING id`);
