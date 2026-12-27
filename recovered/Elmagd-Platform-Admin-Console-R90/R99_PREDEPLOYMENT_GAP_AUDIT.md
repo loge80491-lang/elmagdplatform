@@ -49,6 +49,9 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 - The new tests passed on disposable PostgreSQL CI. They do not create or alter real trips, actors, fare settings, or commission settings in Neon.
 
 ## Browser tracking reconnect retry hardening (2026-12-27)
+- Added dynamic Node VM tests for the extracted browser flush helper: offline state retains the pending point without making a request; a transient request failure retains it; a later successful retry clears it; concurrent flush calls do not overlap; and completion of an older request cannot clear a newer point.
+- Final test commit: `2994bebe60d651eb7f80864ab4c6cf54f202a3be`; GitHub Actions run `52030742099` (run 274): success. `npm run check && npm test`: 306 passed, 0 failed; PostgreSQL integration, migrations/release checks, and API container build succeeded on disposable CI infrastructure.
+
 
 - Updated the captain trip-location watcher to retain the newest unsent GPS point rather than discarding it after a failed HTTP request.
 - Added online/offline browser event handling: on reconnect, the pending point is retried immediately; while a point remains pending, a bounded five-second retry loop attempts delivery. A single-flight guard prevents overlapping location POST requests, and a sequence check prevents an older in-flight response from clearing a newer GPS point.
