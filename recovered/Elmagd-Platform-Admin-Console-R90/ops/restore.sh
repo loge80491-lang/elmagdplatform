@@ -56,6 +56,7 @@ if [[ "$actual_digest" != "$expected_digest" ]]; then
 fi
 snapshot_name="$(basename -- "$restore_snapshot")"
 printf '%s  %s\n' "$expected_digest" "$snapshot_name" > "$restore_snapshot.sha256"
+chmod 400 "$restore_snapshot"
 "$SCRIPT_DIR/verify-backup.sh" "$restore_snapshot"
 
 docker compose stop api
