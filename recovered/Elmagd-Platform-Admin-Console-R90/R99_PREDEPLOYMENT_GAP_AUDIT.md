@@ -236,3 +236,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Main suite: 320 passed, 0 failed, 0 skipped. Separate release-check invocation: 308 passed, 0 failed, 1 intentional skip because that invocation has no `TEST_DATABASE_URL`; the dedicated disposable PostgreSQL integration suite ran and passed.
 - PostgreSQL release checks and API container build completed successfully.
 - This is automated disposable-CI verification only; it does not mean Neon was migrated, a live API was deployed, or physical device acceptance testing was completed.
+
+## Offline captain acceptance guard (2026-12-27)
+
+- Review of the captain availability UI confirmed an online heartbeat is sent every 30 seconds, and switching availability off first sets `mobility_captain_presence.is_online=false`, then expires outstanding offers.
+- Identified a narrow race: a captain could accept an offer after the offline flag was committed but before the availability handler expired the offer row. The acceptance function previously checked approval and offer status but not the current online flag.
+- Added migration `022_mobility_accept_requires_online_captain.sql`: after locking the trip and offer in the established order, acceptance now requires the captain presence row to remain online. This preserves the lock-order rule from migration 021 and closes the offline/acceptance race.
+- Added a disposable-PostgreSQL integration test that creates a valid live offer, flips the captain offline without yet expiring the offer, and verifies acceptance fails with `captain_not_online` without assigning the trip.
+- Migration, runner, and regression test commits: `127f44371044261374084598ad67cfec7bdb99cf`, `8bb626c69c236fe00c30604687a65b32b8d72666`, `78ecba01fa339a0ccab3d3937e408d8540b7f2ad`, `3867738c771598fa0f01176b044d0360442536c2`.
+- CI verification is pending for migration 022 and the new offline-acceptance test. Do not treat them as passed until the disposable PostgreSQL workflow succeeds.
+- No Neon migration, production change, fare/commission modification, storage provisioning, or deployment was performed.
