@@ -22,6 +22,7 @@ async function attempt(token, label) {
     method: 'POST',
     headers: {authorization: 'Bearer ' + token, accept: 'application/json', 'content-type': 'application/json'},
     body: '{}',
+    redirect: 'error',
     signal: AbortSignal.timeout(10000)
   });
   let payload = {}; try { payload = await response.json(); } catch {}
