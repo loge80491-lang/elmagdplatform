@@ -70,11 +70,11 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       if(first){await first.query('ROLLBACK').catch(()=>{});first.release();}
       if(second){await second.query('ROLLBACK').catch(()=>{});second.release();}
       if(tripIds.length){
-        await pool.query(`DELETE FROM service_events WHERE service_code='mobility' AND record_id=ANY($1::uuid[])`,[tripIds]).catch(()=>{});
-        await pool.query(`DELETE FROM mobility_trips WHERE id=ANY($1::uuid[])`,[tripIds]).catch(()=>{});
+        await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=ANY($1::uuid[]) AND status='offered'`,[tripIds]);
+        await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=ANY($1::uuid[]) AND state IN ('requested','offered')`,[tripIds]);
       }
-      await pool.query(`DELETE FROM mobility_captain_presence WHERE captain_id=ANY($1::uuid[])`,[captainIds]);
-      await pool.query(`DELETE FROM actors WHERE id=ANY($1::uuid[])`,[customerIds.concat(captainIds)]);
+      await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=ANY($1::uuid[])`,[captainIds]);
+      await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[customerIds.concat(captainIds)]);
     }
   });
   await t.test('expired captain offers are closed and dispatched to the next eligible captain',async()=>{
