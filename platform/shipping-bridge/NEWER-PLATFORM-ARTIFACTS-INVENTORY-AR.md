@@ -13,8 +13,8 @@
 | `Elmagd-Unified-Platform-WP-0.2.2.zip` | 6,590 bytes | ملف إضافة المنصة، readme، وCSS | مرشح منصة أحدث؛ غير مفحوص منطقياً |
 
 روابط الحزم:
-- [Shipping 0.3.5 RC1](../../../../elmagdeg-shipping-0.3.5-rc1.zip)
-- [Unified Platform WP 0.2.2](../../../../Elmagd-Unified-Platform-WP-0.2.2.zip)
+- [Shipping 0.3.5 RC1](https://github.com/loge80491-lang/elmagdplatform/blob/main/elmagdeg-shipping-0.3.5-rc1.zip)
+- [Unified Platform WP 0.2.2](https://github.com/loge80491-lang/elmagdplatform/blob/main/Elmagd-Unified-Platform-WP-0.2.2.zip)
 
 ## ما تم التحقق منه
 
