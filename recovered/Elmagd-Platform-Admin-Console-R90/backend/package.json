@@ -6,7 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check src/database-config.js && node --check src/document-storage.js && node --check src/security.js && node --check src/rate-limit.js && node --check scripts/migrate.js && node --check scripts/provision-admin.js && node --check public/admin-live.js && node --check public/portal.js && node --check public/track.js && node --check scripts/health-load-probe.js && node --check scripts/mobility-acceptance-race.js",
+    "check": "node --check src/server.js && node --check src/database-config.js && node --check src/document-storage.js && node --check src/security.js && node --check src/rate-limit.js && node --check scripts/migrate.js && node --check scripts/provision-admin.js && node --check public/admin-live.js && node --check public/portal.js && node --check public/track.js && node --check scripts/health-load-probe.js && node --check scripts/mobility-acceptance-race.js && node --check tests/probe-safety.test.js",
     "test": "node --test tests/*.test.js",
     "migrate": "node scripts/migrate.js",
     "release-check": "bash scripts/release-check.sh",
