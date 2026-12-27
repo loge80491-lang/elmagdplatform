@@ -18,11 +18,11 @@ test('admin provisioning validates TLS before loading the PostgreSQL driver', ()
 });
 
 test('initial admin provisioning never overwrites or reactivates an existing administrator', () => {
-  assert.match(script, /ON CONFLICT\\(kind,email\\) DO NOTHING RETURNING/);
+  assert.match(script, /ON CONFLICT\(kind,email\) DO NOTHING RETURNING/);
   assert.match(script, /admin_already_exists_no_overwrite/);
   assert.match(script, /ADMIN_DISPLAY_NAME must be 2 to 120 characters/);
   assert.match(script, /ADMIN_EMAIL must be a valid email address/);
-  assert.doesNotMatch(script, /ON CONFLICT\\(kind,email\\) DO UPDATE/);
+  assert.doesNotMatch(script, /ON CONFLICT\(kind,email\) DO UPDATE/);
   assert.doesNotMatch(script, /state='approved',password_hash=EXCLUDED/);
-  assert.doesNotMatch(script, /token_version=actors\\.token_version\\+1/);
+  assert.doesNotMatch(script, /token_version=actors\.token_version\+1/);
 });
