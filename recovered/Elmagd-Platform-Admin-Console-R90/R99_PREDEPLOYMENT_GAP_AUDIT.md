@@ -202,3 +202,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Test commit: `fa61a85e6de92cb5f7dfffb6468b9caa68cdebec`.
 - CI status for this commit has not yet been confirmed. Treat the regression as committed but unverified until the matching GitHub Actions run completes.
 - This is a test-only change. No Neon data, fare/commission settings, hosting, migration 020, or production state was changed.
+
+## Dispatch lock-order consistency and concurrent accept/reject regression (2026-12-27)
+
+- A lifecycle review identified inconsistent row-lock order: trip acceptance locked the offer row before updating/locking the trip, while rejection and dispatch locked the trip before changing the offer. Concurrent acceptance and rejection/expiry could therefore form a PostgreSQL deadlock cycle.
+- Added migration `021_mobility_accept_lock_order.sql` to make acceptance lock the trip row first and the offer row second, matching dispatch and rejection. The existing R90 migration files remain unchanged; migration 021 is appended after 020 in the migration runner.
+- Added a PostgreSQL integration test that deliberately holds the trip lock, starts acceptance in a second session, rejects the offer in the first session, then verifies acceptance resumes and returns `captain_offer_not_active` without a deadlock or partial assignment.
+- Also added a one-captain/two-trip concurrency test: simultaneous dispatch cannot issue two live offers to one captain; the second trip stays requested until the first offer is rejected, after which the captain can receive the second offer.
+- Code migration commit: `fd019e09eed7c801c1829ebb5bfcd675bae7dbe3`. Integration regression commit: `be12a15d44030dc7df8768a3e37d0bfbf9de42ab`. Migration runner/test registration commits: `b8b2e8972c5ae02402a5a74fbdf601ed830a11e7`, `7f9a6301d79130b19198302caa21f8e99416b6c5`, `b0e4408de304e0a8f23e364c569f17c45a63dfd0`, and `2996bb94ce999d3fe984c2018b852171eb96b61d`.
+- CI for the consolidated change is queued at run `52032977150` (run 330); do not claim the lock-order or new concurrency tests passed until it completes successfully.
+- Migration 021 is code-only until the approved migration process is run against a disposable/staging target. Migration 020 remains a prerequisite and remains unapplied to Neon; no Neon data, fares, commissions, storage, hosting, or production deployment was changed.
