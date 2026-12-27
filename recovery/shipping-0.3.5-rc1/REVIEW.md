@@ -9,9 +9,9 @@ Parent source: recovered 0.3.4 archive. Development candidate only.
 - Requires an assigned active courier before picked_up, with_courier, or out_for_delivery.
 - Assignment no longer implies physical pickup.
 - Delivered/returned shipments cannot have their courier reassigned.
-- Courier cannot be changed or unassigned while shipment is with courier or out for delivery; mark a delivery failure first.
+- A shipment already with a courier or out for delivery cannot be unassigned or switched away from an active courier. If that courier has been deactivated, reassignment to another active courier is permitted.
 - Status updates lock the shipment row with SELECT ... FOR UPDATE before validating its current state, preventing stale concurrent transitions.
-- Courier assignment locks the shipment row and selected active courier row inside the transaction.
+- Courier assignment locks the shipment row and selected courier row inside the transaction.
 - Assignment history is recorded as a same-status event, not a fabricated status transition.
 
 ## Local verification
@@ -19,7 +19,7 @@ Parent source: recovered 0.3.4 archive. Development candidate only.
 - PHP syntax: PASS for entrypoint and main class on PHP 8.4.24.
 - Lifecycle unit checks: 18/18 PASS.
 - ZIP integrity: PASS.
-- Updated candidate ZIP SHA-256: `cf6e265b8afe876613b9830f380720018f7a850efaa413a504eceada3e046d07`.
+- Latest candidate ZIP SHA-256: `deff53d501dbe78eb732990f23ceefba18e88582f7a99e1458e830c99cd98e34`.
 - GitHub patch: `recovery/shipping-0.3.5-rc1/lifecycle-hardening.patch`.
 
 ## Remaining release gates
