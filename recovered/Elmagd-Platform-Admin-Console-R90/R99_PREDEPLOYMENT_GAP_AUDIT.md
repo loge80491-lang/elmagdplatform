@@ -254,3 +254,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Main suite: 321 passed, 0 failed, 0 skipped. Separate release-check invocation: 308 passed, 0 failed, 1 intentional skip because it had no `TEST_DATABASE_URL`; the dedicated PostgreSQL integration suite ran in the database job.
 - PostgreSQL migration/release checks and API container build all succeeded.
 - This is automated disposable-CI evidence only. Migration 022 has not been applied to Neon, and no live deployment, physical device test, storage setup, or production operation was performed.
+
+
+## Fresh captain-presence acceptance and stale-offer redispatch (2026-12-27)
+
+- Added migration `023_mobility_accept_requires_fresh_presence.sql`. The acceptance transaction now requires both `is_online=true` and `last_seen_at > now() - interval '90 seconds'`, matching the dispatch eligibility window. It preserves the trip-before-offer lock order and the existing 30-second offer-expiry check.
+- Added PostgreSQL integration coverage proving a captain with a stale heartbeat cannot accept a still-open offer, and that expiry of an offer to a stale captain causes dispatch to select a fresh captain instead.
+- Registered migration 023 in the migration runner and disposable PostgreSQL integration migration list; updated the read-only migration-plan assertion to expect 23 migrations.
+- Latest full validation: GitHub Actions push run `52033854239` (run 355) completed successfully. Migration application, syntax/unit tests, PostgreSQL release/integration checks, and API container build all succeeded.
+- These checks ran on disposable CI PostgreSQL only. Migration 023 has **not** been applied to Neon staging. No Neon rows, fare/commission settings, storage, hosting, production deployment, or live trips were changed.
+- Physical phone/browser connectivity and background GPS behavior still require device acceptance testing.
