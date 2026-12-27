@@ -1,16 +1,16 @@
 # R99 — Mobility pre-deployment gap audit
 
-Date: 2026-12-26; refreshed by read-only staging verification on 2026-12-27
+Date: 2026-12-27; refreshed by latest-head CI and read-only staging verification
 Repository: `loge80491-lang/elmagdplatform`
 Branch: `ops/export-r90-source`
 Base implementation: R98, commit `b447004c7d7944115e1d6693a227cf1772e9be67`
 
 ## Verification completed
 
-Latest-head GitHub Actions runs for PR head `3a2d9fb20150002a451c272ae0e0fd908bdd20e9`:
-- PR validation run `52022290964`: success. PostgreSQL migrations, syntax/unit tests, PostgreSQL release checks, and API container build all completed successfully.
-- Release preflight run `52022290920`: success. Disposable PostgreSQL 17 migrations, live PostgreSQL integration suite, and API container build all completed successfully.
-- These are CI/preflight checks, not a live deployment or provider-backed acceptance test.
+Latest-head GitHub Actions runs for PR head `458264fd5dbdff1fa300f69f6ab28e7b73c65fb2`:
+- PR validation run `52029110965` (run 249): success.
+- Release preflight run `52029110913` (run 121): success.
+- Both runs completed successfully on the current PR head. These are CI/preflight checks, not a live deployment or provider-backed acceptance test.
 
 Earlier full R98 integration evidence remains:
 - `npm run check && npm test`: 262 tests, 262 passed, 0 failed, 0 skipped.
@@ -37,9 +37,16 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 2. Runtime values `DATABASE_URL`, `JWT_SECRET`, and a real operator-managed `OSRM_BASE_URL` must be supplied securely by the eventual host. CI routing uses a local stub, not a live routing provider.
 3. Provision the initial administrator through the documented secure one-time procedure, then configure and verify fare settings in staging. The existing 5% mobility commission must be preserved.
 4. The current customer UI accepts coordinates manually (with a browser current-location shortcut); it does not yet provide an embedded place-search map. Rider tracking polls coordinates and opens an external map link; it does not render a moving marker on an embedded map.
-5. Login is password-based; phone OTP/SMS is not implemented. Captain document workflow code exists, but migration 020, private bucket, credentials, exact staging CORS, encryption, lifecycle/retention policy, and provider-backed upload tests are not provisioned.
+5. Login is password-based; phone OTP/SMS is not implemented. Captain document workflow implementation and automated tests (R108–R114) are committed, including private S3-compatible POST upload policy, object verification, immutable server-side finalization, admin review, and a transactional two-document approval gate. Migration 020 remains unapplied; no private bucket, credentials, exact staging CORS, lifecycle/retention policy, or provider-backed upload acceptance test is provisioned.
 6. Notifications are authenticated in-app polling, not push/SMS. Incident reports go to the admin queue and do not call emergency services. Automatic cancellation-fee charging is absent.
 7. No live ride with real rider/captain accounts, physical devices, and an external routing provider has been performed.
+
+## R114 implementation verification (2026-12-27)
+
+- `backend/src/document-storage.js` implements provider-neutral S3-compatible signed POST uploads, short-lived private previews, server-side encryption headers, bounded reads, checksum/signature checks, and object cleanup.
+- `backend/src/server.js` keeps document operations fail-closed when storage configuration is absent and requires both identity and vehicle documents to be verified before captain approval.
+- Automated tests cover storage configuration, file constraints/signatures, document routes/UI, and the database transaction boundary.
+- This source review does not replace provider-backed staging tests. Do not apply migration 020 or enable uploads until private storage, credentials, CORS, encryption, and retention/lifecycle controls are ready.
 
 ## Release decision
 
