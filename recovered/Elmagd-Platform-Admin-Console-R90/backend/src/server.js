@@ -215,6 +215,13 @@ async function route(req,res) {
   if(method==='GET'&&path==='/v1/notifications'){const a=await needAuth(req,res);if(!a)return;const q=await pool.query(`SELECT e.id,e.service_code,e.record_id,e.event_type,e.payload,e.created_at FROM service_events e WHERE (e.service_code='mobility' AND EXISTS(SELECT 1 FROM mobility_trips t WHERE t.id=e.record_id AND (t.customer_id=$1 OR t.captain_id=$1))) OR (e.service_code='carrier_delivery' AND EXISTS(SELECT 1 FROM carrier_shipments s WHERE s.id=e.record_id AND (s.carrier_id=$1 OR s.courier_id=$1))) OR (e.service_code='marketplace' AND EXISTS(SELECT 1 FROM marketplace_orders o JOIN marketplace_stores st ON st.id=o.store_id WHERE o.id=e.record_id AND (o.customer_id=$1 OR o.courier_id=$1 OR st.merchant_id=$1))) OR (e.service_code='projects' AND EXISTS(SELECT 1 FROM platform_projects p WHERE p.id=e.record_id AND p.owner_id=$1)) OR (e.service_code='platform' AND e.actor_id=$1) ORDER BY e.created_at DESC LIMIT 100`,[a.sub]);return json(res,200,{notifications:q.rows});}
   if(method==='GET' && path==='/v1/me') {const a=await needAuth(req,res); if(!a)return; const q=await pool.query(`SELECT id,kind,display_name,phone_e164,email,state,created_at FROM actors WHERE id=$1`,[a.sub]); return json(res,200,{actor:q.rows[0]||null});}
 
+  if(method==='GET'&&path==='/v1/captain/availability'){
+    const a=await needAuth(req,res,['captain']);if(!a)return;
+    const q=await pool.query(`SELECT is_online,latitude,longitude,last_seen_at,(is_online AND last_seen_at>now()-interval '90 seconds') AS fresh FROM mobility_captain_presence WHERE captain_id=$1`,[a.sub]);
+    const row=q.rows[0]||{is_online:false,latitude:null,longitude:null,last_seen_at:null,fresh:false};
+    return json(res,200,{availability:{...row,online:Boolean(row.is_online&&row.fresh)}});
+  }
+
   if(method==='POST'&&path==='/v1/captain/availability'){
     const a=await needAuth(req,res,['captain']);if(!a)return;
     const b=await body(req);const online=b.online;
