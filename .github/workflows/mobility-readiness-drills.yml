@@ -86,27 +86,32 @@ jobs:
           if [ -f "$RUNNER_TEMP/elmagd-api.pid" ]; then
             kill "$(cat "$RUNNER_TEMP/elmagd-api.pid")" 2>/dev/null || true
           fi
-      - name: Disposable PostgreSQL backup and restore rehearsal
+      - name: Full disposable platform database backup and restore rehearsal
         shell: bash
         run: |
           set -euo pipefail
           pg_container="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -1)"
           test -n "$pg_container"
-          docker exec "$pg_container" createdb -U elmagd_test readiness_backup_source
-          docker exec "$pg_container" createdb -U elmagd_test readiness_restore_target
-          docker exec -i "$pg_container" psql -U elmagd_test -d readiness_backup_source -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE TABLE restore_probe(id integer PRIMARY KEY, marker text NOT NULL);
-          INSERT INTO restore_probe VALUES (1, 'elmagd-disposable-restore-check'), (2, 'row-two');
+          docker exec -i "$pg_container" psql -U elmagd_test -d elmagd_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE ci_restore_probe(id integer PRIMARY KEY, marker text NOT NULL);
+          INSERT INTO ci_restore_probe VALUES (1, 'elmagd-full-schema-restore-check'), (2, 'second-row');
           SQL
-          archive="$RUNNER_TEMP/elmagd-readiness.dump"
-          docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_backup_source --format=custom --no-owner --no-acl > "$archive"
+          docker exec "$pg_container" createdb -U elmagd_test readiness_restore_target
+          archive="$RUNNER_TEMP/elmagd-platform-full.dump"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --format=custom --no-owner --no-acl > "$archive"
           test -s "$archive"
           sha256sum "$archive" | tee "$archive.sha256"
           sha256sum --check "$archive.sha256"
           docker exec -i "$pg_container" pg_restore --list < "$archive" >/dev/null
           docker exec -i "$pg_container" pg_restore -U elmagd_test -d readiness_restore_target --no-owner --no-acl < "$archive"
-          source_rows="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_backup_source -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
-          restored_rows="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM restore_probe WHERE marker IN ('elmagd-disposable-restore-check','row-two')")"
-          test "$source_rows" = "2"
-          test "$restored_rows" = "$source_rows"
-          echo "Disposable backup/restore rehearsal passed: source=$source_rows restored=$restored_rows"
+          source_migrations="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM elmagd_schema_migrations")"
+          restored_migrations="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM elmagd_schema_migrations")"
+          source_probe="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM ci_restore_probe WHERE marker IN ('elmagd-full-schema-restore-check','second-row')")"
+          restored_probe="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM ci_restore_probe WHERE marker IN ('elmagd-full-schema-restore-check','second-row')")"
+          source_tables="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          restored_tables="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          test "$source_migrations" = "$restored_migrations"
+          test "$source_probe" = "2"
+          test "$restored_probe" = "$source_probe"
+          test "$source_tables" = "$restored_tables"
+          echo "Full disposable platform schema restore passed: migrations=$restored_migrations tables=$restored_tables probe_rows=$restored_probe"
