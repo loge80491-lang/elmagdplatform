@@ -98,3 +98,27 @@ test('foreground GPS refresh does nothing while hidden or offline',async()=>{
   await context.refreshTripLocation();
   assert.equal(calls,0);
 });
+
+function loadCaptainQueue(context){
+  const start=portal.indexOf('function queueCaptainLocation(tripId,pos){');
+  const end=portal.indexOf('\nasync function refreshTripLocation',start);
+  assert.ok(start>=0&&end>start,'captain location queue helper must be present');
+  vm.runInNewContext(portal.slice(start,end)+';globalThis.queueCaptainLocation=queueCaptainLocation;',context);
+}
+test('late GPS callback from a previous trip cannot enqueue a point for the new trip',()=>{
+  const context={locationTripId:'trip-new',pendingTripLocation:{latitude:30.5,longitude:31.5,sequence:9},locationSequence:9,flushTripLocation:()=>{throw new Error('stale trip must not flush');}};
+  loadCaptainQueue(context);
+  context.queueCaptainLocation('trip-old',{coords:{latitude:29.9,longitude:30.9}});
+  assert.equal(context.pendingTripLocation.latitude,30.5);
+  assert.equal(context.pendingTripLocation.sequence,9);
+  assert.equal(context.locationSequence,9);
+});
+test('GPS callback for the active trip queues the newest point',()=>{
+  let flushes=0;
+  const context={locationTripId:'trip-current',pendingTripLocation:null,locationSequence:2,flushTripLocation:()=>{flushes++;return Promise.resolve();}};
+  loadCaptainQueue(context);
+  context.queueCaptainLocation('trip-current',{coords:{latitude:30.6,longitude:31.6}});
+  assert.equal(context.pendingTripLocation.latitude,30.6);
+  assert.equal(context.pendingTripLocation.sequence,3);
+  assert.equal(flushes,1);
+});
