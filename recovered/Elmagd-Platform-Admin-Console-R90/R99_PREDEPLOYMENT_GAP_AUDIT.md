@@ -112,3 +112,10 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Code commits: portal fix `4ebcad5d725f42c719a187841301a1b92bab9ee4`; test `8b6d6c30357bfe06e0e4b41911ce29a4df31488a`.
 - CI status at audit update: no workflow run was yet returned for the test commit. Treat the change as committed but **not CI-verified** until a push/PR workflow run completes.
 - No browser/device, staging ride, database, hosting, or production changes were performed.
+
+## CI follow-up: trip-switch lock regression test harness (2026-12-27)
+
+- First run for the trip-switch lock fix (run `52031468577`) completed with failure at the test step. The TAP output showed 306 passed, 0 failed, and 6 cancelled; downstream PostgreSQL release checks and API image build were skipped.
+- Log inspection isolated the issue to the new test harness: its mocked API left the second request unresolved, so Node cancelled the test and dependent pending tests. This was not an application assertion failure.
+- Corrected the mock so the first request remains deferred while the second request resolves normally. Test fix commit: `50377f9c533453464815b9de0703a827a92e1245`.
+- Re-run status must be checked before claiming this change verified. No production, Neon, hosting, or deployment changes.
