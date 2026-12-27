@@ -7,12 +7,14 @@ const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDo
 const { ref, get, set } = require("firebase/database");
 
 let env;
-test("Firestore rules enforce participant privacy and server-only trip writes", async t => {
+test.before(async()=>{
   env = await initializeTestEnvironment({
     projectId: "demo-elmagd-rides",
     firestore: { rules: fs.readFileSync(path.join(__dirname,"../../firestore.rules"),"utf8") },
     database: { rules: fs.readFileSync(path.join(__dirname,"../../database.rules.json"),"utf8") }
   });
+});
+test("Firestore rules enforce participant privacy and server-only trip writes", async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db=ctx.firestore();
     await setDoc(doc(db,"trips","owned"),{customerId:"customer-1",captainId:"captain-1",state:"started",requestedAt:new Date()});
@@ -34,8 +36,6 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
   const results=await assertSucceeds(getDocs(openQuery));
   assert.equal(results.size,2);
-  await env.cleanup();
-  env=null;
 });
 test.after(async()=>{if(env)await env.cleanup();});
 
