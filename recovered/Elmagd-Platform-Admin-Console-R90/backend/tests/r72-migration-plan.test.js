@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '../..');
 test('migration plan runs without DATABASE_URL and does not connect to PostgreSQL', () => {
   const result = spawnSync(process.execPath, ['scripts/migrate.js', '--plan'], {
     cwd: path.join(root, 'backend'),
-    env: {...process.env, DATABASE_URL: ''},
+    env: {...process.env, DATABASE_URL: '', ENABLE_CAPTAIN_DOCUMENT_MIGRATION: '', CAPTAIN_DOCUMENT_STORAGE_READY: ''},
     encoding: 'utf8'
   });
   assert.equal(result.status, 0, result.stderr);
@@ -26,6 +26,33 @@ test('migration plan runs without DATABASE_URL and does not connect to PostgreSQ
   assert.match(result.stdout, /024_mobility_accept_serializes_captain_assignments\.sql/);
   assert.match(result.stdout, /025_mobility_admin_suspension_guard\.sql/);
   assert.match(result.stdout, /Total: 25 migrations\. No changes were made\./);
+});
+
+test('captain document migration is excluded by default and requires verified storage opt-in', () => {
+  const defaultPlan = spawnSync(process.execPath, ['scripts/migrate.js', '--plan'], {
+    cwd: path.join(root, 'backend'),
+    env: {...process.env, DATABASE_URL: '', ENABLE_CAPTAIN_DOCUMENT_MIGRATION: '', CAPTAIN_DOCUMENT_STORAGE_READY: ''},
+    encoding: 'utf8'
+  });
+  assert.equal(defaultPlan.status, 0, defaultPlan.stderr);
+  assert.doesNotMatch(defaultPlan.stdout, /020_captain_documents\\.sql/);
+
+  const blocked = spawnSync(process.execPath, ['scripts/migrate.js', '--plan'], {
+    cwd: path.join(root, 'backend'),
+    env: {...process.env, DATABASE_URL: '', ENABLE_CAPTAIN_DOCUMENT_MIGRATION: '1', CAPTAIN_DOCUMENT_STORAGE_READY: ''},
+    encoding: 'utf8'
+  });
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /captain document storage must be provisioned and verified/);
+
+  const enabled = spawnSync(process.execPath, ['scripts/migrate.js', '--plan'], {
+    cwd: path.join(root, 'backend'),
+    env: {...process.env, DATABASE_URL: '', ENABLE_CAPTAIN_DOCUMENT_MIGRATION: '1', CAPTAIN_DOCUMENT_STORAGE_READY: 'YES'},
+    encoding: 'utf8'
+  });
+  assert.equal(enabled.status, 0, enabled.stderr);
+  assert.match(enabled.stdout, /020_captain_documents\\.sql/);
+  assert.match(enabled.stdout, /Total: 25 migrations\\. No changes were made\\./);
 });
 
 test('migration planning is exposed as an npm script and documented as read-only', () => {
