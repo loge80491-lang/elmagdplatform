@@ -12,23 +12,22 @@ const route=server.slice(start,end);
 test('fresh captain heartbeats update presence without rescanning pending trips',()=>{
   assert.ok(start>=0&&end>start,'captain availability route must exist');
   assert.match(route,/SELECT \(is_online AND last_seen_at>now\(\)-interval '90 seconds'\) AS fresh/);
-  assert.match(route,/WHERE captain_id=\$1 FOR UPDATE/);
+  assert.match(route,/FROM mobility_captain_presence WHERE captain_id=\$1/);
   assert.match(route,/const wasFresh=Boolean\(prior\.rows\[0\]\?\.fresh\)/);
   assert.match(route,/if\(online&&!wasFresh\)/);
   assert.ok(route.indexOf("if(online&&!wasFresh)")<route.indexOf("SELECT dispatch_expired_mobility_offers()"));
   assert.ok(route.indexOf("if(online&&!wasFresh)")<route.indexOf("SELECT id FROM mobility_trips WHERE captain_id IS NULL AND state='requested'"));
-  assert.match(route,/for\(const trip of pending\.rows\) await client\.query\('SELECT dispatch_mobility_trip\(\$1\)'/);
+  assert.match(route,/for\(const trip of pending\.rows\) await pool\.query\('SELECT dispatch_mobility_trip\(\$1\)'/);
 });
 
 test('offline transition still releases outstanding offers and redispatches affected trips',()=>{
   assert.match(route,/else if\(!online\)/);
   assert.match(route,/UPDATE mobility_trip_offers SET status='expired'.*WHERE captain_id=\$1 AND status='offered' RETURNING trip_id/);
-  assert.match(route,/for\(const offer of released\.rows\) await client\.query\('SELECT dispatch_mobility_trip\(\$1\)'/);
+  assert.match(route,/for\(const offer of released\.rows\) await pool\.query\('SELECT dispatch_mobility_trip\(\$1\)'/);
 });
 
-test('presence transition and its dispatch work share a transaction with rollback and release',()=>{
-  assert.ok(route.indexOf("await client.query('BEGIN')")>=0);
-  assert.ok(route.indexOf("await client.query('COMMIT')")>route.indexOf("if(online&&!wasFresh)"));
-  assert.ok(route.indexOf("await client.query('ROLLBACK')")>route.indexOf("await client.query('COMMIT')"));
-  assert.ok(route.indexOf("client.release()")>route.indexOf("await client.query('ROLLBACK')"));
+test('presence is committed before dispatch work to avoid holding a presence lock while locking trips',()=>{
+  assert.ok(route.indexOf('const q=await pool.query')>route.indexOf('const wasFresh='));
+  assert.ok(route.indexOf('const q=await pool.query')<route.indexOf("if(online&&!wasFresh)"));
+  assert.doesNotMatch(route,/FOR UPDATE|BEGIN|COMMIT|ROLLBACK/);
 });
