@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Elmagdeg Platform Shipping Bridge
  * Description: Arabic RTL shipping section for the Elmagdeg Platform page.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Elmagdeg
  * Text Domain: elmagdeg-platform-shipping
  */
@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class Elmagdeg_Platform_Shipping_Bridge {
-	const VERSION = '0.1.0';
+	const VERSION = '0.1.1';
 
 	public static function init() {
 		add_shortcode( 'elmagdeg_platform_shipping', array( __CLASS__, 'render' ) );
@@ -21,7 +21,7 @@ final class Elmagdeg_Platform_Shipping_Bridge {
 	public static function render( $atts = array(), $content = null ) {
 		$atts = shortcode_atts(
 			array(
-				'whatsapp' => '201142209001',
+				'whatsapp'  => '201142209001',
 				'store_url' => home_url( '/متجر-المجد/' ),
 			),
 			$atts,
@@ -29,13 +29,22 @@ final class Elmagdeg_Platform_Shipping_Bridge {
 		);
 
 		$whatsapp = preg_replace( '/[^0-9]/', '', (string) $atts['whatsapp'] );
+		if ( ! preg_match( '/^[0-9]{8,15}$/', $whatsapp ) ) {
+			$whatsapp = '201142209001';
+		}
+
 		$store_url = esc_url( $atts['store_url'] );
+		if ( empty( $store_url ) ) {
+			$store_url = esc_url( home_url( '/متجر-المجد/' ) );
+		}
+
 		$whatsapp_url = 'https://wa.me/' . $whatsapp . '?text=' . rawurlencode( 'مرحباً، أريد الاستفسار عن خدمة الشحن من منصة المجد.' );
 		$tracking_available = shortcode_exists( 'elmagdeg_shipping_track' );
+		$section_id = function_exists( 'wp_unique_id' ) ? wp_unique_id( 'elmagdeg-shipping-' ) : 'elmagdeg-shipping-' . substr( md5( __FILE__ ), 0, 8 );
 
 		ob_start();
 		?>
-		<section class="elmagdeg-platform-shipping" dir="rtl" aria-labelledby="elmagdeg-shipping-title">
+		<section class="elmagdeg-platform-shipping" dir="rtl" aria-labelledby="<?php echo esc_attr( $section_id ); ?>-title">
 			<style>
 				.elmagdeg-platform-shipping{--em-gold:#d4af37;--em-navy:#0f2040;--em-cream:#f7f3e9;margin:24px 0;font-family:inherit;color:var(--em-navy)}
 				.elmagdeg-platform-shipping *{box-sizing:border-box}
@@ -50,29 +59,21 @@ final class Elmagdeg_Platform_Shipping_Bridge {
 				.elmagdeg-platform-shipping .em-ship-card h3{font-size:18px;color:var(--em-navy);margin:0 0 8px}
 				.elmagdeg-platform-shipping .em-ship-track{margin-top:18px;padding:18px;border:1px solid #e5dcc7;border-radius:14px;background:#fff}
 				.elmagdeg-platform-shipping .em-ship-note{font-size:13px;color:#5b6473;margin-top:12px}
+				.elmagdeg-platform-shipping a:focus-visible{outline:3px solid var(--em-navy);outline-offset:3px}
 				@media(max-width:520px){.elmagdeg-platform-shipping .em-ship-actions{flex-direction:column}.elmagdeg-platform-shipping .em-ship-btn{width:100%}}
 			</style>
 			<div class="em-ship-hero">
-				<h2 id="elmagdeg-shipping-title">الشحن والخدمات اللوجستية من منصة المجد</h2>
+				<h2 id="<?php echo esc_attr( $section_id ); ?>-title">الشحن والخدمات اللوجستية من منصة المجد</h2>
 				<p>تابع طلبات الشحن وتواصل معنا لتنسيق استلام وتسليم المنتجات والخامات. تفاصيل التكلفة والتغطية وموعد التسليم يتم تأكيدها قبل الاتفاق.</p>
 				<div class="em-ship-actions">
 					<a class="em-ship-btn" href="<?php echo esc_url( $whatsapp_url ); ?>" target="_blank" rel="noopener noreferrer">استفسر عن الشحن عبر واتساب</a>
-					<a class="em-ship-btn alt" href="<?php echo $store_url; ?>">تصفح متجر المجد</a>
+					<a class="em-ship-btn alt" href="<?php echo esc_url( $store_url ); ?>">تصفح متجر المجد</a>
 				</div>
 			</div>
 			<div class="em-ship-grid">
-				<div class="em-ship-card">
-					<h3>شحن مشتريات المتجر</h3>
-					<p>استفسر عن إمكانية شحن المنتجات ومواد ومستلزمات الأعمال قبل تأكيد الطلب.</p>
-				</div>
-				<div class="em-ship-card">
-					<h3>تتبع الشحنة</h3>
-					<p>استخدم رقم التتبع الصادر لك لمعرفة آخر حالة مسجلة للشحنة.</p>
-				</div>
-				<div class="em-ship-card">
-					<h3>تنسيق الاستلام والتسليم</h3>
-					<p>تواصل مع فريق المجد لمراجعة بيانات الشحنة وتفاصيل التنسيق المتاحة.</p>
-				</div>
+				<div class="em-ship-card"><h3>شحن مشتريات المتجر</h3><p>استفسر عن إمكانية شحن المنتجات ومواد ومستلزمات الأعمال قبل تأكيد الطلب.</p></div>
+				<div class="em-ship-card"><h3>تتبع الشحنة</h3><p>استخدم رقم التتبع الصادر لك لمعرفة آخر حالة مسجلة للشحنة.</p></div>
+				<div class="em-ship-card"><h3>تنسيق الاستلام والتسليم</h3><p>تواصل مع فريق المجد لمراجعة بيانات الشحنة وتفاصيل التنسيق المتاحة.</p></div>
 			</div>
 			<div class="em-ship-track">
 				<h3>استعلام عن شحنة</h3>
