@@ -62,7 +62,12 @@ test('late captain heartbeat location callback cannot restore presence after gen
   assert.equal(requests,0);
   assert.equal(context.captainPresenceInFlight,false);
 });
-test('captain presence failure explains the 90-second server freshness window and records successful refresh time',()=>{\n  assert.match(portal,/captainPresenceLastSuccessAt=Date\.now\(\)/);\n  assert.match(portal,/الأقدم من 90 ثانية/);\n  assert.match(portal,/قد يستبعدك الخادم من الرحلات الجديدة بعد 90 ثانية/);\n});\ntest('captain trip tracking retains the latest point and retries after reconnect',()=>{
+test('captain presence failure explains the 90-second server freshness window and records successful refresh time',()=>{
+  assert.match(portal,/captainPresenceLastSuccessAt=Date\.now\(\)/);
+  assert.match(portal,/الأقدم من 90 ثانية/);
+  assert.match(portal,/قد يستبعدك الخادم من الرحلات الجديدة بعد 90 ثانية/);
+});
+test('captain trip tracking retains the latest point and retries after reconnect',()=>{
   assert.match(portal,/pendingTripLocation=\{latitude:pos\.coords\.latitude,longitude:pos\.coords\.longitude,sequence:\+\+locationSequence\}/);
   assert.match(portal,/window\.addEventListener\('online'/);
   assert.match(portal,/window\.addEventListener\('offline'/);
