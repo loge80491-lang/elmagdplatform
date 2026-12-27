@@ -41,6 +41,7 @@ async function worker() {
     }
   }
 }
+async function main() {
 const started = performance.now();
 await Promise.all(Array.from({ length: concurrency }, worker));
 samples.sort((a, b) => a - b);
@@ -60,3 +61,5 @@ const summary = {
 };
 console.log(JSON.stringify(summary, null, 2));
 if (!requests || failures || percentile(0.95) > 1000) process.exitCode = 1;
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
