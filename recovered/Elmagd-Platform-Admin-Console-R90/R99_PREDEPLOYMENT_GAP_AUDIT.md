@@ -351,3 +351,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - The first CI attempt exposed an overly literal static-test assertion for the cancellation event. The route intentionally selects the event name using a role-based ternary; the assertion was corrected to match the actual implementation. This was a test assertion issue, not an API runtime failure.
 - Recovered-source GitHub Actions run **438** (`52037330039`) completed successfully on the corrected test commit. Syntax/unit suite: **316 passed, 0 failed, 1 skipped**. PostgreSQL integration suite, PostgreSQL release checks, API container build, and cleanup all passed. The duplicate-cancellation PostgreSQL regression and HTTP cancellation/location-privacy integration test both passed.
 - These tests ran against disposable CI PostgreSQL only. No Neon or production database changes were made; migration 020 remains gated pending private object-storage provisioning. PR #2 remains Draft and unmerged.
+
+
+## Initial administrator provisioning hardening (2026-12-27)
+
+- Changed `scripts/provision-admin.js` from an upsert that could silently overwrite credentials and reactivate an existing administrator to create-only behavior using `ON CONFLICT(kind,email) DO NOTHING`.
+- If the normalized administrator email already exists, provisioning now fails with `admin_already_exists_no_overwrite`; it no longer changes an existing administrator's state, password hash, or token version.
+- Added trimmed display-name bounds (2–120 characters), normalized email validation, and moved these input checks before opening the PostgreSQL pool.
+- Updated the password-rotation and TLS/provisioning regression tests to assert the create-only contract and ensure no overwrite/reactivation path remains.
+- Recovered-source GitHub Actions run **451** (`52037580447`) completed successfully: syntax/unit tests **317 passed, 0 failed, 1 skipped**, PostgreSQL release checks passed, API container build passed, and cleanup passed. The new create-only provisioning test passed.
+- This is code/test hardening only. The provisioning script was not executed, no admin actor was created or modified, and no Neon/production data, credentials, or hosting were touched.
