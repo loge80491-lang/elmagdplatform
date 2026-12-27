@@ -121,17 +121,19 @@ export const updateCaptainLocation = onCall(async r=>{
   const captainId=uid(r), {tripId,location}=r.data??{};
   if(typeof tripId!=="string"||!pointOk(location))
     throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
-  const trip=await db.collection("trips").doc(tripId).get();
-  if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
-  const d=trip.data()!;
-  if(d.captainId!==captainId)
-    throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
-  if(!["accepted","arrived","started"].includes(d.state))
-    throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
-  await db.collection("tripLocations").doc(tripId).set({
-    captainId, customerId:d.customerId,
-    captain:{lat:location.lat,lng:location.lng,updatedAt:Date.now()}
-  },{merge:true});
+  await db.runTransaction(async tx=>{
+    const trip=await tx.get(db.collection("trips").doc(tripId));
+    if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    const d=trip.data()!;
+    if(d.captainId!==captainId)
+      throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
+    if(!["accepted","arrived","started"].includes(d.state))
+      throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
+    tx.set(db.collection("tripLocations").doc(tripId),{
+      captainId, customerId:d.customerId,
+      captain:{lat:location.lat,lng:location.lng,updatedAt:FieldValue.serverTimestamp()}
+    },{merge:true});
+  });
   return {tripId,updated:true};
 });
 
@@ -164,17 +166,19 @@ export const updateCustomerLocation = onCall(async r=>{
   const customerId=uid(r), {tripId,location}=r.data??{};
   if(typeof tripId!=="string"||!pointOk(location))
     throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
-  const trip=await db.collection("trips").doc(tripId).get();
-  if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
-  const d=trip.data()!;
-  if(d.customerId!==customerId)
-    throw new HttpsError("permission-denied","الموقع متاح لصاحب الرحلة فقط");
-  if(!["accepted","arrived","started"].includes(d.state))
-    throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
-  await db.collection("tripLocations").doc(tripId).set({
-    customerId, captainId:d.captainId,
-    customer:{lat:location.lat,lng:location.lng,updatedAt:Date.now()}
-  },{merge:true});
+  await db.runTransaction(async tx=>{
+    const trip=await tx.get(db.collection("trips").doc(tripId));
+    if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    const d=trip.data()!;
+    if(d.customerId!==customerId)
+      throw new HttpsError("permission-denied","الموقع متاح لصاحب الرحلة فقط");
+    if(!["accepted","arrived","started"].includes(d.state))
+      throw new HttpsError("failed-precondition","تحديث الموقع غير متاح في حالة الرحلة الحالية");
+    tx.set(db.collection("tripLocations").doc(tripId),{
+      customerId, captainId:d.captainId,
+      customer:{lat:location.lat,lng:location.lng,updatedAt:FieldValue.serverTimestamp()}
+    },{merge:true});
+  });
   return {tripId,updated:true};
 });
 
