@@ -5,6 +5,11 @@ service cloud.firestore {
     function tripMember(d) {
       return signedIn() && (d.customerId == request.auth.uid || d.captainId == request.auth.uid);
     }
+    function verifiedOnlineCaptain() {
+      return signedIn()
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+    }
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
@@ -17,7 +22,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /trips/{tripId} {
-      allow read: if tripMember(resource.data);
+      allow read: if tripMember(resource.data)
+        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
       allow create, update, delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
