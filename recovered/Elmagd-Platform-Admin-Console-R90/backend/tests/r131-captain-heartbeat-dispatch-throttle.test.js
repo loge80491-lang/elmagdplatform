@@ -22,7 +22,7 @@ test('fresh captain heartbeats update presence without rescanning pending trips'
 
 test('offline transition still releases outstanding offers and redispatches affected trips',()=>{
   assert.match(route,/else if\(!online\)/);
-  assert.match(route,/UPDATE mobility_trip_offers SET status='expired'.*WHERE captain_id=\$1 AND status='offered' RETURNING trip_id/);
+  assert.match(route,/UPDATE mobility_trip_offers SET status='expired'.*WHERE captain_id=\$1 AND status='offered' AND EXISTS \(SELECT 1 FROM mobility_captain_presence p WHERE p.captain_id=\$1 AND p.is_online=false\) RETURNING trip_id/);
   assert.match(route,/for\(const offer of released\.rows\) await pool\.query\('SELECT dispatch_mobility_trip\(\$1\)'/);
 });
 
