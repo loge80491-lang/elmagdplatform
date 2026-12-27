@@ -282,3 +282,12 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Verified the second sweeper waits for the trip lock, observes the first replacement offer, and does not create a duplicate active offer. The trip ends with exactly one live offer.
 - GitHub Actions push run `52034354275` (run 365) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
 - This verifies concurrent sweeper behavior at the PostgreSQL function/transaction level; it is not a live multi-replica deployment test. No Neon migration/data changes or production deployment were made.
+
+
+## Sweep worker lifecycle hardening (2026-12-27)
+
+- Serialized timer callbacks within each API process so a slow database sweep cannot overlap another sweep from the same process.
+- Graceful shutdown now clears the timer and awaits any in-flight sweep before ending the PostgreSQL pool.
+- Existing two-session PostgreSQL concurrency regression continues to verify that multiple processes/sweepers cannot create duplicate active offers for the same trip.
+- GitHub Actions push run `52034471048` (run 368) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
+- These are CI/container tests only. No staging deployment, Neon migration, production traffic, or real ride operation was performed.
