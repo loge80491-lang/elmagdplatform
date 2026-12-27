@@ -568,10 +568,15 @@ const live=await fetch(base+'/health/live');assert.equal(live.status,200);assert
           const old=await pool.query(`SELECT status FROM mobility_trip_offers WHERE trip_id=$1 AND captain_id=$2`,[tripId,firstId]);
           assert.equal(old.rows[0].status,'expired');
         }finally{
-          if(tripId)await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
-          if(tripId)await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
-          await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=ANY($1::uuid[])`,[[firstId,secondId]]);
-          await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,firstId,secondId]]);
+          const cleanup=await pool.connect();
+          try{
+            await cleanup.query('BEGIN');
+            if(tripId)await cleanup.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
+            if(tripId)await cleanup.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
+            await cleanup.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=ANY($1::uuid[])`,[[firstId,secondId]]);
+            await cleanup.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,firstId,secondId]]);
+            await cleanup.query('COMMIT');
+          }catch(error){await cleanup.query('ROLLBACK');throw error;}finally{cleanup.release();}
         }
       }
       const email=`r37-${crypto.randomUUID()}@example.test`,password='Integration-Passphrase-2026!';const reg=await fetch(base+'/v1/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({display_name:'R37 Integration Customer',email,password})});assert.equal(reg.status,201);const created=await reg.json();
