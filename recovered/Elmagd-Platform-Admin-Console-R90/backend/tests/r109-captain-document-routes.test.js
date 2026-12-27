@@ -25,5 +25,5 @@ test('admin document preview is short lived and review is transactional',()=>{
 test('captain approval route remains fail closed and generic state cannot approve captains',()=>{
  assert.match(server,/captain_document_verification_not_available/);
  const start=server.indexOf('const actorState='),end=server.indexOf('const actorApproval=',start),route=server.slice(start,end);
- assert.ok(route.includes("kind='captain' AND $2 IN ('suspended','inactive')"));
+ assert.ok(route.includes("kind='captain' AND $2::text IN ('suspended','inactive')"));
 });
