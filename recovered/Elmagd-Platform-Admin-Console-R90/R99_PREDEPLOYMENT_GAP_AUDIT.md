@@ -1,6 +1,6 @@
 # R99 — Mobility pre-deployment gap audit
 
-Date: 2026-12-26; refreshed by read-only staging verification on 2026-12-27 02:03 Cairo time
+Date: 2026-12-26; refreshed by read-only staging verification on 2026-12-27
 Repository: `loge80491-lang/elmagdplatform`
 Branch: `ops/export-r90-source`
 Base implementation: R98, commit `b447004c7d7944115e1d6693a227cf1772e9be67`
@@ -27,6 +27,8 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 - Actors, trips, offers, captain-presence rows, and commission-ledger rows: 0 in this branch.
 - Migration `020_captain_documents.sql` is not applied: `public.partner_documents` does not exist.
 - Neon object storage is enabled, but the branch has no buckets.
+- Read-only privilege check found no table grants to `PUBLIC`, `anon`, or `authenticated` on the inspected public schema tables.
+- The inspected tables have PostgreSQL row-level security disabled. This is not evidence of public exposure by itself because the checked roles have no table grants; the API must remain the only access path, and runtime DB credentials must never reach the browser.
 - All checks above were read-only; no database rows or schema were changed.
 
 ## Remaining launch blockers
