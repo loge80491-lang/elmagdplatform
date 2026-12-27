@@ -27,7 +27,8 @@ const files = [
   '019_mobility_cancellation_incidents.sql',
   '020_captain_documents.sql',
   '021_mobility_accept_lock_order.sql',
-  '022_mobility_accept_requires_online_captain.sql'
+  '022_mobility_accept_requires_online_captain.sql',
+  '023_mobility_accept_requires_fresh_presence.sql'
 ];
 
 function migrationPlan() {
