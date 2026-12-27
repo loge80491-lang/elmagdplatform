@@ -28,8 +28,11 @@ export const createTrip = onCall(async r => {
   if (!pointOk(pickup)||!pointOk(destination)||typeof requestId!=="string"||requestId.length<12)
     throw new HttpsError("invalid-argument","بيانات الرحلة أو requestId غير صحيحة");
   const ref=db.collection("trips").doc(requestId);
+  const userRef=db.collection("users").doc(customerId);
   await db.runTransaction(async tx=>{
-    const old=await tx.get(ref);
+    const [user,old]=await Promise.all([tx.get(userRef),tx.get(ref)]);
+    if(!user.exists||user.data()?.role!=="customer")
+      throw new HttpsError("permission-denied","إنشاء الرحلات متاح لحسابات العملاء فقط");
     if(old.exists) {
       const d=old.data()!;
       if(d.customerId!==customerId) throw new HttpsError("already-exists","معرّف مستخدم");
@@ -62,7 +65,7 @@ export const acceptTrip = onCall(async r=>{
     }
     if(t.data()?.state!=="requested"||t.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!c.exists||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
+    if(!c.exists||c.data()?.role!=="captain"||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
@@ -139,9 +142,11 @@ export const requestCaptainAccess = onCall(async r=>{
   if(displayName.length<2||displayName.length>100)
     throw new HttpsError("invalid-argument","الاسم مطلوب وبطول صحيح");
   const ref=db.collection("captains").doc(captainId);
+  const userRef=db.collection("users").doc(captainId);
   let status="pending";
   await db.runTransaction(async tx=>{
-    const snap=await tx.get(ref);
+    const [snap,user]=await Promise.all([tx.get(ref),tx.get(userRef)]);
+    if(user.exists) throw new HttpsError("failed-precondition","حساب العميل لا يمكن تحويله إلى كابتن");
     if(snap.exists){
       const d=snap.data()!;
       status=String(d.verificationStatus??"pending");
@@ -182,7 +187,7 @@ export const setCaptainAvailability = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
-    if(!snap.exists||snap.data()?.verificationStatus!=="verified")
+    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified")
       throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
   });
