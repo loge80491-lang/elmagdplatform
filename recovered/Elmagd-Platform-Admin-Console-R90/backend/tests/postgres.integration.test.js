@@ -206,6 +206,32 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,captainId]]);
     }
   });
+  await t.test('expired offer is reassigned away from stale presence to a fresh captain',async()=>{
+    const suffix=crypto.randomUUID();
+    const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Stale-redispatch customer ${suffix}`]);
+    const captains=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved'),('captain',$2,'approved') RETURNING id`,[`Stale-redispatch offline ${suffix}`,`Stale-redispatch fresh ${suffix}`]);
+    const customerId=customer.rows[0].id,staleId=captains.rows[0].id,freshId=captains.rows[1].id;
+    let tripId=null;
+    try{
+      await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now()-interval '2 minutes'),($2,true,30.0450,31.2360,now())`,[staleId,freshId]);
+      const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination,state) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb,'offered') RETURNING id`,[customerId]);
+      tripId=trip.rows[0].id;
+      await pool.query(`INSERT INTO mobility_trip_offers(trip_id,captain_id,distance_meters,status,offered_at,expires_at) VALUES($1,$2,10,'offered',now()-interval '2 minutes',now()-interval '1 minute')`,[tripId,staleId]);
+      const count=await pool.query(`SELECT dispatch_expired_mobility_offers() AS count`);
+      assert.equal(Number(count.rows[0].count),1);
+      const offers=await pool.query(`SELECT captain_id,status FROM mobility_trip_offers WHERE trip_id=$1 ORDER BY offered_at`,[tripId]);
+      assert.equal(offers.rows.length,2);
+      assert.equal(offers.rows[0].captain_id,staleId);
+      assert.equal(offers.rows[0].status,'expired');
+      assert.equal(offers.rows[1].captain_id,freshId);
+      assert.equal(offers.rows[1].status,'offered');
+    }finally{
+      if(tripId)await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
+      if(tripId)await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
+      await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=ANY($1::uuid[])`,[[staleId,freshId]]);
+      await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,staleId,freshId]]);
+    }
+  });
   await t.test('customer cancellation wins cleanly over a concurrent captain acceptance',async()=>{
     const suffix=crypto.randomUUID();
     const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Cancel-vs-accept customer ${suffix}`]);
