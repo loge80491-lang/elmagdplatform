@@ -1,6 +1,6 @@
 # R106 — Secure captain document verification design
 
-Status: design only; not implemented or enabled.
+Status: superseded design baseline. The implementation was added in R108–R114 and is committed in the current draft PR; it remains disabled until isolated staging storage and migration gates are completed. See `R112_DOCUMENT_STORAGE_OPERATIONS.md` for the current implementation contract and activation checklist.
 
 ## Purpose
 
