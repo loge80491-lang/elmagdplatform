@@ -51,7 +51,7 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       const trip=await client.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customer.rows[0].id]);
       const initial=await client.query(`SELECT (dispatch_mobility_trip($1)).captain_id captain_id`,[trip.rows[0].id]);
       assert.equal(initial.rows[0].captain_id,first.rows[0].id);
-      await client.query(`UPDATE mobility_trip_offers SET expires_at=now()-interval '1 second' WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[trip.rows[0].id,first.rows[0].id]);
+      await client.query(`UPDATE mobility_trip_offers SET offered_at=now()-interval '2 seconds',expires_at=now()-interval '1 second' WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[trip.rows[0].id,first.rows[0].id]);
       await client.query('SELECT dispatch_expired_mobility_offers()');
       const offers=await client.query(`SELECT captain_id,status,expires_at FROM mobility_trip_offers WHERE trip_id=$1 ORDER BY offered_at`,[trip.rows[0].id]);
       assert.equal(offers.rowCount,2);
