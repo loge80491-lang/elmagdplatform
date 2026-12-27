@@ -48,6 +48,17 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 - Extended the HTTP trip lifecycle integration to confirm a second cash-received request returns HTTP 409 after the first successful confirmation.
 - The new tests passed on disposable PostgreSQL CI. They do not create or alter real trips, actors, fare settings, or commission settings in Neon.
 
+## Foreground resume GPS refresh (2026-12-27)
+
+- Added a `visibilitychange` handler: when the captain returns to the foreground during an active trip, the portal requests a fresh GPS fix with `maximumAge: 0`, stores it as the newest pending point, and immediately attempts delivery.
+- The handler is gated by active trip, online state, geolocation availability, and visible document state; stale callbacks for a different trip are ignored.
+- Added executable Node VM tests for fresh foreground GPS acquisition and for no-op behavior while hidden/offline.
+- Initial CI attempt exposed a test harness boundary error (`document is not defined`) because the extracted send helper accidentally included browser lifecycle code. This was a test-isolation defect; the test extraction boundary was corrected. The foreground tests themselves passed on that initial attempt.
+- Corrected code/test head: `9821eff3469be31a512adcc662a5b0e5498574bf`.
+- Push validation run `52031059834` and PR validation run `52031065362`: both success. Main validation: 308 passed, 0 failed; PostgreSQL integration passed; migration/release checks and API container build succeeded.
+- R90 preflight run `52031065450`: success. Disposable PostgreSQL 17 migrations and live PostgreSQL integration suite passed; API container build succeeded.
+- These are CI/browser-logic tests. They do not prove background GPS execution while the browser is suspended, physical-device location permissions, OS battery policy, or real mobile network behavior.
+
 ## Browser tracking reconnect retry hardening (2026-12-27)
 - Added dynamic Node VM tests for the extracted browser flush helper: offline state retains the pending point without making a request; a transient request failure retains it; a later successful retry clears it; concurrent flush calls do not overlap; and completion of an older request cannot clear a newer point.
 - Final test commit: `2994bebe60d651eb7f80864ab4c6cf54f202a3be`; GitHub Actions run `52030742099` (run 274): success. `npm run check && npm test`: 306 passed, 0 failed; PostgreSQL integration, migrations/release checks, and API container build succeeded on disposable CI infrastructure.
