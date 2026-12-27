@@ -101,8 +101,10 @@ jobs:
             test -f "$migration"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
             checksum="$(sha256sum "$migration" | awk '{print $1}')"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v checksum="$checksum" \
-              -c "INSERT INTO elmagd_schema_migrations(file_name,sha256) VALUES (:'file_name', :'checksum')"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v checksum="$checksum" <<'SQL'
+          INSERT INTO elmagd_schema_migrations(file_name,sha256)
+          VALUES (:'file_name', :'checksum');
+          SQL
           done
           if psql "$DATABASE_URL" -Atqc "SELECT 1 FROM elmagd_schema_migrations WHERE file_name='020_captain_documents.sql'" | grep -q 1; then
             echo "Forbidden migration 020 was recorded in the disposable database." >&2
