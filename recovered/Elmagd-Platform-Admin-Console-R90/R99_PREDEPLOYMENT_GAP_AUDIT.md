@@ -156,3 +156,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Added dynamic regressions for a late callback from an old watch after same-trip restart and a late foreground GPS response after same-trip restart.
 - Code commit: `a60799373decb3dbbc0ceca9cc7d3c27c87c99e5`; test commit: `55054347f382076c2ce4097235164397ea83b528`.
 - Latest CI run `52032141557` (run 305) is in progress; do not treat generation-guard tests as verified until it completes.
+
+
+## CI verification: GPS watch-generation protection (2026-12-27)
+
+- CI run `52032141557` (run 305) completed successfully on the watch-generation implementation and its tests.
+- Main syntax/unit test suite: 317 passed, 0 failed, 0 cancelled. Standalone release-check suite: 308 passed, 0 failed, 1 intentional skip (PostgreSQL integration disabled in that separate invocation). PostgreSQL migrations/release checks and API Docker image build all completed successfully.
+- Dynamic tests explicitly passed for ignoring a late callback from a stopped watch after restarting the same trip and ignoring a late foreground GPS response after the same-trip restart.
+- The coordinate-type and terminal-trip HTTP integration tests were already verified by run 301; no regressions were introduced by the watch-generation guard.
+- Automated CI does not replace physical-device tests for browser suspension, mobile OS permission revocation, battery restrictions, or actual network loss/recovery.
+- No Neon data, fare/commission settings, private storage, hosting, production deployment, or merge was changed.
