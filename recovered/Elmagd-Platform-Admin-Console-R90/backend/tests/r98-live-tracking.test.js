@@ -70,6 +70,29 @@ test('tracking flush serializes requests and never clears a newer GPS point',asy
   assert.equal(context.locationSendInFlight,false);
 });
 
+
+test('switching trips does not release an in-flight location request lock',async()=>{
+  let release,attempts=0;
+  const context={locationTripId:'trip-old',pendingTripLocation:{latitude:30.1,longitude:31.2,sequence:1},locationSendInFlight:false,lastLocationSent:0,navigator:{onLine:true},Date,api:()=>{attempts++;return new Promise(resolve=>{release=resolve;});},$:()=>({set textContent(value){void value;}})};
+  loadTrackingFlush(context);
+  const oldRequest=context.flushTripLocation();
+  context.locationTripId='trip-new';
+  context.pendingTripLocation={latitude:30.4,longitude:31.5,sequence:2};
+  await context.flushTripLocation();
+  assert.equal(attempts,1,'new trip must wait for the old in-flight request to settle');
+  release();
+  await oldRequest;
+  assert.equal(context.pendingTripLocation.sequence,2,'old response must not clear the new trip point');
+  await context.flushTripLocation();
+  assert.equal(attempts,2,'new trip point should send after the old request releases the lock');
+});
+test('starting location sharing never resets the global in-flight request lock',()=>{
+  const start=portal.indexOf('if(b.dataset.shareLocation){');
+  const end=portal.indexOf('if(b.dataset.pickupCode)',start);
+  assert.ok(start>=0&&end>start,'share-location action must be present');
+  assert.doesNotMatch(portal.slice(start,end),/locationSendInFlight=false/);
+});
+
 function loadRefreshTracking(context){
   const start=portal.indexOf('async function refreshTripLocation(){');
   const end=portal.indexOf('\ndocument.addEventListener',start);
