@@ -7,6 +7,7 @@ name: R90 recovered source validation
 # Include admin suspension/reactivation token-revocation regression.
 # Keep downstream integration checks on the newly issued customer session.
 # Include actionable API error-code diagnostics for account-state regression.
+# Validate explicit enum casts in administrative account-state SQL.
 on:
   push:
     branches:
