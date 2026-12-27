@@ -49,7 +49,8 @@ service cloud.firestore {
     match /tripLocations/{tripId} {
       allow read: if signedIn()
         && exists(/databases/$(database)/documents/trips/$(tripId))
-        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
+        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
+        && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted', 'arrived', 'started'];
       allow write: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
