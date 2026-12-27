@@ -9,6 +9,11 @@
 ## Provisioning gate
 No Render service or database has been created. Importing/applying this blueprint would create resources and may incur charges or free-tier limits; do not do so until the user explicitly authorizes the staging setup. Free PostgreSQL is temporary and is suitable only for disposable validation, not durable production data.
 
+## Captain document feature gate
+- `CAPTAIN_DOCUMENTS_ENABLED` remains `0` in staging by default.
+- Captain document API routes return `503 captain_documents_not_configured` unless the runtime flag is explicitly enabled, the private storage configuration passes validation, and `public.partner_documents` exists.
+- Enable the runtime flag only after provisioning and verifying the private object store, applying migration 020 with its explicit migration gate, and confirming bucket access is private. Do not enable it as part of general staging setup.
+
 ## Validation still required
 1. Provision only the isolated staging resources after approval.
 2. Confirm the staging service references the staging database, never production.
