@@ -25,7 +25,8 @@ const files = [
   '017_mobility_pickup_code.sql',
   '018_mobility_cash_ratings.sql',
   '019_mobility_cancellation_incidents.sql',
-  '020_captain_documents.sql'
+  '020_captain_documents.sql',
+  '021_mobility_accept_lock_order.sql'
 ];
 
 function migrationPlan() {
