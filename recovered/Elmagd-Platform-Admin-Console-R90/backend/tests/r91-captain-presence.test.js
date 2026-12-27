@@ -27,7 +27,8 @@ test('presence migration protects coordinate ranges and actor ownership',()=>{
 test('captain portal exposes an online toggle and periodic location heartbeat',()=>{
   const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
   assert.match(ui,/id=\\?"captainAvailability/);
-  assert.match(ui,/setInterval\(async\(\)=>/);
+  assert.match(ui,/async function refreshCaptainPresence\(\)/);
+  assert.match(ui,/captainHeartbeat=setInterval\(\(\)=>refreshCaptainPresence\(\)\.catch\(\(\)=>\{\}\),30000\)/);
   assert.match(ui,/\/v1\/captain\/availability/);
   assert.match(ui,/online:false/);
 });
