@@ -180,6 +180,43 @@ const suite=test('PostgreSQL integration checks', {skip:!url?'TEST_DATABASE_URL 
       await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,captainId]]);
     }
   });
+  await t.test('concurrent expiry sweepers cannot create duplicate offers for one trip',async()=>{
+    const suffix=crypto.randomUUID();
+    const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Concurrent-sweep customer ${suffix}`]);
+    const captains=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('captain',$1,'approved'),('captain',$2,'approved'),('captain',$3,'approved') RETURNING id`,[`Concurrent-sweep first ${suffix}`,`Concurrent-sweep second ${suffix}`,`Concurrent-sweep third ${suffix}`]);
+    const customerId=customer.rows[0].id,captainIds=captains.rows.map(x=>x.id);
+    let tripId=null,first,second;
+    try{
+      await pool.query(`INSERT INTO mobility_captain_presence(captain_id,is_online,latitude,longitude,last_seen_at) VALUES($1,true,30.0445,31.2358,now()),($2,true,30.0450,31.2360,now()),($3,true,30.0460,31.2370,now())`,captainIds);
+      const trip=await pool.query(`INSERT INTO mobility_trips(customer_id,pickup,destination) VALUES($1,'{"latitude":30.0444,"longitude":31.2357}'::jsonb,'{}'::jsonb) RETURNING id`,[customerId]);
+      tripId=trip.rows[0].id;
+      const initial=await pool.query(`SELECT (dispatch_mobility_trip($1)).captain_id AS captain_id`,[tripId]);
+      assert.equal(initial.rows[0].captain_id,captainIds[0]);
+      await pool.query(`UPDATE mobility_trip_offers SET offered_at=now()-interval '2 seconds',expires_at=now()-interval '1 second' WHERE trip_id=$1 AND captain_id=$2 AND status='offered'`,[tripId,captainIds[0]]);
+      first=await pool.connect();second=await pool.connect();
+      await first.query('BEGIN');await second.query('BEGIN');
+      const firstSweep=await first.query(`SELECT dispatch_expired_mobility_offers() AS count`);
+      assert.equal(Number(firstSweep.rows[0].count),1);
+      const secondPending=second.query(`SELECT dispatch_expired_mobility_offers() AS count`);
+      await new Promise(resolve=>setTimeout(resolve,75));
+      await first.query('COMMIT');first.release();first=null;
+      await secondPending;
+      await second.query('COMMIT');second.release();second=null;
+      const offers=await pool.query(`SELECT captain_id,status FROM mobility_trip_offers WHERE trip_id=$1 ORDER BY offered_at`,[tripId]);
+      assert.equal(offers.rowCount,2,'only the original expired offer and one replacement may exist');
+      assert.equal(offers.rows[0].status,'expired');
+      assert.equal(offers.rows[1].status,'offered');
+      const active=await pool.query(`SELECT count(*)::int AS count FROM mobility_trip_offers WHERE trip_id=$1 AND status='offered' AND expires_at>now()`,[tripId]);
+      assert.equal(active.rows[0].count,1);
+    }finally{
+      if(first){await first.query('ROLLBACK').catch(()=>{});first.release();}
+      if(second){await second.query('ROLLBACK').catch(()=>{});second.release();}
+      if(tripId)await pool.query(`UPDATE mobility_trip_offers SET status='expired',responded_at=now() WHERE trip_id=$1 AND status='offered'`,[tripId]);
+      if(tripId)await pool.query(`UPDATE mobility_trips SET state='cancelled',updated_at=now() WHERE id=$1 AND state IN ('requested','offered')`,[tripId]);
+      await pool.query(`UPDATE mobility_captain_presence SET is_online=false,updated_at=now() WHERE captain_id=ANY($1::uuid[])`,[captainIds]);
+      await pool.query(`UPDATE actors SET state='suspended' WHERE id=ANY($1::uuid[])`,[[customerId,...captainIds]]);
+    }
+  });
   await t.test('stale captain heartbeat cannot accept a still-open offer',async()=>{
     const suffix=crypto.randomUUID();
     const customer=await pool.query(`INSERT INTO actors(kind,display_name,state) VALUES('customer',$1,'active') RETURNING id`,[`Stale-accept customer ${suffix}`]);
