@@ -30,11 +30,10 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build and run unit plus Firestore rules emulator tests
         working-directory: rides-backend
-        run: ./functions/node_modules/.bin/firebase emulators:exec --project demo-elmagd-rides --only firestore,database "cd functions && npm test"
+        run: ./functions/node_modules/.bin/firebase emulators:exec --project demo-elmagd-rides --only firestore "cd functions && npm test"
       - name: Check frontend JavaScript syntax
         run: node --input-type=module --check < rides-frontend/app.js
-      - name: Validate Firebase JSON configuration
+      - name: Validate Firebase configuration JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('rides-backend/firebase.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('rides-backend/firestore.indexes.json','utf8'))"
-          node -e "JSON.parse(require('fs').readFileSync('rides-backend/database.rules.json','utf8'))"
