@@ -1,0 +1,121 @@
+name: Mobility PostgreSQL integration
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/src/**'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/scripts/**'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/package.json'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/package-lock.json'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/tests/**'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/*.sql'
+      - '.github/workflows/mobility-postgres-integration.yml'
+  push:
+    branches:
+      - dev/isolated-health-load-harness
+    paths:
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/src/**'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/scripts/**'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/package.json'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/package-lock.json'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/tests/**'
+      - 'recovered/Elmagd-Platform-Admin-Console-R90/backend/*.sql'
+      - '.github/workflows/mobility-postgres-integration.yml'
+
+permissions:
+  contents: read
+
+# All events share one test database, so serialize runs across push/PR refs.
+concurrency:
+  group: mobility-postgres-integration-test-database
+  cancel-in-progress: false
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      JWT_SECRET: isolated-postgres-integration-secret-0123456789
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Require isolated Neon test secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${TEST_DATABASE_URL:-}" ]]; then
+            echo "TEST_DATABASE_URL secret is required for the isolated PostgreSQL integration workflow." >&2
+            exit 1
+          fi
+
+      - name: Install backend dependency
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm install --no-audit --no-fund --ignore-scripts --no-package-lock
+
+      - name: Apply isolated migration allowlist (020 intentionally excluded)
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS elmagd_schema_migrations(file_name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())"
+          migrations=(
+            schema.sql
+            002_atomic_workflows.sql
+            003_api_foundation.sql
+            004_operations_and_audit.sql
+            005_mobility_lifecycle.sql
+            006_marketplace_catalog.sql
+            007_mobility_location.sql
+            008_platform_projects.sql
+            009_append_only_audit.sql
+            010_actor_token_version.sql
+            011_trip_location_retention.sql
+            012_project_quotes.sql
+            013_shared_rate_limits.sql
+            014_mobility_captain_presence.sql
+            015_mobility_nearest_dispatch.sql
+            016_mobility_route_fares.sql
+            017_mobility_pickup_code.sql
+            018_mobility_cash_ratings.sql
+            019_mobility_cancellation_incidents.sql
+            021_mobility_accept_lock_order.sql
+            022_mobility_accept_requires_online_captain.sql
+            023_mobility_accept_requires_fresh_presence.sql
+            024_mobility_accept_serializes_captain_assignments.sql
+            025_mobility_admin_suspension_guard.sql
+          )
+          for migration in "${migrations[@]}"; do
+            test -f "$migration"
+            sha256="$(sha256sum "$migration" | awk '{print $1}')"
+            existing_sha="$(psql "$DATABASE_URL" -Atqc "SELECT sha256 FROM elmagd_schema_migrations WHERE file_name = '$migration'")"
+            if [[ -n "$existing_sha" ]]; then
+              if [[ "$existing_sha" != "$sha256" ]]; then
+                echo "Migration checksum mismatch for $migration; refusing to continue." >&2
+                exit 1
+              fi
+              echo "Already applied with matching checksum: $migration"
+              continue
+            fi
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v file_name="$migration" -v sha256="$sha256" <<'SQL'
+          INSERT INTO elmagd_schema_migrations(file_name,sha256)
+          VALUES (:'file_name', :'sha256');
+          SQL
+          done
+          if psql "$DATABASE_URL" -Atqc "SELECT 1 FROM elmagd_schema_migrations WHERE file_name='020_captain_documents.sql'" | grep -q 1; then
+            echo "Forbidden migration 020 was recorded in the disposable database." >&2
+            exit 1
+          fi
+
+      - name: Run complete backend tests with PostgreSQL integration enabled
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm test

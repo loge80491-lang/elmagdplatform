@@ -20,3 +20,5 @@ services:
         value: require
       - key: OSRM_BASE_URL
         sync: false
+      - key: CAPTAIN_DOCUMENTS_ENABLED
+        value: '0'

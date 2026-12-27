@@ -33,7 +33,21 @@ test('restore requires checksum and validates archive before stopping API', () =
 });
 
 test('restore attempts to restart API if restore fails after stop', () => {
-  assert.match(restore, /trap restart_api EXIT/);
+  assert.match(restore, /trap cleanup_restore EXIT/);
   assert.match(restore, /if \[\[ "\$api_stopped" -eq 1 \]\]/);
   assert.match(restore, /docker compose up -d api/);
+});
+
+test('restore consumes the same private snapshot whose checksum and archive were verified', () => {
+  assert.match(restore, /restore_snapshot=\"\$\(mktemp/);
+  assert.match(restore, /actual_digest=.*sha256sum < \"\$restore_snapshot\"/);
+  assert.match(restore, /verify-backup\.sh.*\"\$restore_snapshot\"/);
+  assert.match(restore, /pg_restore .*< \"\$restore_snapshot\"/);
+  assert.doesNotMatch(restore, /cat \"\$file\" \| docker compose exec/);
+  assert.match(restore, /cleanup_restore\(\)/);
+});
+
+test('verified restore snapshot is made read-only before archive inspection', () => {
+  assert.ok(restore.indexOf('chmod 400 "$restore_snapshot"') > restore.indexOf('printf'));
+  assert.ok(restore.indexOf('chmod 400 "$restore_snapshot"') < restore.indexOf('verify-backup.sh'));
 });
