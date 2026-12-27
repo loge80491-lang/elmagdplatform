@@ -48,6 +48,16 @@ Neon project `floral-hat-73661236`, branch `r90-staging-preflight` (`br-small-sn
 - Extended the HTTP trip lifecycle integration to confirm a second cash-received request returns HTTP 409 after the first successful confirmation.
 - The new tests passed on disposable PostgreSQL CI. They do not create or alter real trips, actors, fare settings, or commission settings in Neon.
 
+## Browser tracking reconnect retry hardening (2026-12-27)
+
+- Updated the captain trip-location watcher to retain the newest unsent GPS point rather than discarding it after a failed HTTP request.
+- Added online/offline browser event handling: on reconnect, the pending point is retried immediately; while a point remains pending, a bounded five-second retry loop attempts delivery. A single-flight guard prevents overlapping location POST requests, and a sequence check prevents an older in-flight response from clearing a newer GPS point.
+- Stopping sharing, ending the trip, or logging out clears the pending point and retry interval.
+- Added portal regression checks for pending-point retention, online/offline listeners, retry scheduling, in-flight serialization, sequence protection, and cleanup.
+- Tested code commit: `34f7755ac1f7ed428411377ac28e44738b2fcbaa`.
+- GitHub Actions push validation run `52030507867` (run 269): success. `npm run check && npm test`: 304 passed, 0 failed. PostgreSQL migration/release checks and API container build also succeeded. The PostgreSQL integration suite passed on disposable CI PostgreSQL.
+- The browser tests are source-level regression assertions, not a simulated browser/network integration test. No physical-device GPS permission cycle, real mobile network outage, or deployed staging ride has been exercised.
+
 ## Concurrent dispatch and tracking recovery verification (2026-12-27)
 
 - Added a PostgreSQL integration test using two independent database sessions and two requested trips. The first dispatch keeps its selected captain-presence row locked while the second dispatch runs; `SKIP LOCKED` must route the second trip to a different eligible captain. Both resulting offers are checked as active and distinct.
