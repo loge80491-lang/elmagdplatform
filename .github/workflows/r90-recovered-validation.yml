@@ -3,6 +3,7 @@ name: R90 recovered source validation
 # Include customer cancellation live-location cleanup regression.
 # Include API-level cancellation location privacy integration coverage.
 # Validate the corrected cancellation event assertion.
+# Validate create-only initial administrator provisioning.
 on:
   push:
     branches:
