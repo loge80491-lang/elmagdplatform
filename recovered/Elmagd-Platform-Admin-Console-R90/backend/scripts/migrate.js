@@ -25,13 +25,22 @@ const files = [
   '017_mobility_pickup_code.sql',
   '018_mobility_cash_ratings.sql',
   '019_mobility_cancellation_incidents.sql',
-  '020_captain_documents.sql',
   '021_mobility_accept_lock_order.sql',
   '022_mobility_accept_requires_online_captain.sql',
   '023_mobility_accept_requires_fresh_presence.sql',
   '024_mobility_accept_serializes_captain_assignments.sql',
   '025_mobility_admin_suspension_guard.sql'
 ];
+
+// Captain document metadata is deliberately excluded from the default migration
+// sequence until private object storage has been provisioned and verified.
+if (process.env.ENABLE_CAPTAIN_DOCUMENT_MIGRATION === '1') {
+  if (process.env.CAPTAIN_DOCUMENT_STORAGE_READY !== 'YES') {
+    console.error('Migration blocked: captain document storage must be provisioned and verified before enabling migration 020.');
+    process.exit(1);
+  }
+  files.splice(files.indexOf('021_mobility_accept_lock_order.sql'), 0, '020_captain_documents.sql');
+}
 
 function migrationPlan() {
   return files.map((file, index) => {
