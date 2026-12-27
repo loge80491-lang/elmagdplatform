@@ -291,3 +291,13 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Existing two-session PostgreSQL concurrency regression continues to verify that multiple processes/sweepers cannot create duplicate active offers for the same trip.
 - GitHub Actions push run `52034471048` (run 368) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
 - These are CI/container tests only. No staging deployment, Neon migration, production traffic, or real ride operation was performed.
+
+
+## Captain heartbeat recovery after reconnect and foreground resume (2026-12-27)
+
+- Added a shared `refreshCaptainPresence()` helper to the portal. While captain availability is active, it refreshes the online presence and latest coordinates immediately on browser `online` and when the tab returns to visible, rather than waiting up to the next 30-second heartbeat interval.
+- Kept the 30-second periodic heartbeat and added an in-flight guard to avoid overlapping browser geolocation/heartbeat calls.
+- Added a generation check so a delayed geolocation callback from an earlier availability session cannot restore presence after the session has been stopped or superseded.
+- Added dynamic Node VM tests for: no heartbeat while offline; immediate coordinate refresh after reconnect; and rejection of a late callback after presence generation changes. Updated the prior portal test to assert the new shared helper rather than the old inline interval callback.
+- GitHub Actions push run `52034767438` (run 375) completed successfully: migration application, syntax/unit tests, PostgreSQL release/integration checks, API container build, and cleanup all passed.
+- This validates client logic in a Node VM and server/database integration in CI; it does not replace physical Android/browser GPS, battery-saver, background-throttling, or real network transition testing.
