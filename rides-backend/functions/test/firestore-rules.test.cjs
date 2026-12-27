@@ -26,6 +26,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   });
   const customer=env.authenticatedContext("customer-1").firestore();
   const stranger=env.authenticatedContext("stranger").firestore();
+  const assignedCaptain=env.authenticatedContext("captain-1").firestore();
   const verified=env.authenticatedContext("captain-verified").firestore();
   const pending=env.authenticatedContext("captain-pending").firestore();
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
@@ -33,6 +34,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(updateDoc(doc(customer,"trips","owned"),{state:"finished"}));
   await assertFails(setDoc(doc(customer,"trips","forged"),{customerId:"customer-1",state:"requested"}));
   await assertSucceeds(getDoc(doc(customer,"tripLocations","owned")));
+  await assertSucceeds(getDoc(doc(assignedCaptain,"tripLocations","owned")));
   await assertFails(getDoc(doc(stranger,"tripLocations","owned")));
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"customer-1",captain:{lat:0,lng:0}}));
   await assertSucceeds(getDoc(doc(verified,"trips","open")));
