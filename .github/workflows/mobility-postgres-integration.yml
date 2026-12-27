@@ -49,9 +49,9 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elmagd_test
-      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elmagd_test
-      PGSSLMODE: disable
+      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL != '' && secrets.TEST_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/elmagd_test' }}
+      TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL != '' && secrets.TEST_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/elmagd_test' }}
+      PGSSLMODE: ${{ secrets.TEST_DATABASE_URL != '' && 'require' || 'disable' }}
       JWT_SECRET: isolated-postgres-integration-secret-0123456789
     steps:
       - name: Check out source
