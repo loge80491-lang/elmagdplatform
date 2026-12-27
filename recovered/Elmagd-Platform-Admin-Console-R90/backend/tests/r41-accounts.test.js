@@ -2,4 +2,4 @@
 test('admin actor list is protected, excludes admin identities, and bounds results',()=>{assert.match(src,/admin\/actors.*needAuth\(req,res,\['admin'\]\)/s);assert.match(src,/kind<>'admin'/);assert.match(src,/LIMIT \$3/);});
 test('actor list validates kind and state filters',()=>{assert.match(src,/invalid_actor_kind/);assert.match(src,/invalid_actor_state/);});
 test('admin dashboard offers account suspend and reactivate actions',()=>{assert.match(ui,/admin\/actors\?limit=200/);assert.match(ui,/data-actor-state/);assert.match(ui,/accountState|\/state/);});
-test('administrative account state changes increment token version to prevent session resurrection',()=>{const i=src.indexOf("const actorState=");const block=src.slice(i,i+1500);assert.match(block,/state=\$2,token_version=token_version\+1,updated_at=now\(\)/);});
+test('administrative account state changes increment token version to prevent session resurrection',()=>{const i=src.indexOf("const actorState=");const block=src.slice(i,i+1500);assert.match(block,/state=\$2::record_state,token_version=token_version\+1,updated_at=now\(\)/);});
