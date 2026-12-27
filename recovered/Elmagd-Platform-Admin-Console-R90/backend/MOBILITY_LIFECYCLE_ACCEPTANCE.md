@@ -39,7 +39,7 @@ These PostgreSQL integration checks require `TEST_DATABASE_URL`; they are not pr
 
 ## Remaining release gates
 
-1. Execute API-level end-to-end tests for accepted → arriving → code retrieval → valid start → completed, including wrong/expired code rejection and replay rejection.
+1. API-level HTTP lifecycle assertions are now present for wrong-code rejection, explicit expiry (`pickup_code_expired`), successful one-time start, and replay rejection (`409`). These assertions are in the PostgreSQL integration suite and remain unverified until run with `TEST_DATABASE_URL` against a disposable database.
 2. Verify role and ownership boundaries for every route (customer, assigned captain, unrelated captain, and admin).
 3. Verify customer and captain cancellation paths, including reassignment, with real HTTP requests against a disposable database.
 4. Verify cash receipt and bilateral rating endpoints, duplicate submission behavior, and commission idempotency without changing the configured commission rate.
