@@ -7,10 +7,10 @@ Base implementation: R98, commit `b447004c7d7944115e1d6693a227cf1772e9be67`
 
 ## Verification completed
 
-Latest-head GitHub Actions runs for PR head `458264fd5dbdff1fa300f69f6ab28e7b73c65fb2`:
+Latest successful code-validation runs were executed for code head `458264fd5dbdff1fa300f69f6ab28e7b73c65fb2`:
 - PR validation run `52029110965` (run 249): success.
 - Release preflight run `52029110913` (run 121): success.
-- Both runs completed successfully on the current PR head. These are CI/preflight checks, not a live deployment or provider-backed acceptance test.
+- Two subsequent commits updated documentation only (this audit and the R106 supersession notice). GitHub Actions returned no runs for the resulting documentation-only PR tip at the time of this refresh. These CI/preflight checks are not a live deployment or provider-backed acceptance test.
 
 Earlier full R98 integration evidence remains:
 - `npm run check && npm test`: 262 tests, 262 passed, 0 failed, 0 skipped.
