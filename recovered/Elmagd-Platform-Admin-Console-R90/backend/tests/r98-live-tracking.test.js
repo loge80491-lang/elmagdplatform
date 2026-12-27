@@ -69,3 +69,32 @@ test('tracking flush serializes requests and never clears a newer GPS point',asy
   assert.equal(context.pendingTripLocation.sequence,2,'the newer point must remain queued after the older request resolves');
   assert.equal(context.locationSendInFlight,false);
 });
+
+function loadRefreshTracking(context){
+  const start=portal.indexOf('async function refreshTripLocation(){');
+  const end=portal.indexOf('\ndocument.addEventListener',start);
+  assert.ok(start>=0&&end>start,'foreground refresh helper must be present');
+  vm.runInNewContext(portal.slice(start,end)+';globalThis.refreshTripLocation=refreshTripLocation;',context);
+}
+test('foreground resume requests a fresh GPS point and sends it for the active trip',async()=>{
+  let requested=null,sent=0;
+  const context={locationTripId:'trip-foreground',locationSequence:4,lastLocationSent:Date.now(),pendingTripLocation:null,navigator:{onLine:true,geolocation:{getCurrentPosition(ok,fail,options){requested={ok,fail,options};}}},document:{visibilityState:'visible'},flushTripLocation:async()=>{sent++;},$:()=>({set textContent(value){void value;}})};
+  loadRefreshTracking(context);
+  await context.refreshTripLocation();
+  assert.ok(requested);
+  assert.equal(requested.options.maximumAge,0);
+  requested.ok({coords:{latitude:30.3,longitude:31.4}});
+  await Promise.resolve();
+  assert.equal(context.pendingTripLocation.latitude,30.3);
+  assert.equal(context.pendingTripLocation.longitude,31.4);
+  assert.equal(context.pendingTripLocation.sequence,5);
+  assert.equal(context.lastLocationSent,0);
+  assert.equal(sent,1);
+});
+test('foreground GPS refresh does nothing while hidden or offline',async()=>{
+  let calls=0;
+  const context={locationTripId:'trip-hidden',locationSequence:0,navigator:{onLine:false,geolocation:{getCurrentPosition(){calls++;}}},document:{visibilityState:'hidden'},flushTripLocation:async()=>{},$:()=>({set textContent(value){void value;}})};
+  loadRefreshTracking(context);
+  await context.refreshTripLocation();
+  assert.equal(calls,0);
+});
