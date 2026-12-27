@@ -212,3 +212,11 @@ Hosting provider selection and payment method remain deliberately deferred to th
 - Code migration commit: `fd019e09eed7c801c1829ebb5bfcd675bae7dbe3`. Integration regression commit: `be12a15d44030dc7df8768a3e37d0bfbf9de42ab`. Migration runner/test registration commits: `b8b2e8972c5ae02402a5a74fbdf601ed830a11e7`, `7f9a6301d79130b19198302caa21f8e99416b6c5`, `b0e4408de304e0a8f23e364c569f17c45a63dfd0`, and `2996bb94ce999d3fe984c2018b852171eb96b61d`.
 - CI for the consolidated change is queued at run `52032977150` (run 330); do not claim the lock-order or new concurrency tests passed until it completes successfully.
 - Migration 021 is code-only until the approved migration process is run against a disposable/staging target. Migration 020 remains a prerequisite and remains unapplied to Neon; no Neon data, fares, commissions, storage, hosting, or production deployment was changed.
+
+## CI verification: dispatch exclusivity and acceptance lock ordering (2026-12-27)
+
+- Push validation run `52032981256` (run 331) completed successfully on the consolidated dispatch changes.
+- The disposable PostgreSQL migration job applied `021_mobility_accept_lock_order.sql`; the PostgreSQL integration subtests for single-captain concurrent-offer exclusivity and the acceptance-versus-rejection lock-order race both passed.
+- Main suite: 319 passed, 0 failed, 0 skipped. Separate release-check invocation: 308 passed, 0 failed, 1 intentional skip because that invocation has no `TEST_DATABASE_URL`; the PostgreSQL integration suite ran in the dedicated disposable-database job.
+- PostgreSQL migration/release checks and API container build completed successfully.
+- This verifies the SQL migration and automated integration behavior on disposable CI PostgreSQL. It does not apply migration 020/021 to Neon, provision private storage, or constitute live staging/mobile acceptance.
