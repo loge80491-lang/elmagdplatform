@@ -159,7 +159,7 @@ async function handleAuth(mode,btn){
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
   if(mode==="register"){
-   const digits=contactPhone.replace(/\\D/g,"");
+   const digits=contactPhone.replace(/\D/g,"");
    if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا قبل إنشاء الحساب.");
   }
   let credential;
