@@ -2,12 +2,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function userBlocked(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('blocked', false) == true;
+    }
+    function captainBlocked(uid) {
+      return exists(/databases/$(database)/documents/captains/$(uid))
+        && get(/databases/$(database)/documents/captains/$(uid)).data.get('blocked', false) == true;
+    }
     function tripMember(d) {
       return signedIn() && (
-        (d.customerId == request.auth.uid
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('blocked', false) != true)
-        || (d.captainId == request.auth.uid
-          && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.get('blocked', false) != true)
+        (d.customerId == request.auth.uid && !userBlocked(request.auth.uid))
+        || (d.captainId == request.auth.uid && !captainBlocked(request.auth.uid))
       );
     }
     function validPhoneProfileUpdate() {
