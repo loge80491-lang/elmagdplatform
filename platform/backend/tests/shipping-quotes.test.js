@@ -20,6 +20,8 @@ test('approved carriers can offer once per open request',()=>{
 });
 test('customer acceptance creates a shipment and closes competing offers atomically',()=>{
   assert.match(server,/shipping\.quote_accepted/);
+  assert.match(server,/shipping\.quote_cancelled/);
+  assert.match(server,/shipping_quote_requests SET status='cancelled'/);
   assert.match(server,/shipping_quote_requests SET status='awarded'/);
   assert.match(server,/CASE WHEN id=\$2 THEN 'accepted' ELSE 'declined' END/);
   assert.match(server,/BEGIN/);
@@ -31,4 +33,5 @@ test('migration and customer/carrier portal actions are wired',()=>{
   assert.match(portal,/shipping-offer/);
   assert.match(portal,/shipping\/quote-requests\/mine/);
   assert.match(portal,/shipping-offer-accept/);
+  assert.match(portal,/shipping-quote-cancel/);
 });
