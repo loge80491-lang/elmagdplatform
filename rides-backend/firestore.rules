@@ -79,19 +79,6 @@ service cloud.firestore {
         && request.resource.data.status == 'pending' && request.resource.data.requestId is string
         && request.resource.data.requestId.size() >= 8 && request.resource.data.createdAt == request.time;
     }
-    function validCaptainAccept(tripId) {
-      let eventId = 'accept_' + request.auth.uid;
-      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
-      let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
-      return signedIn() && verifiedOnlineCaptain() && resource.data.state == 'requested' && resource.data.captainId == null
-        && request.resource.data.captainId == request.auth.uid && request.resource.data.state == 'accepted'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','acceptedAt'])
-        && request.resource.data.acceptedAt == request.time
-        && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.from == 'requested'
-        && getAfter(eventPath).data.to == 'accepted' && getAfter(eventPath).data.at == request.time
-        && getAfter(locationPath).data.captainId == request.auth.uid
-        && getAfter(locationPath).data.customerId == resource.data.customerId;
-    }
     function validCustomerOfferAccept(tripId) {
       let captainId = request.resource.data.captainId;
       let offerPath = /databases/$(database)/documents/trips/$(tripId)/offers/$(captainId);
@@ -209,7 +196,7 @@ service cloud.firestore {
       allow read: if isAdmin() || tripMember(resource.data)
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
       allow create: if validTripCreate(tripId);
-      allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId) || validTripStateTransition(tripId);
+      allow update: if validCustomerOfferAccept(tripId) || validTripStateTransition(tripId);
       allow delete: if false;
     }
     match /trips/{tripId} {
@@ -293,16 +280,12 @@ service cloud.firestore {
           && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
           && (
             (request.resource.data.keys().hasOnly(['actorId','from','to','at','captainId','price'])
-              && ((eventId == 'accept_' + request.auth.uid && request.resource.data.from == 'requested'
-                && request.resource.data.to == 'accepted'
-                && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.auth.uid
-                && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted')
-              || (eventId.matches('offer_.*_(accept|reject)') && request.resource.data.captainId is string
-                && get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-                && ((request.resource.data.to == 'accepted'
-                  && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId)
-                || (request.resource.data.to == 'offer_rejected'
-                  && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))))
+              && eventId.matches('offer_.*_(accept|reject)') && request.resource.data.captainId is string
+              && get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+              && ((request.resource.data.to == 'accepted'
+                && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId)
+              || (request.resource.data.to == 'offer_rejected'
+                && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))
             || (eventId.matches('state_(arrived|started|finished|cancelled)')
               && request.resource.data.keys().hasOnly(['actorId','from','to','at'])
               && ((eventId == 'state_arrived' && request.resource.data.to == 'arrived') || (eventId == 'state_started' && request.resource.data.to == 'started') || (eventId == 'state_finished' && request.resource.data.to == 'finished') || (eventId == 'state_cancelled' && request.resource.data.to == 'cancelled'))
