@@ -44,6 +44,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified'
         && get(/databases/$(database)/documents/captains/$(uid)).data.get('blocked', false) != true;
     }
+    function verifiedAvailableCaptain(uid) {
+      return signedIn()
+        && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.availability == 'online'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.get('blocked', false) != true;
+    }
     function verifiedOnlineCaptain() {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
@@ -86,7 +93,7 @@ service cloud.firestore {
         && request.resource.data.state == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId'])
         && request.resource.data.acceptedOfferId == captainId && request.resource.data.acceptedAt == request.time
-        && verifiedCaptain(captainId)
+        && verifiedAvailableCaptain(captainId)
         && get(offerPath).data.status == 'pending' && getAfter(offerPath).data.status == 'accepted'
         && request.resource.data.agreedPrice == get(offerPath).data.price
         && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
