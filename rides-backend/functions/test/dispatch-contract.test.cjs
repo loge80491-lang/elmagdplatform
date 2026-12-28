@@ -57,6 +57,8 @@ test("validates inbox ownership, expiry and strict field allowlist", () => {
   assert.equal(isValidCaptainDispatchInboxPayload(payload, "captain-7", 1_060_000), false);
   assert.equal(isValidCaptainDispatchInboxPayload({...payload,destination:{lat:30,lng:31}}, "captain-7", 1_010_000), false);
   assert.equal(isValidCaptainDispatchInboxPayload({...payload,customerPhone:"01000000000"}, "captain-7", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,pickup:{lat:30.0444,lng:31.2357,destination:{lat:30.1,lng:31.3}}}, "captain-7", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,pickup:{lat:30.0444,lng:31.2357,customerPhone:"01000000000"}}, "captain-7", 1_010_000), false);
   assert.equal(isValidCaptainDispatchInboxPayload({...payload,pickup:{lat:91,lng:31}}, "captain-7", 1_010_000), false);
 });
 
