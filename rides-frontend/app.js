@@ -23,7 +23,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -76,7 +76,7 @@ const respondToOfferDirect=async(tripId,captainId,decision)=>{
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
-function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
+function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;liveMapHasFit=false;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){btn.disabled=busy;}
 function updateRequestRoute(){
  if(requestMarkers.destination)requestMarkers.destination.remove();
@@ -294,10 +294,19 @@ function beginTripGpsSharing(tripId,shareButton){
   if(shareButton){shareButton.disabled=false;shareButton.textContent="إعادة محاولة مشاركة موقعي";}
  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
+function initLiveMap(tripId){
+ if(liveMap&&liveMapTripId===tripId){setTimeout(()=>liveMap?.invalidateSize(),100);return;}
+ if(liveMap){liveMap.remove();liveMap=null;}
+ liveMarkers={};liveMapHasFit=false;liveMapTripId=tripId;
+ liveMap=L.map("liveMap").setView([30.0444,31.2357],11);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(liveMap);
+ setTimeout(()=>liveMap?.invalidateSize(),150);
+}
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
  if(watchId!==null&&watchTripId!==activeTrip.id){navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;}
  if(stopLocations)stopLocations();
+ initLiveMap(activeTrip.id);
  const el=$("locations");el.replaceChildren();
  const share=document.createElement("button");share.type="button";share.textContent=watchId!==null&&watchTripId===activeTrip.id?"مشاركة موقعي مفعّلة":"مشاركة موقعي المباشر";share.disabled=watchId!==null&&watchTripId===activeTrip.id;
  share.onclick=()=>{share.disabled=true;beginTripGpsSharing(activeTrip.id,share);share.textContent="مشاركة موقعي مفعّلة";};
@@ -305,12 +314,21 @@ function startLocationTracking(){
  el.append(share,note);
  stopLocations=onSnapshot(collection(db,"tripLocations",activeTrip.id,"positions"),snap=>{
   for(const old of el.querySelectorAll("[data-position-row]"))old.remove();
+  const bounds=[];
   snap.forEach(item=>{
-   const d=item.data(),isCaptain=item.id===activeTrip.captainId,label=isCaptain?"موقع الكابتن":"موقع العميل";
+   const d=item.data();
+   if(!validPoint(d)||d.actorId!==item.id)return;
+   const isCaptain=item.id===activeTrip.captainId,label=isCaptain?"موقع الكابتن":"موقع العميل";
+   const pos=[Number(d.lat),Number(d.lng)];bounds.push(pos);
+   const color=isCaptain?"#d4af37":"#0f2040";
+   if(liveMarkers[item.id])liveMarkers[item.id].setLatLng(pos);
+   else liveMarkers[item.id]=L.circleMarker(pos,{radius:9,color,weight:3,fillColor:color,fillOpacity:.8}).addTo(liveMap).bindPopup(label);
    const row=document.createElement("p");row.className="muted";row.dataset.positionRow="1";
    row.textContent=label+" — دقة تقريبية "+Math.round(Number(d.accuracy||0))+" متر ";
    const link=document.createElement("a");link.href="https://www.openstreetmap.org/?mlat="+encodeURIComponent(d.lat)+"&mlon="+encodeURIComponent(d.lng)+"#map=16/"+encodeURIComponent(d.lat)+"/"+encodeURIComponent(d.lng);link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح الخريطة";row.append(link);el.append(row);
   });
+  if(bounds.length&&!liveMapHasFit){liveMap.fitBounds(bounds,{padding:[35,35],maxZoom:16});liveMapHasFit=true;}
+  if(!bounds.length)msg("liveStatus","الخريطة جاهزة. لا توجد نقاط مشاركة بعد؛ اطلب من الطرفين تفعيل مشاركة الموقع.");
  },err=>msg("liveStatus","تعذر تحميل مواقع الرحلة: "+err.message));
 }
 function subscribeCustomerOffers(t){
