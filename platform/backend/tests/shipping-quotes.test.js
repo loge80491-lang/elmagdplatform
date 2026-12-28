@@ -11,6 +11,7 @@ const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 test('shipping quote requests are customer-owned and rate limited',()=>{
   assert.match(server,/shipping_quote_request/);
   assert.match(server,/shipping_quote_requests\(customer_id/);
+  assert.match(server,/withIdempotency\(c,a\.sub,req\.headers\['idempotency-key'\]/);
   assert.match(server,/WHERE r.customer_id=\$1/);
 });
 test('approved carriers can offer once per open request',()=>{
