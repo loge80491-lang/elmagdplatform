@@ -126,6 +126,7 @@ test("Firestore rules allow only verified online captain to atomically accept an
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
   await setDoc(doc(db,"captains","unverified-accept"),{role:"captain",verificationStatus:"pending",availability:"online"});
+  await setDoc(doc(db,"captains","blocked-accept"),{role:"captain",verificationStatus:"verified",availability:"online",blocked:true});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
@@ -139,6 +140,19 @@ test("Firestore rules allow only verified online captain to atomically accept an
  assert.equal((await getDoc(tripRef)).data().captainId,captainId);
  const bad=env.authenticatedContext("unverified-accept").firestore();
  await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
+ const blockedTripId="blocked-accept-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
+  await setDoc(doc(db,"trips",blockedTripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",blockedTripId),{customerId,captainId:null,createdAt:new Date()});
+ });
+ const blocked=env.authenticatedContext("blocked-accept").firestore();
+ await assertFails(runTransaction(blocked,async tx=>{
+  const ref=doc(blocked,"trips",blockedTripId);
+  await tx.get(ref); await tx.get(doc(blocked,"captains","blocked-accept"));
+  tx.update(ref,{captainId:"blocked-accept",state:"accepted",acceptedAt:serverTimestamp()});
+  tx.set(doc(blocked,"tripEvents",blockedTripId,"events","accept_blocked-accept"),{actorId:"blocked-accept",from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(blocked,"tripLocations",blockedTripId),{customerId,captainId:"blocked-accept",updatedAt:serverTimestamp()},{merge:true});
+ }));
 });
 test("Firestore rules deny offer creation by strangers and allow customer rejection only with matching event", async()=>{
  const customerId="reject-customer", captainId="reject-captain", tripId="reject-trip";
