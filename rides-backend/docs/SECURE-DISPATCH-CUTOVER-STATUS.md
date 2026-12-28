@@ -45,3 +45,11 @@ This is emulator/CI evidence only. It does not prove physical GPS behavior, devi
 - No Firebase Blaze upgrade or paid provisioning has been performed.
 - No production branch merge, WordPress page change, or MEP change has been made.
 - The dispatcher has passed emulator integration tests, but remains unapproved for production until the field tests and release gates above pass.
+
+
+## GPS expiry read hardening — 2026-12-28
+
+- The trip-position read rule now requires the stored `expiresAt` to be a timestamp strictly later than `request.time`, in addition to active-trip membership. An expired position is therefore denied at read time even if asynchronous Firestore TTL cleanup has not removed it.
+- The Firestore Rules emulator test now seeds an expired position and asserts that both trip participants are denied when reading it, while valid unexpired positions remain readable.
+- Commits: rules `ad62243bf1cb8d2c427ed32baae187f008e75955`; regression test `a1a4f3291d06ba2d1f29a4fd2ee6a35adbcf583b`.
+- **Verification pending:** no Actions run was returned for the latest test commit at the time of this note. Do not treat this hardening as CI-verified until the emulator workflow passes. No TTL policy or live Firebase setting was changed.
