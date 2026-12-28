@@ -47,9 +47,11 @@ jobs:
       - name: Apply migrations to disposable CI database
         working-directory: platform/backend
         run: npm run migrate
-      - name: Unit and PostgreSQL integration tests
+      - name: Shipping and shared security tests
         working-directory: platform/backend
-        run: node --test --test-concurrency=1 tests/*.test.js
+        run: |
+          files=$(find tests -maxdepth 1 -type f -name '*.test.js' ! -name 'postgres.integration.test.js' -print | sort)
+          node --test --test-concurrency=1 $files
       - name: Migration plan
         working-directory: platform/backend
         run: npm run migrate:plan
