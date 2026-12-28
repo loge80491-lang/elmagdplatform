@@ -105,7 +105,8 @@ service cloud.firestore {
       let eventId = accepted ? 'offer_' + captainId + '_accept' : 'offer_' + captainId + '_reject';
       let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
       return signedIn() && trip.customerId == request.auth.uid && !userBlocked(request.auth.uid)
-        && trip.state == 'requested' && trip.captainId == null
+        && ((trip.state == 'requested' && trip.captainId == null)
+          || (trip.state == 'accepted' && trip.captainId != captainId && request.resource.data.status == 'rejected'))
         && resource.data.captainId == captainId && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','respondedAt'])
         && request.resource.data.respondedAt == request.time && request.resource.data.status in ['accepted','rejected']
