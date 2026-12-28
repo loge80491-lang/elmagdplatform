@@ -86,6 +86,11 @@ test('carrier assignment and status changes roll back when audit-event insertion
     });
     assert.equal(applicationResponse.status, 201);
     const application = await applicationResponse.json();
+    const pendingLogin = await request('/v1/auth/login', 'POST', null, {
+      identity: email, password
+    });
+    assert.equal(pendingLogin.status, 403);
+    assert.equal((await pendingLogin.json()).error, 'account_not_approved');
     const approval = await request(
       `/v1/admin/actors/${application.application.id}/approve`,
       'POST', admin.token, {}
@@ -156,6 +161,13 @@ test('carrier assignment and status changes roll back when audit-event insertion
   } finally {
     await removeEventFailure();
   }
+
+  const carrierCannotAdvanceCourierWork = await request(
+    `/v1/carrier/shipments/${shipment.id}/status`, 'POST', carrier.session.token,
+    { state: 'picked_up' }
+  );
+  assert.equal(carrierCannotAdvanceCourierWork.status, 400);
+  assert.equal((await carrierCannotAdvanceCourierWork.json()).error, 'invalid_state_for_role');
 
   const assigned = await request('/v1/carrier/shipments/assign', 'POST',
     carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
