@@ -13,7 +13,7 @@
     "test:emulator": "node --test test/firestore-rules.test.cjs test/admin-firestore-rules.test.cjs test/functions-integration.test.cjs",
     "dispatch:staging": "npm run build && node scripts/staging-dispatch-worker.mjs",
     "staging:client": "node scripts/prepare-staging-client.mjs",
-    "test:staging-tools": "node --check scripts/staging-dispatch-worker.mjs && node --check scripts/prepare-staging-client.mjs && node --check ../scripts/deploy-staging-firestore.mjs && node --test test/staging-worker-safety.test.cjs test/staging-deploy-safety.test.cjs && node --test ../../rides-frontend/firebase-environment.test.mjs"
+    "test:staging-tools": "node --check scripts/staging-dispatch-worker.mjs && node --check scripts/prepare-staging-client.mjs && node --check ../scripts/deploy-staging-firestore.mjs && node --test test/staging-worker-safety.test.cjs test/staging-deploy-safety.test.cjs && node --input-type=module --check < ../../rides-frontend/app.js && node --test ../../rides-frontend/firebase-environment.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
