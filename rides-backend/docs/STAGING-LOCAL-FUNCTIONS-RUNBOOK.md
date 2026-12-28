@@ -35,7 +35,7 @@ It polls only recent requested trips in the explicitly named staging project, re
 
 Do these steps in a **new Firebase project**, not `elmagd-dddd4`:
 
-1. Create a dedicated Firebase project and keep it on **Spark**. Choose a unique project ID, for example `elmagd-rides-staging-<unique-suffix>`.
+1. Create a dedicated Firebase project and keep it on **Spark**. The supplied staging project ID is `elmaged-staging-30153`; the tools also retain support for the `elmagd-rides-staging-<unique-suffix>` namespace.
 2. Register a new Web App in Project settings. Copy the Web App values locally; do not post API keys or credentials in public GitHub comments.
 3. Authentication → Sign-in method → enable Email/Password.
 4. Create the Cloud Firestore database in the staging project. Choose its region carefully.
@@ -65,7 +65,7 @@ firebase projects:list
 node scripts/deploy-staging-firestore.mjs
 ```
 
-The guarded helper requires the exact staging namespace and a second matching confirmation variable. It passes the project ID explicitly to Firebase CLI and deploys only Firestore rules and indexes; it does not deploy Functions, Hosting, or change `.firebaserc`. The helper refuses the production project and all project IDs outside the staging namespace.
+The guarded helper allows the exact owner-supplied project ID `elmaged-staging-30153` (or the established staging namespace) and a second matching confirmation variable. It passes the project ID explicitly to Firebase CLI and deploys only Firestore rules and indexes; it does not deploy Functions, Hosting, or change `.firebaserc`. The helper refuses the production project and all project IDs outside the staging namespace.
 
 ## Prepare the local client
 
