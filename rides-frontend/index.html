@@ -25,9 +25,8 @@
 <button type="button" class="vehicle-card" data-vehicle="motorcycle" aria-pressed="false"><span class="vehicle-icon" aria-hidden="true">🏍️</span><strong>موتوسيكل</strong><small>تنقل فردي خفيف</small></button>
 <button type="button" class="vehicle-card" data-vehicle="large_car" aria-pressed="false"><span class="vehicle-icon" aria-hidden="true">🚐</span><strong>سيارة كبيرة</strong><small>مجموعة أو أمتعة أكثر</small></button>
 </div>
-<div class="actions"><button id="useMyLocation" class="secondary">استخدم موقعي كنقطة انطلاق</button><button id="pickPickup" class="secondary">اختيار نقطة الانطلاق على الخريطة</button><button id="pickDestination" class="secondary">اختيار الوجهة على الخريطة</button><span id="pickupStatus" class="muted">اضغط على الخريطة لتحديد نقطة الانطلاق.</span></div>
-<div id="requestMap" aria-label="خريطة اختيار الانطلاق والوجهة"></div><p id="selectionStatus" class="muted">الاختيار الحالي: نقطة الانطلاق</p>
-<div class="grid"><label>خط العرض للوجهة<input id="destLat" type="number" step="any" placeholder="يُملأ من الخريطة"></label><label>خط الطول للوجهة<input id="destLng" type="number" step="any" placeholder="يُملأ من الخريطة"></label></div>
+<div class="actions"><button id="useMyLocation" class="secondary">موقعي الحالي — نقطة الانطلاق</button><button id="pickDestination" class="secondary">حدد الوجهة على الخريطة</button><span id="pickupStatus" class="muted">حدد نقطة الانطلاق بموقعي الحالي، ثم ابحث عن الوجهة أو اخترها من الخريطة.</span></div>
+<label class="destination-search">ابحث عن عنوان الوجهة<input id="destinationAddress" type="search" placeholder="اكتب اسم الشارع أو المنطقة أو المكان"></label><div class="actions"><button id="searchDestination" type="button">ابحث عن الوجهة</button></div><div id="requestMap" aria-label="خريطة اختيار نقطة الانطلاق والوجهة"></div><p id="selectionStatus" class="muted">اضغط على الخريطة لتحديد الوجهة. الإحداثيات تُحفظ تلقائيًا.</p>
 <button id="requestTrip">اطلب رحلة</button>
 <div id="customerTrip" class="trip hidden"></div>
 </section>
