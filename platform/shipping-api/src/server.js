@@ -523,6 +523,24 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{shipments:result.rows});
     }
 
+    const publicTrackingMatch=/^\/v1\/tracking\/(MG[A-F0-9]{24})$/.exec(url.pathname);
+    if (req.method==='GET' && publicTrackingMatch) {
+      const result=await pool.query(
+        'SELECT id,tracking_code,state,created_at,updated_at FROM shipping.shipments WHERE tracking_code=$1',
+        [publicTrackingMatch[1]]
+      );
+      if (!result.rowCount) return json(res,404,{error:'tracking_not_found'});
+      const events=await pool.query(
+        "SELECT event_type,to_state,created_at FROM shipping.shipment_events WHERE shipment_id=$1 AND event_type NOT LIKE '%location%' ORDER BY created_at,id",
+        [result.rows[0].id]
+      );
+      return json(res,200,{tracking:{
+        tracking_code:result.rows[0].tracking_code,state:result.rows[0].state,
+        created_at:result.rows[0].created_at,updated_at:result.rows[0].updated_at,
+        events:events.rows
+      }});
+    }
+
     const shipmentMatch=/^\/v1\/shipments\/([0-9a-f-]{36})$/.exec(url.pathname);
     if (req.method==='GET' && shipmentMatch) {
       const operator=await authenticate(req);
