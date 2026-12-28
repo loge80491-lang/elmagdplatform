@@ -2,7 +2,6 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,getDocs,query,orderBy,limit,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import {resolveFirebaseEnvironment} from "../firebase-environment.mjs";
-
 const firebaseEnvironment=resolveFirebaseEnvironment(window.location.search);
 const firebaseConfigModule=await import(firebaseEnvironment==="staging"?"../firebase-config.staging.js":"../firebase-config.js");
 const {firebaseConfig}=firebaseConfigModule;
@@ -55,7 +54,9 @@ async function adminTransaction(action,targetId,patch,extra={}){
     tx.set(audit,{actor,action,targetId,...extra,at:serverTimestamp()});
   });
 }
-function render(){renderCaptains();renderAccounts();renderTrips();renderFinance();}
+function render(){
+  renderCaptains();renderAccounts();renderTrips();renderFinance();
+}
 function renderCaptains(){
   const el=$("captains");
   el.innerHTML="<h2>طلبات الكباتن وإدارتهم</h2>"+(data.captains||[]).map(c=>`<div class="item"><b>${esc(c.displayName||c.id)}</b> <span class="pill">${esc(c.verificationStatus||"pending")}</span><p>UID: ${esc(c.id)} · ${esc(c.phone||"لا يوجد هاتف")}</p><div class="actions"><button data-cap="${esc(c.id)}" data-state="verified">موافقة</button><button class="secondary" data-cap="${esc(c.id)}" data-state="rejected">رفض</button><button class="danger" data-cap="${esc(c.id)}" data-state="suspended">إيقاف</button></div></div>`).join("")||"<p>لا توجد حسابات كباتن.</p>";
@@ -63,13 +64,33 @@ function renderCaptains(){
 }
 function renderAccounts(){
   const el=$("accounts"),items=[...(data.users||[]).map(x=>({...x,kind:"customer"})),...(data.captains||[]).map(x=>({...x,kind:"captain"}))];
-  el.innerHTML="<h2>حظر وإلغاء حظر الحسابات</h2>"+items.map(x=>`<div class="item"><b>${esc(x.displayName||x.id)}</b> <span class="pill">${x.blocked?"محظور":"نشط"}</span><p>${x.kind==="captain"?"كابتن":"عميل"} · UID: ${esc(x.id)}</p><button class="${x.blocked?"secondary":"danger"}" data-user="${esc(x.id)}" data-kind="${x.kind}" data-block="${!x.blocked}">${x.blocked?"إلغاء الحظر":"حظر الحساب"}</button></div>`).join("")||"<p>لا توجد حسابات.</p>";
-  el.querySelectorAll("[data-user]").forEach(b=>b.onclick=async()=>{if(!confirm("تأكيد تغيير حالة الحساب؟"))return;try{const blocked=b.dataset.block==="true";await adminTransaction("account_block",b.dataset.user,{blocked,adminUpdatedAt:serverTimestamp()},{blocked});await refresh();}catch(e){alert(e.message);}});
+  el.innerHTML="<h2>حظر وإلغاء حظر الحسابات</h2>"+items.map(x=>`<div class="item"><b>${esc(x.displayName||x.id)}</b> <span class="pill">${x.blocked?"محظور":"نشط"}</span><p>${x.kind==="captain"?"كابتن":"عميل"} · UID: ${esc(x.id)}</p><button class="${x.blocked?"secondary":"danger"}" data-user="${esc(x.id)}" data-kind="${x.kind}" data-block="${!x.blocked}">${x.blocked?"إلغاء الحظر":"حظر الحساب"}</button></div>`).join("");
+  el.querySelectorAll("[data-user]").forEach(b=>b.onclick=async()=>{
+    const reason=prompt("سبب الإجراء (اختياري):")||"",blocked=b.dataset.block==="true",kind=b.dataset.kind;
+    try{
+      const actor=auth.currentUser.uid,audit=doc(collection(db,"adminAudit")),target=doc(db,kind==="captain"?"captains":"users",b.dataset.user);
+      await runTransaction(db,async tx=>{const snap=await tx.get(target);if(!snap.exists())throw new Error("الحساب غير موجود");
+        const patch={blocked,blockedReason:reason.slice(0,250),blockedAt:serverTimestamp(),adminUpdatedBy:actor};
+        if(kind==="captain")patch.availability="offline";
+        tx.update(target,patch);tx.set(audit,{actor,action:"account_block",targetId:b.dataset.user,accountType:kind,blocked,reason:reason.slice(0,250),at:serverTimestamp()});
+      });await refresh();
+    }catch(e){alert(e.message);}
+  });
 }
 function renderTrips(){
   const el=$("trips");
-  el.innerHTML="<h2>الرحلات</h2>"+(data.trips||[]).map(t=>`<div class="item"><b>${esc(t.id)}</b><p>الحالة: ${esc(t.state)} · العميل: ${esc(t.customerId)} · الكابتن: ${esc(t.captainId||"لم يُحدد")}</p><p>السعر المتفق عليه: ${esc(t.agreedPrice??"—")}</p></div>`).join("")||"<p>لا توجد رحلات.</p>";
+  el.innerHTML="<h2>متابعة الرحلات</h2>"+(data.trips||[]).map(t=>`<div class="item"><b>رحلة ${esc(t.id)}</b><span class="pill">${esc(t.state)}</span><p>العميل: ${esc(t.customerId)} · الكابتن: ${esc(t.captainId||"لم يُعيّن")}</p><p>الأجرة: ${esc(t.fare?.status==="tariff_not_active"?"التعريفة غير مفعّلة":(t.fare?.total??t.agreedPrice??"غير محددة"))} ${t.fare?.total!=null||t.agreedPrice!=null?"جنيه":""}</p></div>`).join("")||"<p>لا توجد رحلات.</p>";
 }
 function renderFinance(){
-  const el=$("finance");el.innerHTML="<h2>العمولة والمحافظ</h2><p>العمولة الحالية: "+esc(data.commissionPercent)+"%</p><p>المحافظ والحركات المالية معطلة في نسخة الاختبار.</p>";
+  const el=$("finance");
+  el.innerHTML=`<h2>نظام تسعير الرحلات</h2>
+    <p class="muted">لا توجد تعريفة تلقائية. كل كابتن يرسل السعر الذي يحدده، والعميل يختار العرض المناسب. السعر المختار يُثبت في الرحلة.</p>
+    <hr><h2>العمولة</h2><label>نسبة العمولة %<input id="commission" type="number" min="0" max="50" step="0.1" value="${esc(data.commissionPercent)}"></label><button id="saveCommission">حفظ النسبة</button>
+    <hr><h2>المحافظ</h2><p class="muted">الشحن المالي وتعديل الأرصدة معطلان في هذه النسخة.</p>`;
+  el.querySelector("#saveCommission").onclick=async()=>{
+    const value=Number($("commission").value);if(!Number.isFinite(value)||value<0||value>50){alert("النسبة يجب أن تكون بين 0 و50.");return;}
+    const actor=auth.currentUser.uid,ref=doc(db,"adminSettings","main"),audit=doc(collection(db,"adminAudit"));
+    try{await runTransaction(db,async tx=>{tx.set(ref,{commissionPercent:value,updatedAt:serverTimestamp(),updatedBy:actor},{merge:true});tx.set(audit,{actor,action:"commission_update",commissionPercent:value,at:serverTimestamp()});});await refresh();}
+    catch(e){alert(e.message);}
+  };
 }
