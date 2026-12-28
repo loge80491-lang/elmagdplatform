@@ -445,6 +445,127 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{couriers:result.rows});
     }
 
+    if (req.method==='POST' && url.pathname==='/v1/customer/quote-requests') {
+      const ip=req.socket.remoteAddress || 'unknown';
+      if (!await rateLimit('customer-quote-ip',ip,5)) return json(res,429,{error:'rate_limited'});
+      const body=await readBody(req);
+      const objectFields=['sender','recipient','pickup','destination'];
+      if (objectFields.some(field=>!body[field] || typeof body[field]!=='object' || Array.isArray(body[field])) ||
+          typeof body.packageDescription!=='string' || body.packageDescription.trim().length<3 ||
+          body.packageDescription.length>1000) {
+        return json(res,400,{error:'invalid_quote_request'});
+      }
+      const cod=body.codAmount===undefined?0:Number(body.codAmount);
+      if (!Number.isFinite(cod) || cod<0 || cod>999999999) return json(res,400,{error:'invalid_cod_amount'});
+      const accessToken=crypto.randomBytes(32).toString('base64url');
+      const accessHash=tokenDigest(accessToken);
+      const created=await pool.query(`
+        INSERT INTO shipping.quote_requests(
+          customer_subject,customer_issuer,customer_access_token_hash,
+          sender,recipient,pickup,destination,package_description,cod_amount
+        ) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9)
+        RETURNING id,status,expires_at,created_at
+      `,[
+        `guest:${crypto.randomUUID()}`,'shipping-customer-token',accessHash,
+        JSON.stringify(body.sender),JSON.stringify(body.recipient),JSON.stringify(body.pickup),
+        JSON.stringify(body.destination),body.packageDescription.trim(),cod
+      ]);
+      await pool.query(
+        "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.quote_request.created',$1::jsonb)",
+        [JSON.stringify({requestId:created.rows[0].id})]
+      );
+      return json(res,201,{request:created.rows[0],customerAccessToken:accessToken,
+        accessTokenNotice:'Save this token securely. It is shown once and is required to view and accept offers.'});
+    }
+
+    const customerQuoteMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f-]{36})\/offers$/.exec(url.pathname);
+    if (req.method==='GET' && customerQuoteMatch) {
+      const token=String(req.headers['x-customer-access-token']||'');
+      if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json(res,401,{error:'customer_access_required'});
+      const request=await pool.query(
+        'SELECT id,status,expires_at FROM shipping.quote_requests WHERE id=$1 AND customer_access_token_hash=$2',
+        [customerQuoteMatch[1],tokenDigest(token)]
+      );
+      if (!request.rowCount) return json(res,404,{error:'quote_request_not_found'});
+      const offers=await pool.query(`
+        SELECT o.id,o.amount,o.note,o.status,o.created_at,c.display_name AS carrier_name
+        FROM shipping.quote_offers o
+        JOIN shipping.operators c ON c.id=o.carrier_id
+        WHERE o.request_id=$1 AND o.status IN ('offered','accepted')
+        ORDER BY o.amount ASC,o.created_at ASC
+      `,[customerQuoteMatch[1]]);
+      return json(res,200,{request:request.rows[0],offers:offers.rows});
+    }
+
+    const customerAcceptMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f-]{36})\/accept$/.exec(url.pathname);
+    if (req.method==='POST' && customerAcceptMatch) {
+      const token=String(req.headers['x-customer-access-token']||'');
+      if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json(res,401,{error:'customer_access_required'});
+      const body=await readBody(req);
+      if (typeof body.offerId!=='string' || !/^[0-9a-f-]{36}$/.test(body.offerId)) {
+        return json(res,400,{error:'offer_id_required'});
+      }
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const request=(await client.query(
+          'SELECT * FROM shipping.quote_requests WHERE id=$1 AND customer_access_token_hash=$2 FOR UPDATE',
+          [customerAcceptMatch[1],tokenDigest(token)]
+        )).rows[0];
+        if (!request) { await client.query('ROLLBACK'); return json(res,404,{error:'quote_request_not_found'}); }
+        if (request.status==='awarded' && request.winning_offer_id===body.offerId && request.shipment_id) {
+          const existing=(await client.query(
+            'SELECT id,tracking_code,state,created_at FROM shipping.shipments WHERE id=$1',[request.shipment_id]
+          )).rows[0];
+          await client.query('COMMIT');
+          return json(res,200,{shipment:existing,replayed:true});
+        }
+        if (request.status!=='open' || new Date(request.expires_at)<=new Date()) {
+          await client.query('ROLLBACK'); return json(res,409,{error:'quote_request_not_open'});
+        }
+        const offer=(await client.query(`
+          SELECT o.id,o.carrier_id,o.amount,c.status AS carrier_status
+          FROM shipping.quote_offers o JOIN shipping.operators c ON c.id=o.carrier_id
+          WHERE o.id=$1 AND o.request_id=$2 AND o.status='offered'
+          FOR UPDATE OF o
+        `,[body.offerId,request.id])).rows[0];
+        if (!offer || offer.carrier_status!=='approved') {
+          await client.query('ROLLBACK'); return json(res,404,{error:'valid_quote_offer_not_found'});
+        }
+        const trackingCode=`MG${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
+        const shipment=(await client.query(`
+          INSERT INTO shipping.shipments(
+            tracking_code,carrier_id,customer_subject,customer_issuer,sender,recipient,pickup,destination,
+            package_description,delivery_fee,cod_amount
+          ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          RETURNING id,tracking_code,state,created_at
+        `,[trackingCode,offer.carrier_id,request.customer_subject,request.customer_issuer,
+          JSON.stringify(request.sender),JSON.stringify(request.recipient),JSON.stringify(request.pickup),
+          JSON.stringify(request.destination),request.package_description,offer.amount,request.cod_amount])).rows[0];
+        await client.query(
+          "INSERT INTO shipping.shipment_events(shipment_id,event_type,to_state,payload) VALUES($1,'shipment.created_from_quote','created',$2::jsonb)",
+          [shipment.id,JSON.stringify({quoteRequestId:request.id,quoteOfferId:offer.id})]
+        );
+        await client.query(
+          "UPDATE shipping.quote_requests SET status='awarded',winning_offer_id=$1,shipment_id=$2 WHERE id=$3",
+          [offer.id,shipment.id,request.id]
+        );
+        await client.query(
+          "UPDATE shipping.quote_offers SET status=CASE WHEN id=$1 THEN 'accepted' ELSE 'declined' END,responded_at=now() WHERE request_id=$2",
+          [offer.id,request.id]
+        );
+        await client.query(
+          "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.quote.awarded',$1::jsonb)",
+          [JSON.stringify({quoteRequestId:request.id,quoteOfferId:offer.id,shipmentId:shipment.id,carrierId:offer.carrier_id})]
+        );
+        await client.query('COMMIT');
+        return json(res,201,{shipment,acceptedOffer:{id:offer.id,amount:offer.amount}});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/carrier/shipping-quote-requests') {
       const carrier=await authenticate(req);
       if (!carrier) return json(res,401,{error:'unauthorized'});
