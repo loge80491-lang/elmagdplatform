@@ -49,7 +49,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   });
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
   await assertSucceedsNamed("customer reads own trip", () => getDoc(doc(customer,"trips","owned")));
-  await assertFails(getDoc(doc(stranger,"trips","owned")));
+  await assertFailsNamed("stranger is denied trip read", () => getDoc(doc(stranger,"trips","owned")));
   await assertSucceedsNamed("customer reads captain offer", () => getDoc(doc(customer,"trips","owned","offers","privacy-captain-1")));
   await assertSucceedsNamed("assigned captain reads own offer", () => getDoc(doc(assignedCaptain,"trips","owned","offers","privacy-captain-1")));
   await assertFails(getDoc(doc(stranger,"trips","owned","offers","privacy-captain-1")));
@@ -78,7 +78,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(getDoc(doc(env.authenticatedContext("customer-5").firestore(),"tripLocations","cancelled")));
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
   await assertSucceedsNamed("verified captain reads open trip", () => getDoc(doc(verified,"trips","open")));
-  await assertFails(getDoc(doc(pending,"trips","open")));
+  await assertFailsNamed("pending captain is denied open-trip read", () => getDoc(doc(pending,"trips","open")));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
   console.log("RULE-QUERY: before verified captain open-trip query");
   const results=await assertSucceedsNamed("verified captain queries open trips", () => getDocs(openQuery));
