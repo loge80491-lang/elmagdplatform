@@ -5,12 +5,14 @@ on:
       - "rides-backend/**"
       - "rides-frontend/**"
       - ".github/workflows/rides-ci.yml"
+      - ".github/workflows/deploy-rides-pages.yml"
   push:
     branches: ["main", "feat/elmagd-rides-firebase"]
     paths:
       - "rides-backend/**"
       - "rides-frontend/**"
       - ".github/workflows/rides-ci.yml"
+      - ".github/workflows/deploy-rides-pages.yml"
 permissions:
   contents: read
 jobs:
