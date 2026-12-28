@@ -24,8 +24,8 @@ test('JWTs carry a validated device session identifier',()=>{
   assert.match(security,/typeof p\.sid!=='string'/);
 });
 test('authenticated API requests require a live session belonging to the actor',()=>{
-  assert.match(server,/JOIN actor_sessions s ON s\.actor_id=a\.id/);
-  assert.match(server,/s\.id=\$2 AND s\.revoked_at IS NULL AND s\.expires_at>now\(\)/);
+  assert.match(server,/if\(\['carrier','courier'\]\.includes\(actor\.kind\)\)/);
+  assert.match(server,/FROM actor_sessions WHERE id=\$1 AND actor_id=\$2 AND revoked_at IS NULL AND expires_at>now\(\)/);
 });
 test('login and registration issue stored device sessions',()=>{
   assert.equal((server.match(/createActorSession\(actor,req,b\.device_label\)/g)||[]).length,2);
