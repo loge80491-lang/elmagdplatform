@@ -55,3 +55,13 @@ test('courier dispatch profile controls are available and wired to the API',()=>
 
   assert.match(server,/\/v1\/carrier\/couriers\/eligible/);
 });
+
+test('shipping partner application uploads private documents before admin approval',()=>{
+  assert.match(html,/id="applicationDocuments"/);
+  assert.match(html,/id="applicationDocumentType"/);
+  assert.match(html,/id="applicationDocumentFile"/);
+  assert.match(app,/applicationUploadToken/);
+  assert.match(app,/x-application-upload-token/);
+  assert.match(app,/file_base64/);
+  assert.match(server,/required_verification_documents_not_accepted/);
+});
