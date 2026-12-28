@@ -341,7 +341,7 @@ async function route(req,res) {
     const a=await needAuth(req,res,['admin']);if(!a)return;
     const q=await pool.query(`SELECT x.id,x.kind,x.display_name,x.phone_e164,x.email,x.state,x.verification_status,x.verification_note,x.verification_updated_at,x.created_at,
       (SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id) AS document_count,
-      (SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id AND d.status='pending') AS pending_documents
+      (SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id AND d.status='pending') AS pending_documents,(SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id AND d.status='accepted' AND d.expires_on IS NOT NULL AND d.expires_on<=CURRENT_DATE) AS expired_documents,(SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id AND d.status='accepted' AND d.expires_on> CURRENT_DATE AND d.expires_on<=CURRENT_DATE+30) AS expiring_documents
       FROM actors x WHERE x.kind IN ('carrier','courier') ORDER BY CASE WHEN x.state='pending' THEN 0 ELSE 1 END,x.created_at DESC LIMIT 200`);
     return json(res,200,{partners:q.rows});
   }
