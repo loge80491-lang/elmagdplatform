@@ -27,6 +27,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online"});
     await setDoc(doc(db,"captainLocations","captain-verified"),{captainId:"captain-verified",lat:30.0444,lng:31.2357,updatedAt:new Date()});
+    await setDoc(doc(db,"captainDispatchInbox","captain-verified","items","inbox-own"),{tripId:"inbox-own",captainUid:"captain-verified",pickup:{lat:30.0444,lng:31.2357},requestedAtMs:1000,expiresAtMs:61000});
+    await setDoc(doc(db,"captainDispatchInbox","captain-other","items","inbox-other"),{tripId:"inbox-other",captainUid:"captain-other",pickup:{lat:30.0444,lng:31.2357},requestedAtMs:1000,expiresAtMs:61000});
     await setDoc(doc(db,"captains","captain-pending"),{role:"captain",verificationStatus:"pending",availability:"offline"});
   });
   const customer=env.authenticatedContext("privacy-customer-1").firestore();
@@ -67,8 +69,11 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(getDoc(doc(env.authenticatedContext("customer-4").firestore(),"tripLocations","finished")));
   await assertFails(getDoc(doc(env.authenticatedContext("customer-5").firestore(),"tripLocations","cancelled")));
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
-  await assertSucceeds(getDoc(doc(verified,"trips","open")));
+  await assertFails(getDoc(doc(verified,"trips","open"))); // Full trip data is private until the customer selects an offer.
   await assertFails(getDoc(doc(pending,"trips","open")));
+  await assertSucceeds(getDoc(doc(verified,"captainDispatchInbox","captain-verified","items","inbox-own")));
+  await assertFails(getDoc(doc(verified,"captainDispatchInbox","captain-other","items","inbox-other")));
+  await assertFails(setDoc(doc(verified,"captainDispatchInbox","captain-verified","items","forged"),{tripId:"forged",captainUid:"captain-verified",pickup:{lat:30,lng:31},requestedAtMs:1000,expiresAtMs:61000}));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),where("pickupLat",">=",30.04),where("pickupLat","<=",30.05),where("pickupLng",">=",31.23),where("pickupLng","<=",31.24));
   await assertFails(getDocs(openQuery)); // Firestore rules cannot prove a dynamic per-captain radius for a list query.
 });
