@@ -395,16 +395,17 @@ function validDispatchInboxItem(value,expectedCaptainUid,nowMs=Date.now()){
  if(!value||typeof value!=="object"||value.captainUid!==expectedCaptainUid||typeof value.tripId!=="string"||!value.tripId.trim())return false;
  const p=value.pickup, keys=p&&typeof p==="object"?Object.keys(p):[];
  if(!p||keys.length!==2||!keys.includes("lat")||!keys.includes("lng")||!validPoint(p))return false;
- if(!Number.isFinite(value.requestedAtMs)||!Number.isFinite(value.expiresAtMs)||value.requestedAtMs>nowMs||nowMs-value.requestedAtMs>300000||value.expiresAtMs<=nowMs||value.expiresAtMs-nowMs>300000||value.expiresAtMs<=value.requestedAtMs)return false;
+ const locationAt=value.captainLocationUpdatedAt?.toMillis?.();
+ if(!Number.isFinite(value.requestedAtMs)||!Number.isFinite(value.expiresAtMs)||!Number.isFinite(locationAt)||value.requestedAtMs>nowMs||nowMs-value.requestedAtMs>300000||value.expiresAtMs<=nowMs||value.expiresAtMs-nowMs>300000||value.expiresAtMs<=value.requestedAtMs||locationAt>nowMs||nowMs-locationAt>120000)return false;
  if(value.vehicleType!==undefined&&(typeof value.vehicleType!=="string"||!value.vehicleType.trim()||value.vehicleType.length>40))return false;
  if(value.distanceKm!==undefined&&(!Number.isFinite(value.distanceKm)||value.distanceKm<0||value.distanceKm>15.001))return false;
- return Object.keys(value).every(k=>["tripId","captainUid","pickup","requestedAtMs","expiresAtMs","vehicleType","distanceKm"].includes(k));
+ return Object.keys(value).every(k=>["tripId","captainUid","pickup","requestedAtMs","expiresAtMs","captainLocationUpdatedAt","vehicleType","distanceKm"].includes(k));
 }
 function subscribeCaptainTrips(){
  if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
  const el=$("availableTrips");if(!el)return;
  el.textContent="جاري انتظار الطلبات الآمنة…";
- const inbox=collection(db,"captainDispatchInbox",user.uid,"items");
+ const inbox=query(collection(db,"captainDispatchInbox",user.uid,"items"),where("expiresAtMs",">",Date.now()));
  stopAvailableTrips=onSnapshot(inbox,snapshot=>{
   el.replaceChildren();
   const now=Date.now(),items=snapshot.docs.map(d=>({id:d.id,data:d.data()}))
