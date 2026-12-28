@@ -70,7 +70,13 @@ service cloud.firestore {
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
       let afterTrip = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
+      let inboxPath = /databases/$(database)/documents/captainDispatchInbox/$(captainId)/items/$(tripId);
       return signedIn() && request.auth.uid == captainId && verifiedOnlineCaptain()
+        && exists(inboxPath)
+        && get(inboxPath).data.captainUid == captainId
+        && get(inboxPath).data.tripId == tripId
+        && get(inboxPath).data.expiresAtMs is number
+        && get(inboxPath).data.expiresAtMs > request.time.toMillis()
         && trip.state == 'requested' && trip.captainId == null
         && afterTrip.state == 'requested' && afterTrip.captainId == null
         && afterTrip.offersRevision == trip.get('offersRevision', 0) + 1
