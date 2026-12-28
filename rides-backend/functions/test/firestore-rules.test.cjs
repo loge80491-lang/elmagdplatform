@@ -77,7 +77,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceeds(getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
-  const results=await assertSucceeds(getDocs(openQuery));
+  const results=await assertSucceedsNamed("verified captain queries open trips", () => getDocs(openQuery));
   assert.ok(results.size>=2);
 });
 test("Firestore rules allow only atomic customer trip creation with matching event and location", async () => {
