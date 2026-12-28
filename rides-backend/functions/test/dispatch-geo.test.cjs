@@ -30,8 +30,9 @@ test("handles antimeridian and high-latitude distances without NaN", () => {
 
 test("15 km boundary is inclusive and points beyond it are excluded", () => {
   const origin={lat:30,lng:31};
-  const at15={lat:30+15/111.1949266,lng:31};
-  const at15Plus={lat:30+15.01/111.1949266,lng:31};
+  const kmToDegrees=km=>km/6371*180/Math.PI;
+  const at15={lat:30+kmToDegrees(15),lng:31};
+  const at15Plus={lat:30+kmToDegrees(15.01),lng:31};
   assert.equal(DEFAULT_DISPATCH_RADIUS_KM,15);
   assert.equal(isWithinDispatchRadius(origin,at15,15),true);
   assert.equal(isWithinDispatchRadius(origin,at15Plus,15),false);
