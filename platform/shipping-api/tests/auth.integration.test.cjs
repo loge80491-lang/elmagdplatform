@@ -126,6 +126,27 @@ async function main() {
     const customerRequestBody=await customerRequestResponse.json();
     assert.equal(customerRequestResponse.status,201);
     assert.ok(customerRequestBody.customerAccessToken);
+    assert.match(customerRequestBody.customerAccessToken,/^[A-Za-z0-9_-]{40,60}$/);
+    const invalidCustomerRequest=await fetch(base+'/v1/customer/quote-requests',{
+      method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({sender:[],recipient:{},pickup:{},destination:{},packageDescription:'x'})
+    });
+    assert.equal(invalidCustomerRequest.status,400);
+    const quoteAuditDb=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
+    await quoteAuditDb.connect();
+    try {
+      const stored=await quoteAuditDb.query(
+        'SELECT customer_access_token_hash FROM shipping.quote_requests WHERE id=$1',
+        [customerRequestBody.request.id]
+      );
+      assert.match(stored.rows[0].customer_access_token_hash,/^[0-9a-f]{64}$/);
+      assert.notEqual(stored.rows[0].customer_access_token_hash,customerRequestBody.customerAccessToken);
+      const outbox=await quoteAuditDb.query(
+        "SELECT count(*)::int AS count FROM shipping.integration_outbox WHERE event_type='shipping.quote_request.created' AND payload->>'requestId'=$1",
+        [customerRequestBody.request.id]
+      );
+      assert.equal(outbox.rows[0].count,1);
+    } finally { await quoteAuditDb.end(); }
     const customerRequestId=customerRequestBody.request.id;
     const customerOffer=await request(`/v1/shipping/quote-requests/${customerRequestId}/offers`,'POST',{
       amount:145,note:'Customer-facing quote'
