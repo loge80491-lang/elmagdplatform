@@ -158,3 +158,27 @@ test("Firestore rules deny offer creation by strangers and allow customer reject
  const stranger=env.authenticatedContext("reject-stranger").firestore();
  await assertFails(getDoc(doc(stranger,"trips",tripId,"offers",captainId)));
 });
+
+test("Firestore rules accept one valid offer atomically and block spoofed offer acceptance", async()=>{
+ const customerId="atomic-offer-customer", captainId="atomic-offer-captain", tripId="atomic-offer-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+ });
+ const captainDb=env.authenticatedContext(captainId).firestore();
+ const offerRef=doc(captainDb,"trips",tripId,"offers",captainId);
+ await assertSucceeds(setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
+ const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
+ await assertSucceeds(runTransaction(customerDb,async tx=>{
+  await tx.get(tripRef); await tx.get(customerOffer);
+  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
+  tx.update(customerOffer,{status:"accepted",respondedAt:serverTimestamp()});
+  tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_"+captainId+"_accept"),{actorId:customerId,captainId,price:155,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
+ }));
+ assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
+ const intruder=env.authenticatedContext("offer-intruder").firestore();
+ await assertFails(updateDoc(doc(intruder,"trips",tripId),{captainId:"offer-intruder",state:"accepted",acceptedAt:serverTimestamp()}));
+});
