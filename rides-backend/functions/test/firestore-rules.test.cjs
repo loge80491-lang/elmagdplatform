@@ -17,15 +17,15 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     const db=ctx.firestore();
     await setDoc(doc(db,"trips","owned"),{customerId:"privacy-customer-1",captainId:"privacy-captain-1",state:"started",requestedAt:new Date()});
     await setDoc(doc(db,"trips","owned","offers","privacy-captain-1"),{captainId:"privacy-captain-1",captainName:"Captain One",price:120,status:"pending"});
-    await setDoc(doc(db,"trips","open"),{customerId:"customer-2",captainId:null,state:"requested",requestedAt:new Date()});
-    await setDoc(doc(db,"trips","private"),{customerId:"customer-3",captainId:null,state:"requested",requestedAt:new Date()});
+    await setDoc(doc(db,"trips","open"),{customerId:"customer-2",captainId:null,state:"requested",pickup:{lat:30.045,lng:31.236},pickupLat:30.045,pickupLng:31.236,requestedAt:new Date()});
+    await setDoc(doc(db,"trips","private"),{customerId:"customer-3",captainId:null,state:"requested",pickup:{lat:30.5,lng:31.5},pickupLat:30.5,pickupLng:31.5,requestedAt:new Date()});
     await setDoc(doc(db,"trips","finished"),{customerId:"customer-4",captainId:"captain-4",state:"finished",requestedAt:new Date()});
     await setDoc(doc(db,"trips","cancelled"),{customerId:"customer-5",captainId:"captain-5",state:"cancelled",requestedAt:new Date()});
     await setDoc(doc(db,"tripLocations","owned"),{customerId:"privacy-customer-1",captainId:"privacy-captain-1",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
-    await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online"});
+    await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online"});\n    await setDoc(doc(db,"captainLocations","captain-verified"),{captainId:"captain-verified",lat:30.0444,lng:31.2357,updatedAt:new Date()});
     await setDoc(doc(db,"captains","captain-pending"),{role:"captain",verificationStatus:"pending",availability:"offline"});
   });
   const customer=env.authenticatedContext("privacy-customer-1").firestore();
@@ -68,7 +68,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
   await assertSucceeds(getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
-  const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
+  const openQuery=query(collection(verified,"trips"),where("state","==","requested"),where("pickupLat",">=",30.04),where("pickupLat","<=",30.05),where("pickupLng",">=",31.23),where("pickupLng","<=",31.24));
   const results=await assertSucceeds(getDocs(openQuery));
   assert.ok(results.size>=2);
 });
@@ -84,7 +84,7 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     const tripRef=doc(db,"trips",tripId);
     const current=await tx.get(tripRef);
     assert.equal(current.exists(),false);
-    tx.set(tripRef,{customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
+    tx.set(tripRef,{customerId,captainId:null,pickup,pickupLat:pickup.lat,pickupLng:pickup.lng,destination,vehicleType:"car",state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
     tx.set(doc(db,"tripEvents",tripId,"events","created"),{
       actorId:customerId,from:null,to:"requested",at:serverTimestamp()
     });
@@ -99,13 +99,13 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     const id="trip-create-no-event";
     const ref=doc(db,"trips",id);
     await tx.get(ref);
-    tx.set(ref,{customerId,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+    tx.set(ref,{customerId,captainId:null,pickup,pickupLat:pickup.lat,pickupLng:pickup.lng,destination,state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
   }));
   await assertFails(runTransaction(db,async tx=>{
     const id="trip-create-bad-point";
     const ref=doc(db,"trips",id);
     await tx.get(ref);
-    tx.set(ref,{customerId,captainId:null,pickup:{lat:91,lng:31},destination,state:"requested",requestedAt:serverTimestamp()});
+    tx.set(ref,{customerId,captainId:null,pickup:{lat:91,lng:31},pickupLat:91,pickupLng:31,destination,state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
     tx.set(doc(db,"tripEvents",id,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
     tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
   }));
@@ -113,7 +113,7 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     const id="trip-create-spoof";
     const ref=doc(db,"trips",id);
     await tx.get(ref);
-    tx.set(ref,{customerId:"another-user",captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+    tx.set(ref,{customerId:"another-user",captainId:null,pickup,pickupLat:pickup.lat,pickupLng:pickup.lng,destination,state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
     tx.set(doc(db,"tripEvents",id,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
     tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
   }));
