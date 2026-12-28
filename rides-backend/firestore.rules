@@ -101,16 +101,30 @@ service cloud.firestore {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
       let afterTrip = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
       let accepted = request.resource.data.status == 'accepted';
-      let eventId = accepted ? 'offer_' + captainId + '_accept' : 'offer_' + captainId + '_reject';
+      let closed = request.resource.data.status == 'closed';
+      let eventId = 'offer_' + captainId + (accepted ? '_accept' : '_reject');
       let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
-      return signedIn() && trip.customerId == request.auth.uid && trip.state == 'requested' && trip.captainId == null
+      let winnerClose = closed && afterTrip.state == 'accepted'
+        && afterTrip.offersStatus == 'closed'
+        && afterTrip.acceptedOfferId == afterTrip.captainId
+        && afterTrip.captainId != captainId
+        && trip.customerId == request.auth.uid;
+      let customerDecision = signedIn() && trip.customerId == request.auth.uid
+        && trip.state == 'requested' && trip.captainId == null
         && resource.data.captainId == captainId && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','respondedAt'])
-        && request.resource.data.respondedAt == request.time && request.resource.data.status in ['accepted','rejected']
-        && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
+        && request.resource.data.respondedAt == request.time
+        && (accepted || request.resource.data.status == 'rejected')
+        && getAfter(eventPath).data.actorId == request.auth.uid
+        && getAfter(eventPath).data.captainId == captainId
         && getAfter(eventPath).data.at == request.time
         && (accepted ? afterTrip.state == 'accepted' && afterTrip.captainId == captainId && getAfter(eventPath).data.to == 'accepted'
           : afterTrip.state == 'requested' && getAfter(eventPath).data.to == 'offer_rejected');
+      return signedIn() && resource.data.captainId == captainId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','respondedAt'])
+        && request.resource.data.respondedAt == request.time
+        && ((request.resource.data.status in ['accepted','rejected'] && customerDecision)
+          || (winnerClose && resource.data.status == 'pending'));
     }
     function validTripStateTransition(tripId) {
       let nextState = request.resource.data.state;
@@ -228,6 +242,18 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 1000
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
+    }
+    match /captainLocations/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && verifiedCaptain(uid) && !captainBlocked(uid)
+        && request.resource.data.keys().hasOnly(['captainId','lat','lng','updatedAt'])
+        && request.resource.data.keys().hasAll(['captainId','lat','lng','updatedAt'])
+        && request.resource.data.captainId == uid
+        && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
     }
     match /tripLocations/{tripId} {
       allow read: if signedIn()
