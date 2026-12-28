@@ -1,7 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, Timestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
@@ -10,18 +9,7 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
   document.querySelector("#authMessage").textContent="يلزم إعداد firebase-config.js بقيم Web App الصحيحة من مشروع Firebase.";
   throw new Error("Firebase web config is incomplete");
 }
-const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
-const call=name=>async data=>{
- try{return await httpsCallable(functions,name)(data);}
- catch(error){
-  if(["functions/internal","functions/not-found","functions/unavailable"].includes(error.code)){
-   const blocked=new Error("خدمة الرحلات هذه تحتاج خادم Cloud Functions، وهو غير متاح على خطة Firebase Spark الحالية. تم تسجيل الدخول، لكن تنفيذ هذه العملية غير متاح حتى تجهيز خادم متوافق.");
-   blocked.code=error.code;
-   throw blocked;
-  }
-  throw error;
- }
-};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
 let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, gpsShareRequested=false, gpsShareButton=null, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
@@ -34,19 +22,6 @@ async function saveContactPhone(uid,rawPhone,role){
  const collectionName=role==="captain"?"captains":"users";
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
-const acceptTripDirect=async tripId=>{
- const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), eventRef=doc(db,"tripEvents",tripId,"events","accept_"+user.uid), locationRef=doc(db,"tripLocations",tripId);
- await runTransaction(db,async tx=>{
-  const [trip,captain,event]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(eventRef)]);
-  if(!trip.exists())throw new Error("الرحلة غير موجودة."); const d=trip.data();
-  if(event.exists()){if(event.data().actorId===user.uid&&d.captainId===user.uid&&d.state!=="requested")return;throw new Error("سبق استخدام طلب القبول.");}
-  if(d.state!=="requested"||d.captainId)throw new Error("الرحلة لم تعد متاحة.");
-  if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online")throw new Error("القبول متاح للكابتن المعتمد والمتصل فقط.");
-  tx.update(tripRef,{captainId:user.uid,state:"accepted",acceptedAt:serverTimestamp()});
-  tx.set(eventRef,{actorId:user.uid,from:"requested",to:"accepted",at:serverTimestamp()});
-  tx.set(locationRef,{customerId:d.customerId,captainId:user.uid,updatedAt:serverTimestamp()},{merge:true});
- });
-};
 const offerPriceDirect=async(tripId,price)=>{
  const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), offerRef=doc(db,"trips",tripId,"offers",user.uid);
  await runTransaction(db,async tx=>{
@@ -188,7 +163,7 @@ async function loadTrip(id){const snap=await getDoc(doc(db,"trips",id));if(!snap
 function renderTrip(){
  if(!activeTrip)return;const customer=profile?.role==="customer", box=customer?"customerTrip":"captainTrip";show(box,true);
  const el=$(box), t=activeTrip, names={requested:"بانتظار كابتن",accepted:"تم قبول الرحلة",arrived:"الكابتن وصل",started:"الرحلة بدأت",finished:"انتهت الرحلة",cancelled:"أُلغيت الرحلة"};
- el.innerHTML=`<strong>حالة الرحلة: ${names[t.state]||t.state}</strong><p>نوع المركبة: ${{car:"سيارة",motorcycle:"موتوسيكل",large_car:"سيارة كبيرة"}[t.vehicleType]||"غير محدد"}</p><p>رقم الرحلة: ${t.id}</p>${t.agreedPrice!=null?`<p>السعر المتفق عليه: ${t.agreedPrice} جنيه</p>`:""}<p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">فتح على الخريطة</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">فتح على الخريطة</a></p>${t.fare?`<p>الأجرة التجريبية: ${t.fare.total} ${t.fare.currency} — ليست تعريفة تشغيل معتمدة.</p>`:""}`;
+ el.innerHTML=`<strong>حالة الرحلة: ${names[t.state]||t.state}</strong><p>نوع المركبة: ${{car:"سيارة",motorcycle:"موتوسيكل",large_car:"سيارة كبيرة"}[t.vehicleType]||"غير محدد"}</p><p>رقم الرحلة: ${t.id}</p>${t.agreedPrice!=null?`<p>السعر المتفق عليه: ${t.agreedPrice} جنيه</p>`:""}<p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">فتح على الخريطة</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">فتح على الخريطة</a></p>`;
  if(customer&&["requested","accepted","arrived"].includes(t.state))addAction(el,"إلغاء الرحلة","cancelled");
  if(!customer&&t.state==="accepted")addAction(el,"وصلت لموقع العميل","arrived");
  if(!customer&&t.state==="arrived")addAction(el,"بدء الرحلة","started");
@@ -352,9 +327,9 @@ function subscribeCustomerOffers(t){
   snap.forEach(item=>{const d=item.data(),row=document.createElement("div");row.className="trip";
    const title=document.createElement("strong");title.textContent=d.captainName||"كابتن";
    const amount=document.createElement("p");amount.textContent="السعر: "+Number(d.price).toFixed(2)+" جنيه";
-   const state=document.createElement("p");state.className="muted";state.textContent=d.status==="pending"?"بانتظار قرارك":d.status==="accepted"?"تم قبول العرض":"العرض غير متاح";row.append(title,amount,state);
+   const state=document.createElement("p");state.className="muted";state.textContent=d.status==="pending"?"متاح للاختيار":d.status==="accepted"?"تم اختيار هذا العرض":"العرض مرفوض أو غير متاح";row.append(title,amount,state);
    if(d.status==="pending"&&t.state==="requested"){
-    const accept=document.createElement("button");accept.textContent="قبول العرض";accept.onclick=async()=>{accept.disabled=true;try{await respondToOfferDirect(t.id,item.id,"accept");await loadTrip(t.id);}catch(e){accept.disabled=false;alert(e.message||"تعذر قبول العرض.");}};
+    const accept=document.createElement("button");accept.textContent="اختيار هذا السعر";accept.onclick=async()=>{if(!confirm("تأكيد اختيار الكابتن بهذا السعر؟ بعد التأكيد يصبح السعر هو المتفق عليه للرحلة."))return;accept.disabled=true;try{await respondToOfferDirect(t.id,item.id,"accept");await loadTrip(t.id);}catch(e){accept.disabled=false;alert(e.message||"تعذر اختيار العرض.");}};
     const reject=document.createElement("button");reject.textContent="رفض";reject.className="secondary";reject.onclick=async()=>{reject.disabled=true;try{await respondToOfferDirect(t.id,item.id,"reject");}catch(e){reject.disabled=false;alert(e.message||"تعذر رفض العرض.");}};row.append(accept,reject);
    } host.append(row);
   });
@@ -364,8 +339,8 @@ function subscribeCustomerOffers(t){
 function subscribeCaptainTrips(){
  if(stopAvailableTrips)stopAvailableTrips();const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
  stopAvailableTrips=onSnapshot(q,snap=>{const el=$("availableTrips");el.replaceChildren();if(snap.empty){el.textContent="لا توجد رحلات متاحة الآن.";return;}
- snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة</strong><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
- const controls=document.createElement("div");controls.className="actions";const b=document.createElement("button");b.textContent="قبول الرحلة";b.onclick=async()=>{b.disabled=true;try{await acceptTripDirect(d.id);await loadTrip(d.id);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(d.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};controls.append(b,price,offer);card.append(controls);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
+ snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة — قدّم سعرك للعميل</strong><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
+ const controls=document.createElement("div");controls.className="actions";const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(d.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};controls.append(price,offer);card.append(controls);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
 }
 async function hydrateUser(u){
  user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
