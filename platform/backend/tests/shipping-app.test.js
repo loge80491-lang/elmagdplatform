@@ -73,3 +73,12 @@ test('courier document upload requires valid licence expiry dates',()=>{
   assert.match(server,/document_already_expired/);
   assert.match(server,/expires_on<=CURRENT_DATE/);
 });
+
+test('pending partner document upload can be resumed securely after a page refresh',()=>{
+  assert.match(html,/id="resumeApplicationForm"/);
+  assert.match(html,/id="resumeApplicationId"/);
+  assert.match(app,/resumeApplicationForm/);
+  assert.match(app,/upload-token/);
+  assert.match(app,/resumeApplicationIdentity/);
+  assert.match(server,/partner_upload_token/);
+});
