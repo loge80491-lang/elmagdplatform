@@ -204,3 +204,69 @@ export const setCaptainAvailability = onCall(async r=>{
   });
   return {availability};
 });
+
+
+/** A verified, online captain submits one private price offer for an open trip. */
+export const offerPrice = onCall(async r => {
+  const captainId=uid(r), {tripId,price,requestId}=r.data??{};
+  if(typeof tripId!=="string"||tripId.length<8||typeof requestId!=="string"||requestId.length<8
+    ||!Number.isFinite(price)||price<=0||price>1000000)
+    throw new HttpsError("invalid-argument","بيانات عرض السعر غير صحيحة");
+  const tripRef=db.collection("trips").doc(tripId);
+  const captainRef=db.collection("captains").doc(captainId);
+  const offerRef=tripRef.collection("offers").doc(captainId);
+  await db.runTransaction(async tx=>{
+    const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
+    if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    if(trip.data()?.state!=="requested"||trip.data()?.captainId)
+      throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
+      throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
+    if(old.exists) {
+      if(old.data()?.requestId===requestId&&old.data()?.captainId===captainId) return;
+      throw new HttpsError("already-exists","سبق إرسال عرض لهذه الرحلة من حسابك");
+    }
+    tx.create(offerRef,{captainId,captainName:String(captain.data()?.displayName??"كابتن"),price:Math.round(price*100)/100,status:"pending",requestId,createdAt:FieldValue.serverTimestamp()});
+  });
+  return {tripId,status:"pending"};
+});
+
+/** Only the trip's customer may accept or reject a captain's offer. Acceptance is atomic. */
+export const respondToOffer = onCall(async r => {
+  const customerId=uid(r), {tripId,captainId,decision,requestId}=r.data??{};
+  if(typeof tripId!=="string"||typeof captainId!=="string"||typeof requestId!=="string"||requestId.length<8
+    ||!["accept","reject"].includes(decision))
+    throw new HttpsError("invalid-argument","بيانات الرد على العرض غير صحيحة");
+  const tripRef=db.collection("trips").doc(tripId);
+  const offerRef=tripRef.collection("offers").doc(captainId);
+  const eventRef=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
+  const locationRef=db.collection("tripLocations").doc(tripId);
+  await db.runTransaction(async tx=>{
+    const [trip,offer,event,captain]=await Promise.all([
+      tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId))
+    ]);
+    if(!trip.exists||trip.data()?.customerId!==customerId)
+      throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة فقط");
+    if(!offer.exists||offer.data()?.status!=="pending")
+      throw new HttpsError("failed-precondition","العرض لم يعد متاحًا");
+    if(event.exists) throw new HttpsError("already-exists","تم استخدام requestId من قبل");
+    const d=trip.data()!;
+    if(d.state!=="requested"||d.captainId)
+      throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة للاختيار");
+    if(decision==="reject") {
+      tx.update(offerRef,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});
+      tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
+      return;
+    }
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
+      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
+    const price=offer.data()!.price;
+    tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
+    tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
+    tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
+    tx.set(locationRef,{customerId,captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
+    const others=await tx.get(tripRef.collection("offers"));
+    others.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});});
+  });
+  return {tripId,state:decision==="accept"?"accepted":"requested"};
+});
