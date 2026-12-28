@@ -22,7 +22,9 @@ const config = {
   ...(process.env.STAGING_MEASUREMENT_ID ? { measurementId: process.env.STAGING_MEASUREMENT_ID } : {}),
 };
 
-if (!projectId || !/^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId) || projectId === "elmagd-dddd4") {
+const isAllowedStagingProject = projectId === "elmaged-staging-30153"
+  || /^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId);
+if (!projectId || !isAllowedStagingProject || projectId === "elmagd-dddd4") {
   throw new Error("رفض إنشاء النسخة: STAGING_PROJECT_ID غير صالح أو يشير إلى الإنتاج.");
 }
 for (const key of ["apiKey", "authDomain", "appId"]) {
