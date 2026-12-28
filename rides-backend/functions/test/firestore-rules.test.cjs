@@ -13,6 +13,8 @@ test.before(async()=>{
   });
 });
 test("Firestore rules enforce participant privacy and server-only trip writes", async () => {
+  const inboxNow = Date.now();
+  const inboxLocationAt = Timestamp.fromMillis(inboxNow - 1000);
   await env.withSecurityRulesDisabled(async ctx => {
     const db=ctx.firestore();
     await setDoc(doc(db,"trips","owned"),{customerId:"privacy-customer-1",captainId:"privacy-captain-1",state:"started",requestedAt:new Date()});
@@ -25,8 +27,6 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
-    const inboxNow = Date.now();
-    const inboxLocationAt = Timestamp.fromMillis(inboxNow - 1000);
     await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online",serviceZoneIds:["test-zone"]});
     await setDoc(doc(db,"captainLocations","captain-verified"),{captainId:"captain-verified",lat:30.0444,lng:31.2357,updatedAt:inboxLocationAt});
     await setDoc(doc(db,"trips","inbox-own"),{customerId:"inbox-customer",captainId:null,state:"requested",pickup:{lat:30.0444,lng:31.2357},requestedAt:new Date(inboxNow-1000)});
@@ -77,7 +77,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(getDoc(doc(pending,"trips","open")));
   const ownInboxRef = doc(verified,"captainDispatchInbox","captain-verified","items","inbox-own");
   await assertSucceeds(getDoc(ownInboxRef));
-  const activeInboxQuery = query(collection(verified,"captainDispatchInbox","captain-verified","items"),where("expiresAtMs",">",Date.now()));
+  const activeInboxQuery = query(collection(verified,"captainDispatchInbox","captain-verified","items"),
+    where("captainLocationUpdatedAt","==",inboxLocationAt),where("expiresAtMs",">",Date.now()));
   await assertSucceeds(getDocs(activeInboxQuery));
   await assertFails(getDoc(doc(verified,"captainDispatchInbox","captain-other","items","inbox-other")));
   await env.withSecurityRulesDisabled(async ctx => {
@@ -347,12 +348,13 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  const customerId="atomic-offer-customer", captainId="atomic-offer-captain", tripId="atomic-offer-trip";
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
+  const locationAt=Timestamp.fromMillis(Date.now()-1000);
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain"});
-  await setDoc(doc(db,"captainLocations",captainId),{captainId,lat:30,lng:31,updatedAt:new Date()});
+  await setDoc(doc(db,"captainLocations",captainId),{captainId,lat:30,lng:31,updatedAt:locationAt});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
   await setDoc(doc(db,"captainDispatchInbox",captainId,"items",tripId),{
-   tripId,captainUid:captainId,pickup:{lat:30,lng:31},requestedAtMs:Date.now(),expiresAtMs:Date.now()+60000
+   tripId,captainUid:captainId,pickup:{lat:30,lng:31},requestedAtMs:Date.now(),expiresAtMs:Date.now()+60000,captainLocationUpdatedAt:locationAt
   });
  });
  const captainDb=env.authenticatedContext(captainId).firestore();
@@ -423,10 +425,11 @@ test("offer revision forces customer to refresh a stale offer list before choosi
  const customerId="revision-customer", captainA="revision-captain-a", captainB="revision-captain-b", captainC="revision-captain-c", tripId="revision-trip";
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
+  const locationAt=Timestamp.fromMillis(Date.now()-1000);
   await setDoc(doc(db,"users",customerId),{role:"customer"});
-  for(const id of [captainA,captainB,captainC]) { await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"}); await setDoc(doc(db,"captainLocations",id),{captainId:id,lat:30,lng:31,updatedAt:new Date()}); }
+  for(const id of [captainA,captainB,captainC]) { await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"}); await setDoc(doc(db,"captainLocations",id),{captainId:id,lat:30,lng:31,updatedAt:locationAt}); }
   await setDoc(doc(db,"captainDispatchInbox",captainC,"items",tripId),{
-   tripId,captainUid:captainC,pickup:{lat:30,lng:31},requestedAtMs:Date.now(),expiresAtMs:Date.now()+60000
+   tripId,captainUid:captainC,pickup:{lat:30,lng:31},requestedAtMs:Date.now(),expiresAtMs:Date.now()+60000,captainLocationUpdatedAt:locationAt
   });
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
@@ -494,10 +497,12 @@ test("captain cannot create an offer after their private dispatch inbox item exp
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
+  const locationAt=Timestamp.fromMillis(Date.now()-1000);
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"captainLocations",captainId),{captainId,lat:30,lng:31,updatedAt:locationAt});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"captainDispatchInbox",captainId,"items",tripId),{
-   tripId,captainUid:captainId,pickup:{lat:30,lng:31},requestedAtMs:Date.now()-120000,expiresAtMs:Date.now()-60000
+   tripId,captainUid:captainId,pickup:{lat:30,lng:31},requestedAtMs:Date.now()-120000,expiresAtMs:Date.now()-60000,captainLocationUpdatedAt:locationAt
   });
  });
  const captain=env.authenticatedContext(captainId).firestore();
