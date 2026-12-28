@@ -22,6 +22,11 @@ const DISPATCH_RADIUS_KM = 15;
 const MAX_CAPTAINS = 20;
 const MAX_ONLINE_CAPTAINS_PER_PAGE = 150;
 
+function isAllowedStagingProject(projectId) {
+  return projectId === "elmaged-staging-30153"
+    || /^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId);
+}
+
 function argValue(name) {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : "";
@@ -33,7 +38,7 @@ function requireStagingProject() {
   if (!argProject || !envProject || argProject !== envProject) {
     throw new Error("رفض التشغيل: مرّر --project بقيمة STAGING_PROJECT_ID نفسها.");
   }
-  if (!/^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(argProject) || argProject === PRODUCTION_PROJECT_ID) {
+  if (!isAllowedStagingProject(argProject) || argProject === PRODUCTION_PROJECT_ID) {
     throw new Error("رفض التشغيل: معرّف Firebase غير صالح أو يشير إلى مشروع الإنتاج.");
   }
   if (argValue("--confirm-staging") !== argProject) {
