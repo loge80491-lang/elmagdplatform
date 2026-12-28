@@ -1,3 +1,7 @@
 {
-  "projects": {"default":"elmagd-dddd4"}
+  "projects": {
+    "default": "elmagd-dddd4",
+    "production": "elmagd-dddd4",
+    "staging": "elmaged-staging-30153"
+  }
 }

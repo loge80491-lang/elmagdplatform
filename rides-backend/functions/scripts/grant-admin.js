@@ -3,7 +3,12 @@
 const admin = require("firebase-admin");
 const email = String(process.env.ELMAGD_ADMIN_EMAIL || "").trim().toLowerCase();
 if (!email) throw new Error("Set ELMAGD_ADMIN_EMAIL to the administrator email.");
-admin.initializeApp({credential:admin.credential.applicationDefault(),projectId:"elmagd-dddd4"});
+const projectId =
+  String(process.env.ELMAGD_FIREBASE_PROJECT_ID || "elmagd-dddd4").trim();
+admin.initializeApp({
+  credential: admin.credential.applicationDefault(),
+  projectId
+});
 (async()=>{
  const user=await admin.auth().getUserByEmail(email);
  await admin.auth().setCustomUserClaims(user.uid,{...(user.customClaims||{}),admin:true});
