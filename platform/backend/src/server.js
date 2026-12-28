@@ -97,7 +97,7 @@ async function route(req,res) {
     if((fee!==null&&(!Number.isFinite(fee)||fee<0||fee>9999999999.99))||(cod!==null&&(!Number.isFinite(cod)||cod<0||cod>9999999999.99)))return json(res,400,{error:'invalid_shipment_amount'});
     const payload={sender:b.sender,recipient:b.recipient,pickup:b.pickup,destination:b.destination,delivery_fee:fee,cod_amount:cod};
     const c=await pool.connect();try{await c.query('BEGIN');const out=await withIdempotency(c,a.sub,req.headers['idempotency-key'],payload,async()=>{
-      const code=`MG${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      const code=`MG${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
       const q=await c.query(`INSERT INTO carrier_shipments(carrier_id,tracking_code,sender,recipient,pickup,destination,delivery_fee,cod_amount) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,tracking_code,state,created_at`,[a.sub,code,b.sender,b.recipient,b.pickup,b.destination,fee,cod]);
       await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('carrier_delivery',$1,$2,'shipment.created',$3)`,[q.rows[0].id,a.sub,JSON.stringify({tracking_code:code})]);return q.rows[0];});
       await c.query('COMMIT');return json(res,201,{shipment:out});
