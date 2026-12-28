@@ -25,7 +25,7 @@ test("Firestore deploy helper refuses to run without a staging project", () => {
 });
 
 test("Firestore deploy helper refuses the production project", () => {
-  const result = runDeploy("elmagdeg-dddd4", "elmagdeg-dddd4");
+  const result = runDeploy("elmagd-dddd4", "elmagd-dddd4");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /رفض النشر/);
 });
