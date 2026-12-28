@@ -165,16 +165,14 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time;
       allow update: if signedIn()
-        && ((request.auth.uid == resource.data.captainId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','updatedAt'])
-          && request.resource.data.updatedAt == request.time
-          && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.auth.uid
-          && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted')
-          || (request.auth.uid == resource.data.customerId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerId','captainId','updatedAt'])
-          && request.resource.data.updatedAt == request.time
-          && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-          && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerId','captainId','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.customerId == resource.data.customerId
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == resource.data.customerId
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
+        && (request.auth.uid == resource.data.customerId
+          || (request.auth.uid == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
+            && request.resource.data.captainId == request.auth.uid));
       allow delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
