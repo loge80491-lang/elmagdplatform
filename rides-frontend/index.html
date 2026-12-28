@@ -7,12 +7,12 @@
 <section id="auth" class="panel">
 <h1>ابدأ رحلتك مع المجد</h1><p class="muted">سجّل الدخول أو أنشئ حسابًا جديدًا.</p>
 <form id="authForm">
-<label>الاسم عند إنشاء الحساب<input id="displayName" autocomplete="name" placeholder="الاسم الكامل"></label>
+<label>الاسم عند إنشاء الحساب<input id="displayName" autocomplete="name" placeholder="مطلوب عند إنشاء حساب جديد"></label>
 <label>البريد الإلكتروني<input id="email" type="email" required autocomplete="email"></label>
 <label>رقم واتساب للتواصل بعد قبول الرحلة<input id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="مثال: 2010xxxxxxxx"></label>
 <label>كلمة المرور<input id="password" type="password" required minlength="8" autocomplete="current-password"></label>
 <label>نوع الحساب<select id="role"><option value="customer">عميل</option><option value="captain">كابتن (يحتاج اعتماد الإدارة)</option></select></label>
-<div class="actions"><button type="submit">دخول / إنشاء حساب</button></div>
+<div class="actions"><button type="submit" name="authMode" value="login">تسجيل الدخول</button><button type="submit" name="authMode" value="register" class="secondary">إنشاء حساب جديد</button></div>
 </form><p id="authMessage" role="status"></p>
 </section>
 <section id="app" class="hidden">
