@@ -31,9 +31,9 @@ The tracked production-bound `rides-backend/.firebaserc` and `rides-frontend/fir
 
 ## Owner actions still required
 
-- Use the supplied Spark project `elmaged-staging-30153`; the owner confirms its Web App, Email/Password Authentication, and Firestore are already configured.
-- Apply staging Firestore rules/indexes using the explicit `--project "$STAGING_PROJECT_ID"` command in the runbook.
-- Create two test accounts, approve the test captain profile, and create one staging test service-area document.
+- Use the already supplied Spark project `elmaged-staging-30153`; the owner has confirmed its Web App, Email/Password Authentication, and Firestore setup. Keep the tracked staging config as source of truth; do not create another project or duplicate Web App.
+- Verify staging Firestore rules/indexes have been applied using the guarded explicit-project command in the runbook; do not deploy any Functions.
+- Use separate synthetic customer/captain test accounts, verify captain approval, and verify the test service-area document.
 - Authenticate the local worker with staging-only Application Default Credentials.
 - Start the temporary HTTPS client URL and local dispatcher, then perform the two-device test.
 
