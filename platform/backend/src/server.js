@@ -18,6 +18,7 @@ const clean = s => typeof s==='string' ? s.trim() : '';
 function auth(req) { const h=req.headers.authorization||''; if(!h.startsWith('Bearer ')) return null; return verifyToken(h.slice(7),process.env.JWT_SECRET); }
 async function needAuth(req,res,kinds) { const token=auth(req); if(!token) {json(res,401,{error:'authentication_required'});return null;} const q=await pool.query('SELECT id,kind,display_name,phone_e164,email,state,token_version FROM actors WHERE id=$1',[token.sub]); const actor=q.rows[0]; if(!actor || actor.kind!==token.kind || actor.token_version!==token.ver) {json(res,401,{error:'invalid_session'});return null;} const allowed=actor.kind==='customer' ? actor.state==='active' : actor.state==='approved'; if(!allowed) {json(res,403,{error:actor.state==='pending'?'account_not_approved':'account_inactive'});return null;} if(kinds && !kinds.includes(actor.kind)) {json(res,403,{error:'forbidden'});return null;} return {...actor,sub:actor.id}; }
 async function enforceRateLimit(req,res,scope,max,windowMs){return applyRateLimit({pool,req,res,json},scope,max,windowMs);}
+async function privateDocumentRoot(){const configured=process.env.PRIVATE_DOCUMENTS_DIR?pathModule.resolve(process.env.PRIVATE_DOCUMENTS_DIR):'';if(!configured)return '';await fs.promises.mkdir(configured,{recursive:true,mode:0o700});const root=await fs.promises.realpath(configured),publicRoot=await fs.promises.realpath(pathModule.resolve(__dirname,'..','public'));if(root===publicRoot||root.startsWith(publicRoot+pathModule.sep))throw new Error('private_document_storage_must_be_outside_public_root');return root;}
 
 async function withIdempotency(client, actorId, key, payload, work) {
   if(!key || key.length<8 || key.length>200) throw Object.assign(new Error('idempotency_key_required'),{status:400});
@@ -71,10 +72,7 @@ async function route(req,res) {
     else if(bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff){mime='image/jpeg';ext='.jpg';}
     else return json(res,415,{error:'unsupported_document_format'});
     const original=pathModule.basename(clean(b.file_name)).replace(/[\\r\\n\\0]/g,'').slice(0,120)||('document'+ext);
-    const root=process.env.PRIVATE_DOCUMENTS_DIR?pathModule.resolve(process.env.PRIVATE_DOCUMENTS_DIR):'';
-    const publicRoot=pathModule.resolve(__dirname,'..','public');
-    if(!root||root===publicRoot||root.startsWith(publicRoot+pathModule.sep))return json(res,503,{error:'private_document_storage_not_configured'});
-    await fs.promises.mkdir(root,{recursive:true,mode:0o700});
+    let root;try{root=await privateDocumentRoot();}catch{return json(res,503,{error:'private_document_storage_not_configured'});}if(!root)return json(res,503,{error:'private_document_storage_not_configured'});
     const storageKey=crypto.randomUUID()+ext,filePath=pathModule.join(root,storageKey),digest=crypto.createHash('sha256').update(bytes).digest('hex');
     await fs.promises.writeFile(filePath,bytes,{flag:'wx',mode:0o600});
     const c=await pool.connect();
@@ -353,9 +351,7 @@ async function route(req,res) {
     const a=await needAuth(req,res,['admin']);if(!a)return;
     const q=await pool.query(`SELECT storage_key,original_name,mime_type FROM partner_verification_documents WHERE actor_id=$1 AND id=$2`,[partnerDocumentDownload[1],partnerDocumentDownload[2]]);
     if(!q.rowCount)return json(res,404,{error:'verification_document_not_found'});
-    const root=process.env.PRIVATE_DOCUMENTS_DIR?pathModule.resolve(process.env.PRIVATE_DOCUMENTS_DIR):'';
-    const publicRoot=pathModule.resolve(__dirname,'..','public');
-    if(!root||root===publicRoot||root.startsWith(publicRoot+pathModule.sep))return json(res,503,{error:'private_document_storage_not_configured'});
+    let root;try{root=await privateDocumentRoot();}catch{return json(res,503,{error:'private_document_storage_not_configured'});}if(!root)return json(res,503,{error:'private_document_storage_not_configured'});
     const filePath=pathModule.join(root,q.rows[0].storage_key);
     try{const data=await fs.promises.readFile(filePath);res.writeHead(200,{'content-type':q.rows[0].mime_type,'content-length':data.length,'content-disposition':`attachment; filename="verification-document"`,'cache-control':'private, no-store','x-content-type-options':'nosniff'});res.end(data);return;}catch{return json(res,404,{error:'verification_document_file_missing'});}
   }
