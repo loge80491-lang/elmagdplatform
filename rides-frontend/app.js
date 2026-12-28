@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -208,6 +208,14 @@ async function handleAuth(mode,btn){
  }
 }
 $("authForm").addEventListener("submit",e=>{e.preventDefault();handleAuth(requestedAuthMode,$("authSubmit"));});
+$("resetPassword").onclick=async()=>{
+ const email=$("email").value.trim();
+ if(!email){msg("authMessage","اكتب البريد الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور؟».");$("email").focus();return;}
+ const btn=$("resetPassword");setBusy(btn,true);
+ try{await sendPasswordResetEmail(auth,email);msg("authMessage","إذا كان البريد مسجلًا، فسيصلك رابط إعادة تعيين كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.");}
+ catch(err){const messages={"auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/too-many-requests":"تمت محاولات كثيرة. انتظر قليلًا ثم أعد المحاولة.","auth/network-request-failed":"تعذر الاتصال بالإنترنت. أعد المحاولة بعد التأكد من الاتصال."};msg("authMessage",messages[err.code]||"تعذر إرسال رابط الاستعادة. حاول لاحقًا.");}
+ finally{setBusy(btn,false);}
+};
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
