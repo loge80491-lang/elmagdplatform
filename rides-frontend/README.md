@@ -2,6 +2,13 @@
 
 واجهة ويب عربية RTL للعميل والكابتن، متصلة بمشروع Firebase `elmagd-dddd4` باستخدام إعدادات Web App الرسمية في `firebase-config.js`.
 
+## اختيار بيئة Firebase
+- الإنتاج الافتراضي يستخدم `firebase-config.js`.
+- مشروع Staging منفصل معرف في `firebase-config.staging.js`.
+- لاختيار Staging من التصفح المحلي، استخدم `?firebaseEnv=staging` في عنوان الصفحة.
+- النطاقات التي تحتوي `staging` تختار بيئة Staging تلقائيًا.
+- يُسمح بإجبار الإنتاج بــ`?firebaseEnv=production`.
+
 ## التشغيل
 - فعّل Email/Password في Firebase Authentication.
 - أنشئ Firestore في مشروع `elmagd-dddd4`.

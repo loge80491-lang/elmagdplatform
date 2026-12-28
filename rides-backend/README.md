@@ -2,6 +2,14 @@
 
 Backend for the Elmagd Rides web client. Firebase project: `elmagd-dddd4`.
 
+## Firebase project aliases
+- `production`: `elmagd-dddd4`
+- `staging`: `elmaged-staging-30153`
+- Deploy the static web preview with `firebase deploy --only hosting --project staging` from this directory. The explicit project is required; do not omit `--project`.
+- The frontend selects Staging with `?firebaseEnv=staging`; Firebase Hosting on Spark supports this static preview.
+- Firestore rules and indexes are configured here, but deploy them separately and only to Staging with `firebase deploy --only firestore:rules,firestore:indexes --project staging`.
+- Cloud Functions require the Blaze plan and are not deployable while the project remains on Spark. Do not upgrade billing without explicit approval.
+
 ## Services
 - Firebase Authentication Email/Password for customer and captain sign-in.
 - Firestore for customer/captain profiles, trips, append-only trip events, and live trip locations.
