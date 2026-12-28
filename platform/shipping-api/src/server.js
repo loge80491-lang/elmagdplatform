@@ -243,7 +243,7 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
-    const assignMatch=/^\\/v1\\/shipments\\/([0-9a-f-]{36})\\/assign$/.exec(url.pathname);
+    const assignMatch=/^\/v1\/shipments\/([0-9a-f-]{36})\/assign$/.exec(url.pathname);
     if (req.method==='POST' && assignMatch) {
       const carrier=await authenticate(req);
       if (!carrier) return json(res,401,{error:'unauthorized'});
@@ -300,7 +300,7 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
-    const stateMatch=/^\\/v1\\/shipments\\/([0-9a-f-]{36})\\/state$/.exec(url.pathname);
+    const stateMatch=/^\/v1\/shipments\/([0-9a-f-]{36})\/state$/.exec(url.pathname);
     if (req.method==='POST' && stateMatch) {
       const courier=await authenticate(req);
       if (!courier) return json(res,401,{error:'unauthorized'});
@@ -349,7 +349,7 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{shipments:result.rows});
     }
 
-    const shipmentMatch=/^\\/v1\\/shipments\\/([0-9a-f-]{36})$/.exec(url.pathname);
+    const shipmentMatch=/^\/v1\/shipments\/([0-9a-f-]{36})$/.exec(url.pathname);
     if (req.method==='GET' && shipmentMatch) {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
