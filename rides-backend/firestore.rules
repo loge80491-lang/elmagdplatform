@@ -160,20 +160,21 @@ service cloud.firestore {
         && getAfter(eventPath).data.to == nextState
         && getAfter(eventPath).data.at == request.time;
     }
-    function validNearbyTrip(d) {
-      let locationPath = /databases/$(database)/documents/captainLocations/$(request.auth.uid);
+    function captainLocationWithinRadius(d, locationPath) {
       let location = get(locationPath).data;
       let latDelta = d.pickupLat - location.lat;
       let lngDelta = d.pickupLng - location.lng;
-      return signedIn() && verifiedOnlineCaptain() && !captainBlocked(request.auth.uid)
-        && exists(locationPath)
-        && location.updatedAt is timestamp
+      return location.updatedAt is timestamp
         && location.updatedAt > request.time - duration.value(2, 'm')
+        && (latDelta * latDelta + lngDelta * lngDelta) <= 0.01794;
+    }
+    function validNearbyTrip(d) {
+      let locationPath = /databases/$(database)/documents/captainLocations/$(request.auth.uid);
+      return signedIn() && verifiedOnlineCaptain() && !captainBlocked(request.auth.uid)
         && d.state == 'requested' && d.captainId == null
         && d.pickupLat is number && d.pickupLng is number
-        // Conservative local-coordinate bound: 112 km per degree on either axis.
-        // This may omit some valid edge trips but cannot widen the 15 km radius.
-        && (latDelta * latDelta + lngDelta * lngDelta) <= 0.01794;
+        && exists(locationPath)
+        && captainLocationWithinRadius(d, locationPath);
     }
     function validPoint(p) {
       return p is map && p.keys().hasAll(['lat','lng']) && p.keys().hasOnly(['lat','lng'])
@@ -238,7 +239,7 @@ service cloud.firestore {
     }
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
-      allow read: if isAdmin() || tripMember(resource.data) || validNearbyTrip(resource.data);
+      allow read: if resource != null && (isAdmin() || tripMember(resource.data) || validNearbyTrip(resource.data));
       allow create: if validTripCreate(tripId);
       allow update: if validCustomerOfferAccept(tripId) || validTripStateTransition(tripId) || validOfferRevisionBump(tripId);
       allow delete: if false;
