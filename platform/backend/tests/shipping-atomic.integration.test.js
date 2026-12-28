@@ -106,8 +106,14 @@ test('carrier assignment and status changes roll back when audit-event insertion
     assert.equal(adminDocuments.status,200);
     const docs=(await adminDocuments.json()).documents;
     assert.equal(docs.length,requiredDocs.length);
+    const prematureApproval=await request(`/v1/admin/actors/${application.application.id}/approve`,'POST',admin.token,{});
+    assert.equal(prematureApproval.status,409);
+    assert.equal((await prematureApproval.json()).error,'required_verification_documents_not_accepted');
     const privateDownload=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${docs[0].id}/download`,'GET',null);
     assert.equal(privateDownload.status,401);
+    const authorizedDownload=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${docs[0].id}/download`,'GET',admin.token);
+    assert.equal(authorizedDownload.status,200);
+    assert.equal(authorizedDownload.headers.get('cache-control'),'private, no-store');
     for(const doc of uploaded){
       const review=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${doc.id}/review`,'POST',admin.token,{status:'accepted',note:'Verified in isolated integration test'});
       assert.equal(review.status,200);
