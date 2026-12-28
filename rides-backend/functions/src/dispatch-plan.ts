@@ -33,7 +33,7 @@ export function buildCaptainDispatchPlan(
   if (!Array.isArray(candidates) || !Number.isFinite(nowMs)) return Object.freeze([]);
   const seen = new Set<string>();
   if (!Number.isSafeInteger(maxCaptains) || maxCaptains < 1 || maxCaptains > 100) return Object.freeze([]);
-  const eligibleZones = Array.isArray(trip.eligibleZoneIds) ? new Set(trip.eligibleZoneIds) : null;
+  const eligibleZones = Array.isArray(trip.eligibleZoneIds) ? new Set<string>(trip.eligibleZoneIds) : null;
   const ranked: Array<{uid:string;distanceKm:number;candidate:DispatchCandidate}> = [];
 
   for (const candidate of candidates) {
@@ -44,7 +44,7 @@ export function buildCaptainDispatchPlan(
     seen.add(uid);
 
     if (eligibleZones && (!Array.isArray(candidate.serviceZoneIds)
-      || !candidate.serviceZoneIds.some(zoneId => eligibleZones.has(zoneId)))) continue;
+      || !candidate.serviceZoneIds.some((zoneId: string) => eligibleZones.has(zoneId)))) continue;
 
     if (!canDispatchTripToCaptain({
       trip,
