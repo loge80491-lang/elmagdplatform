@@ -95,22 +95,32 @@ $("pickPickup").onclick=()=>{selectionMode="pickup";msg("selectionStatus","ال�
 $("pickDestination").onclick=()=>{selectionMode="destination";msg("selectionStatus","الاختيار الحالي: الوجهة — اضغط على الخريطة.");};
 
 $("authForm").addEventListener("submit",async e=>{
- e.preventDefault(); const btn=e.submitter; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
+ e.preventDefault(); const btn=e.submitter; const mode=btn?.value==="register"?"register":"login"; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
-  let credential, created=false;
-  try{credential=await signInWithEmailAndPassword(auth,email,password);}
-  catch(err){if(err.code!=="auth/user-not-found")throw err;if(role==="captain")throw new Error("تسجيل حساب كابتن جديد يحتاج اعتمادًا إداريًا، وهو غير متاح حاليًا على إعداد Spark. تواصل مع إدارة المنصة.");if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
+  if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
+  if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
+  let credential;
+  if(mode==="register"){
+   credential=await createUserWithEmailAndPassword(auth,email,password);
+   const u=credential.user;
+   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+  }else{
+   credential=await signInWithEmailAndPassword(auth,email,password);
+  }
   const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef), captainSnap=await getDoc(doc(db,"captains",u.uid));
-  if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن ولا يمكن تحويله إلى حساب عميل.");
-  if(!snap.exists()&&!captainSnap.exists()&&role==="captain")throw new Error("ملف الكابتن غير موجود أو لم يُعتمد بعد. لا يمكن إنشاء حساب كابتن ذاتيًا على إعداد Spark الحالي.");
-  if(!snap.exists()&&!captainSnap.exists()&&role!=="captain")await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
-  else if(snap.exists()&&snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
+  if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
+  if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
+  if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
   const contactPhone=$("contactPhone").value.trim();
   if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
   registrationInProgress=false;
   await hydrateUser(u);
- }catch(err){registrationInProgress=false;msg("authMessage",err.message||"تعذر إتمام الدخول.");}finally{setBusy(btn,false);}
+ }catch(err){
+  registrationInProgress=false;
+  const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
+  msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
+ }finally{setBusy(btn,false);}
 });
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
