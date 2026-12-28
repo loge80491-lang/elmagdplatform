@@ -95,3 +95,17 @@
 - OTP issuance now takes a PostgreSQL transaction-scoped advisory lock per purpose/channel/destination hash before invalidating older challenges and inserting a new one. This serializes concurrent requests for the same contact so only the newest challenge remains active.
 - After provider delivery returns, the service requires the database to successfully mark the challenge as sent. If activation fails, the challenge is invalidated and the request fails closed rather than returning a usable challenge.
 - Added tests for advisory-lock use and delivery/activation failure. This remains provider-injected groundwork only; no real SMS/email adapter, endpoint or account recovery UI is enabled.
+
+
+## Password recovery foundation audit (2026-12-28)
+- Added `src/password-recovery.js` as an atomic service foundation. It locks the matching, sent, unexpired `password_recovery` challenge; checks the HMAC code digest; applies the existing password hashing function; increments `actors.token_version`; consumes the challenge; and revokes the actor's existing device sessions in the same PostgreSQL transaction.
+- The service is **not yet wired to an HTTP endpoint or PWA screen**. No OTP delivery provider is configured, so the recovery flow is not available to end users and must not be represented as active.
+- The dedicated test-file write was not accepted by the repository tool. Do not treat the service as independently tested; add tests through the normal repository development workflow before connecting it to a route.
+- Confirmed that the shipping server currently has no password-recovery route. Existing password login remains unchanged.
+- Verified CI run `52376432486` on commit `93bdd503cb6d164dce3b2d225cc48bd6e57b9cd1`: workflow completed successfully; syntax checks, all 22 migrations on disposable PostgreSQL, the migration plan, and 253 shipping/shared-security tests passed (0 failed). This validates the committed suite, **not** the untested password-recovery module.
+- CI run: https://github.com/loge80491-lang/elmagdplatform/actions/runs/52376432486
+
+## Notification and Android boundary audit (2026-12-28)
+- Shipping PWA currently refreshes in-app notifications by polling the authenticated `/v1/notifications` endpoint while visible, every 30 seconds, and on reconnect/return to the foreground. This is not push delivery.
+- The shared notifications endpoint filters carrier-delivery events through shipment/quote participation checks. Keep any future shipping push subscriptions and delivery records scoped to shipping roles and shipment participants; do not alter Smart Transport notification behavior as part of this work.
+- Android remains a Capacitor WebView wrapper for the shipping PWA. Native secure storage, push registration, camera/document capture, offline recovery, signing and physical-device acceptance remain incomplete.
