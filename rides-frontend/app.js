@@ -156,6 +156,7 @@ async function handleAuth(mode,btn){
  authButtons.forEach(button=>setBusy(button,true));
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
+  let credential;
   if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
   if(mode==="login"&&role==="admin"){
    adminLoginInProgress=true;
@@ -169,7 +170,6 @@ async function handleAuth(mode,btn){
   }
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
-  let credential;
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
