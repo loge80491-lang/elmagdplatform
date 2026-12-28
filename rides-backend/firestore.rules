@@ -105,7 +105,8 @@ service cloud.firestore {
         && request.resource.data.captainId == null
         && request.resource.data.createdAt == request.time
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested';
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time;
       allow update, delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
@@ -121,7 +122,8 @@ service cloud.firestore {
         && request.resource.data.to == 'requested'
         && request.resource.data.at == request.time
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested';
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time;
       allow update, delete: if false;
     }
   }
