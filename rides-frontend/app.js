@@ -11,6 +11,8 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 }
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
+const environmentLabel=$("identity");
+if(environmentLabel) environmentLabel.textContent=firebaseConfig.projectId==="elmagd-dddd4"?"بيئة الإنتاج":"بيئة الاختبار: "+firebaseConfig.projectId;
 let user=null, profile=null, captainLocation=null, captainLocationUpdatedAt=0, captainWatchId=null, captainRefreshTimer=null, lastCaptainLocationAt=0, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, gpsShareRequested=false, gpsShareButton=null, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
