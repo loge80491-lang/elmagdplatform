@@ -96,8 +96,9 @@ test('carrier assignment and status changes roll back when audit-event insertion
     assert.equal(wrongToken.status,403);
     const requiredDocs=kind==='carrier'?['commercial_register','tax_card','representative_id']:['national_id','driving_license','vehicle_registration'];
     const uploaded=[];
+    if(kind==='courier'){const expiredLicense=await request(`/v1/partners/applications/${application.application.id}/documents`,'POST',null,{document_type:'driving_license',expires_on:'2025-01-01',file_name:'expired.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')},{'x-application-upload-token':application.upload_token});assert.equal(expiredLicense.status,400);assert.equal((await expiredLicense.json()).error,'document_already_expired');}
     for(const documentType of requiredDocs){
-      const payload={document_type:documentType,file_name:documentType+'.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')};
+      const payload={document_type:documentType,expires_on:['driving_license','vehicle_registration'].includes(documentType)?'2027-12-31':null,file_name:documentType+'.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')};
       const upload=await request(`/v1/partners/applications/${application.application.id}/documents`,'POST',null,payload,{'x-application-upload-token':application.upload_token});
       assert.equal(upload.status,201);
       uploaded.push((await upload.json()).document);
@@ -106,6 +107,7 @@ test('carrier assignment and status changes roll back when audit-event insertion
     assert.equal(adminDocuments.status,200);
     const docs=(await adminDocuments.json()).documents;
     assert.equal(docs.length,requiredDocs.length);
+    const licenseDoc=docs.find(x=>x.document_type==='driving_license');if(licenseDoc)assert.equal(String(licenseDoc.expires_on).slice(0,10),'2027-12-31');
     const prematureApproval=await request(`/v1/admin/actors/${application.application.id}/approve`,'POST',admin.token,{});
     assert.equal(prematureApproval.status,409);
     assert.equal((await prematureApproval.json()).error,'required_verification_documents_not_accepted');
