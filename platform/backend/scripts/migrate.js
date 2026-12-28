@@ -19,7 +19,8 @@ const files = [
   '011_trip_location_retention.sql',
   '012_project_quotes.sql',
   '013_shared_rate_limits.sql',
-  '014_shipping_quote_competition.sql'
+  '014_shipping_quote_competition.sql',
+  '015_shipping_delivery_location.sql'
 ];
 
 function migrationPlan() {
