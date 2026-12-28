@@ -1,6 +1,6 @@
 # Two-device Staging — local dispatcher runbook
 
-Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete; automated checks passed. The real two-device ride test remains the final verification.**.
+Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. Automated checks for the current documentation commit are pending; the real two-device ride test remains outstanding.**.
 
 Branch: `experiment/firestore-direct-backend`  
 Production project (blocked): `elmagd-dddd4`  
