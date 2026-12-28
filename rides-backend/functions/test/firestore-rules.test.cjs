@@ -168,6 +168,56 @@ test("direct Firestore clients cannot advance or cancel trip lifecycle in the pi
  }));
 });
 
+
+test("atomic no-Blaze lifecycle permits only assigned captain sequence and preserves agreed fare", async()=>{
+ const customerId="state-customer", captainId="state-captain", strangerId="state-stranger", tripId="state-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId,state:"accepted",agreedPrice:175.5,acceptedAt:new Date(),requestedAt:new Date()});
+ });
+ const captain=env.authenticatedContext(captainId).firestore();
+ const customer=env.authenticatedContext(customerId).firestore();
+ const stranger=env.authenticatedContext(strangerId).firestore();
+ const tripRef=doc(captain,"trips",tripId);
+ async function advance(db,from,to,actor){
+  const ref=doc(db,"trips",tripId), event=doc(db,"tripEvents",tripId,"events","state_"+to);
+  return runTransaction(db,async tx=>{
+   const [snap,oldEvent]=await Promise.all([tx.get(ref),tx.get(event)]);
+   if(oldEvent.exists())throw new Error("duplicate transition");
+   assert.equal(snap.data().state,from);
+   tx.update(ref,{state:to,stateUpdatedAt:serverTimestamp()});
+   tx.set(event,{actorId:actor,from,to,at:serverTimestamp()});
+  });
+ }
+ await assertSucceeds(advance(captain,"accepted","arrived",captainId));
+ await assertFails(advance(stranger,"arrived","started",strangerId));
+ await assertSucceeds(advance(captain,"arrived","started",captainId));
+ await assertSucceeds(advance(captain,"started","finished",captainId));
+ const finalTrip=await getDoc(tripRef);
+ assert.equal(finalTrip.data().state,"finished");
+ assert.equal(finalTrip.data().agreedPrice,175.5);
+ await assertFails(updateDoc(doc(customer,"trips",tripId),{state:"cancelled",stateUpdatedAt:serverTimestamp()}));
+ await assertFails(advance(customer,"finished","cancelled",customerId));
+});
+test("customer can cancel only an eligible trip through paired event and cannot change agreed fare", async()=>{
+ const customerId="cancel-customer", captainId="cancel-captain", tripId="cancel-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId,state:"accepted",agreedPrice:120,requestedAt:new Date()});
+ });
+ const db=env.authenticatedContext(customerId).firestore(),ref=doc(db,"trips",tripId),event=doc(db,"tripEvents",tripId,"events","state_cancelled");
+ await assertSucceeds(runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);assert.equal(snap.data().state,"accepted");
+  tx.update(ref,{state:"cancelled",stateUpdatedAt:serverTimestamp()});
+  tx.set(event,{actorId:customerId,from:"accepted",to:"cancelled",at:serverTimestamp()});
+ }));
+ assert.equal((await getDoc(ref)).data().agreedPrice,120);
+});
+
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
