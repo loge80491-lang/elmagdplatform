@@ -40,7 +40,7 @@ async function issueChallenge({ pool, actorId = null, purpose, channel, destinat
 }
 async function verifyChallenge({ pool, challengeId, code, purpose, channel, destination, pepper }) {
   if (typeof pepper !== 'string' || pepper.length < 32) throw Object.assign(new Error('auth_challenge_pepper_not_configured'), { status: 503 });
-  if (typeof challengeId !== 'string' || typeof code !== 'string' || !/^\\d{6}$/.test(code) || typeof destination !== 'string') return { valid: false, reason: 'invalid_code' };
+  if (typeof challengeId !== 'string' || typeof code !== 'string' || !(code.length === 6 && [...code].every(ch => ch >= '0' && ch <= '9')) || typeof destination !== 'string') return { valid: false, reason: 'invalid_code' };
   const destinationHash = digest(destination.trim().toLowerCase(), pepper), suppliedHash = digest(code, pepper), client = await pool.connect();
   try {
     await client.query('BEGIN');
