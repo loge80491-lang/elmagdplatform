@@ -1,5 +1,6 @@
 -- R94: private partner document verification. Binary files are stored outside the public web root.
 ALTER TABLE actors ADD COLUMN IF NOT EXISTS application_upload_token_hash text;
+ALTER TABLE actors ADD COLUMN IF NOT EXISTS application_upload_token_expires_at timestamptz;
 ALTER TABLE actors ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT 'not_required'
   CHECK (verification_status IN ('not_required','required','submitted','verified','rejected'));
 ALTER TABLE actors ADD COLUMN IF NOT EXISTS verification_note text NOT NULL DEFAULT '';
