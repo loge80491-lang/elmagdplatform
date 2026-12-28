@@ -153,6 +153,28 @@ test('carrier assignment and status changes roll back when audit-event insertion
   assert.equal(adminQuoteRow.accepted_carrier,'Shipping Carrier');
   assert.equal(Number(adminQuoteRow.accepted_amount),85);
   assert.equal(adminQuoteRow.tracking_code,awardData.shipment.tracking_code);
+  const disputeCreate=await request(`/v1/shipping/shipments/${awardData.shipment.id}/disputes`,'POST',customer.token,{category:'delay',subject:'Delivery delay review',description:'The delivery status needs clarification from the carrier.'});
+  assert.equal(disputeCreate.status,201);
+  const dispute=(await disputeCreate.json()).dispute;
+  const unrelatedDispute=await request(`/v1/shipping/shipments/${awardData.shipment.id}/disputes`,'POST',secondCarrier.session.token,{category:'other',subject:'Unrelated shipment issue',description:'This account is not connected to the shipment.'});
+  assert.equal(unrelatedDispute.status,404);
+  const myDisputes=await request('/v1/shipping/disputes/mine','GET',customer.token);
+  assert.equal(myDisputes.status,200);
+  assert.equal((await myDisputes.json()).disputes.some(x=>x.id===dispute.id),true);
+  const adminDisputes=await request('/v1/admin/shipping/disputes?status=open','GET',admin.token);
+  assert.equal(adminDisputes.status,200);
+  assert.equal((await adminDisputes.json()).disputes.some(x=>x.id===dispute.id),true);
+  const disputeReview=await request(`/v1/admin/shipping/disputes/${dispute.id}/state`,'POST',admin.token,{status:'in_review',note:'Review started'});
+  assert.equal(disputeReview.status,200);
+  const disputeResolve=await request(`/v1/admin/shipping/disputes/${dispute.id}/state`,'POST',admin.token,{status:'resolved',note:'Carrier confirmed the updated delivery timeline.'});
+  assert.equal(disputeResolve.status,200);
+  assert.equal((await disputeResolve.json()).dispute.status,'resolved');
+  const closedDisputeUpdate=await request(`/v1/admin/shipping/disputes/${dispute.id}/state`,'POST',admin.token,{status:'rejected',note:'Attempt to change final result'});
+  assert.equal(closedDisputeUpdate.status,409);
+  const disputeHistory=await pool.query('SELECT event_type,from_status,to_status FROM shipping_dispute_events WHERE dispute_id=$1 ORDER BY id',[dispute.id]);
+  assert.deepEqual(disputeHistory.rows.map(x=>x.event_type),['opened','status_changed','status_changed']);
+  assert.deepEqual(disputeHistory.rows.map(x=>x.to_status),['open','in_review','resolved']);
+
 
 
   const cancelRequestResponse = await request('/v1/shipping/quote-requests','POST',customer.token,{
