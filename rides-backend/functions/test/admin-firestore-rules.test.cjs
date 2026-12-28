@@ -51,8 +51,10 @@ test("admin can approve captain, block accounts, and change commission with audi
     blocked: true, blockedReason: "policy test", blockedAt: serverTimestamp(), adminUpdatedBy: "admin-uid"
   }));
   await assertSucceeds(setDoc(doc(db, "adminSettings", "main"), {
-    commissionPercent: 7.5, updatedAt: serverTimestamp(), updatedBy: "admin-uid"
-  }));
+    commissionPercent: 7.5, baseFare: 12, perKm: 5, perMinute: 0.5,
+    minimumFare: 20, tariffEnabled: false, tariffVersion: "DRAFT-1",
+    updatedAt: serverTimestamp(), updatedBy: "admin-uid"
+  }, {merge:true}));
   await assertSucceeds(setDoc(doc(db, "adminAudit", "audit-1"), {
     actor: "admin-uid", action: "commission_update", commissionPercent: 7.5, at: serverTimestamp()
   }));
