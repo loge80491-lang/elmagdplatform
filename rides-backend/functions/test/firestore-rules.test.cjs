@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc, runTransaction } = require("firebase/firestore");
 
 let env;
 test.before(async()=>{
@@ -25,8 +25,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
-    await setDoc(doc(db,"captains","captain-verified"),{verificationStatus:"verified",availability:"online"});
-    await setDoc(doc(db,"captains","captain-pending"),{verificationStatus:"pending",availability:"offline"});
+    await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online"});
+    await setDoc(doc(db,"captains","captain-pending"),{role:"captain",verificationStatus:"pending",availability:"offline"});
   });
   const customer=env.authenticatedContext("customer-1").firestore();
   const stranger=env.authenticatedContext("stranger").firestore();
@@ -72,4 +72,113 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const results=await assertSucceeds(getDocs(openQuery));
   assert.ok(results.size>=2);
 });
+test("Firestore rules allow only atomic customer trip creation with matching event and location", async () => {
+  const customerId="trip-create-customer";
+  const db=env.authenticatedContext(customerId).firestore();
+  await assertSucceeds(setDoc(doc(db,"users",customerId),{
+    displayName:"Trip Creator",role:"customer",createdAt:serverTimestamp()
+  }));
+  const tripId="trip-create-valid-0001";
+  const pickup={lat:30.0444,lng:31.2357}, destination={lat:30.0626,lng:31.2497};
+  await assertSucceeds(runTransaction(db,async tx=>{
+    const tripRef=doc(db,"trips",tripId);
+    const current=await tx.get(tripRef);
+    assert.equal(current.exists(),false);
+    tx.set(tripRef,{customerId,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+    tx.set(doc(db,"tripEvents",tripId,"events","created"),{
+      actorId:customerId,from:null,to:"requested",at:serverTimestamp()
+    });
+    tx.set(doc(db,"tripLocations",tripId),{
+      customerId,captainId:null,createdAt:serverTimestamp()
+    });
+  }));
+  await assertSucceeds(getDoc(doc(db,"trips",tripId)));
+  await assertSucceeds(getDoc(doc(db,"tripEvents",tripId,"events","created")));
+
+  await assertFails(runTransaction(db,async tx=>{
+    const id="trip-create-no-event";
+    const ref=doc(db,"trips",id);
+    await tx.get(ref);
+    tx.set(ref,{customerId,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+  }));
+  await assertFails(runTransaction(db,async tx=>{
+    const id="trip-create-bad-point";
+    const ref=doc(db,"trips",id);
+    await tx.get(ref);
+    tx.set(ref,{customerId,captainId:null,pickup:{lat:91,lng:31},destination,state:"requested",requestedAt:serverTimestamp()});
+    tx.set(doc(db,"tripEvents",id,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
+    tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
+  }));
+  await assertFails(runTransaction(db,async tx=>{
+    const id="trip-create-spoof";
+    const ref=doc(db,"trips",id);
+    await tx.get(ref);
+    tx.set(ref,{customerId:"another-user",captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+    tx.set(doc(db,"tripEvents",id,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
+    tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
+  }));
+});
 test.after(async()=>{if(env)await env.cleanup();});
+
+test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
+ const customerId="accept-customer", captainId="accept-captain", tripId="accept-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"captains","unverified-accept"),{role:"captain",verificationStatus:"pending",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+ });
+ const db=env.authenticatedContext(captainId).firestore(), tripRef=doc(db,"trips",tripId);
+ await assertSucceeds(runTransaction(db,async tx=>{
+  await tx.get(tripRef); await tx.get(doc(db,"captains",captainId));
+  tx.update(tripRef,{captainId,state:"accepted",acceptedAt:serverTimestamp()});
+  tx.set(doc(db,"tripEvents",tripId,"events","accept_"+captainId),{actorId:captainId,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(db,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
+ }));
+ assert.equal((await getDoc(tripRef)).data().captainId,captainId);
+ const bad=env.authenticatedContext("unverified-accept").firestore();
+ await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
+});
+test("Firestore rules deny offer creation by strangers and allow customer rejection only with matching event", async()=>{
+ const customerId="reject-customer", captainId="reject-captain", tripId="reject-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Captain"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"offers",captainId),{captainId,captainName:"Captain",price:90,status:"pending",requestId:"reject-offer-1",createdAt:new Date()});
+ });
+ const db=env.authenticatedContext(customerId).firestore(), offerRef=doc(db,"trips",tripId,"offers",captainId);
+ await assertSucceeds(runTransaction(db,async tx=>{
+  await tx.get(doc(db,"trips",tripId)); await tx.get(offerRef);
+  tx.update(offerRef,{status:"rejected",respondedAt:serverTimestamp()});
+  tx.set(doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_reject"),{actorId:customerId,captainId,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()});
+ }));
+ assert.equal((await getDoc(offerRef)).data().status,"rejected");
+ const stranger=env.authenticatedContext("reject-stranger").firestore();
+ await assertFails(getDoc(doc(stranger,"trips",tripId,"offers",captainId)));
+});
+
+test("Firestore rules accept one valid offer atomically and block spoofed offer acceptance", async()=>{
+ const customerId="atomic-offer-customer", captainId="atomic-offer-captain", tripId="atomic-offer-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+ });
+ const captainDb=env.authenticatedContext(captainId).firestore();
+ const offerRef=doc(captainDb,"trips",tripId,"offers",captainId);
+ await assertSucceeds(setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
+ const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
+ await assertSucceeds(runTransaction(customerDb,async tx=>{
+  await tx.get(tripRef); await tx.get(customerOffer);
+  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
+  tx.update(customerOffer,{status:"accepted",respondedAt:serverTimestamp()});
+  tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_"+captainId+"_accept"),{actorId:customerId,captainId,price:155,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
+ }));
+ assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
+ const intruder=env.authenticatedContext("offer-intruder").firestore();
+ await assertFails(updateDoc(doc(intruder,"trips",tripId),{captainId:"offer-intruder",state:"accepted",acceptedAt:serverTimestamp()}));
+});

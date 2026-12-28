@@ -5,10 +5,108 @@ service cloud.firestore {
     function tripMember(d) {
       return signedIn() && (d.customerId == request.auth.uid || d.captainId == request.auth.uid);
     }
+    function validPhoneProfileUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'phoneUpdatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAll(['phone', 'phoneUpdatedAt'])
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]+$')
+        && request.resource.data.phone.size() >= 10
+        && request.resource.data.phone.size() <= 15
+        && request.resource.data.phoneUpdatedAt == request.time;
+    }
+    function verifiedCaptain(uid) {
+      return signedIn()
+        && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified';
+    }
     function verifiedOnlineCaptain() {
       return signedIn()
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+    }
+    function validOfferCreate(tripId, captainId) {
+      let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
+      return signedIn() && request.auth.uid == captainId && verifiedOnlineCaptain()
+        && trip.state == 'requested' && trip.captainId == null
+        && request.resource.data.keys().hasAll(['captainId','captainName','price','status','requestId','createdAt'])
+        && request.resource.data.keys().hasOnly(['captainId','captainName','price','status','requestId','createdAt'])
+        && request.resource.data.captainId == captainId
+        && request.resource.data.captainName is string && request.resource.data.captainName.size() <= 100
+        && request.resource.data.price is number && request.resource.data.price > 0 && request.resource.data.price <= 1000000
+        && request.resource.data.status == 'pending' && request.resource.data.requestId is string
+        && request.resource.data.requestId.size() >= 8 && request.resource.data.createdAt == request.time;
+    }
+    function validCaptainAccept(tripId) {
+      let eventId = 'accept_' + request.auth.uid;
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
+      let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
+      return signedIn() && verifiedOnlineCaptain() && resource.data.state == 'requested' && resource.data.captainId == null
+        && request.resource.data.captainId == request.auth.uid && request.resource.data.state == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','acceptedAt'])
+        && request.resource.data.acceptedAt == request.time
+        && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.from == 'requested'
+        && getAfter(eventPath).data.to == 'accepted' && getAfter(eventPath).data.at == request.time
+        && getAfter(locationPath).data.captainId == request.auth.uid
+        && getAfter(locationPath).data.customerId == resource.data.customerId;
+    }
+    function validCustomerOfferAccept(tripId) {
+      let captainId = request.resource.data.captainId;
+      let offerPath = /databases/$(database)/documents/trips/$(tripId)/offers/$(captainId);
+      let eventId = 'offer_' + captainId + '_accept';
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
+      let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
+      return signedIn() && resource.data.customerId == request.auth.uid && resource.data.state == 'requested' && resource.data.captainId == null
+        && request.resource.data.state == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId'])
+        && request.resource.data.acceptedOfferId == captainId && request.resource.data.acceptedAt == request.time
+        && verifiedCaptain(captainId)
+        && get(offerPath).data.status == 'pending' && getAfter(offerPath).data.status == 'accepted'
+        && request.resource.data.agreedPrice == get(offerPath).data.price
+        && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
+        && getAfter(eventPath).data.to == 'accepted' && getAfter(eventPath).data.at == request.time
+        && getAfter(locationPath).data.captainId == captainId && getAfter(locationPath).data.customerId == request.auth.uid;
+    }
+    function validOfferResponse(tripId, captainId) {
+      let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
+      let afterTrip = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
+      let accepted = request.resource.data.status == 'accepted';
+      let eventId = accepted ? 'offer_' + captainId + '_accept' : 'offer_' + captainId + '_reject';
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
+      return signedIn() && trip.customerId == request.auth.uid && trip.state == 'requested' && trip.captainId == null
+        && resource.data.captainId == captainId && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','respondedAt'])
+        && request.resource.data.respondedAt == request.time && request.resource.data.status in ['accepted','rejected']
+        && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
+        && getAfter(eventPath).data.at == request.time
+        && (accepted ? afterTrip.state == 'accepted' && afterTrip.captainId == captainId && getAfter(eventPath).data.to == 'accepted'
+          : afterTrip.state == 'requested' && getAfter(eventPath).data.to == 'offer_rejected');
+    }
+    function validPoint(p) {
+      return p is map && p.keys().hasAll(['lat','lng']) && p.keys().hasOnly(['lat','lng'])
+        && p.lat is number && p.lng is number
+        && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
+    }
+    function validTripCreate(tripId) {
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/created;
+      let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'customer'
+        && request.resource.data.keys().hasAll(['customerId','captainId','pickup','destination','state','requestedAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','state','requestedAt'])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.captainId == null
+        && request.resource.data.state == 'requested'
+        && validPoint(request.resource.data.pickup)
+        && validPoint(request.resource.data.destination)
+        && request.resource.data.requestedAt == request.time
+        && getAfter(eventPath).data.actorId == request.auth.uid
+        && getAfter(eventPath).data.from == null
+        && getAfter(eventPath).data.to == 'requested'
+        && getAfter(eventPath).data.at == request.time
+        && getAfter(locationPath).data.customerId == request.auth.uid
+        && getAfter(locationPath).data.captainId == null
+        && getAfter(locationPath).data.createdAt == request.time;
     }
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -16,23 +114,30 @@ service cloud.firestore {
         && request.resource.data.role == 'customer'
         && !exists(/databases/$(database)/documents/captains/$(uid))
         && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
-      allow update, delete: if false;
+      allow update: if signedIn() && request.auth.uid == uid && validPhoneProfileUpdate();
+      allow delete: if false;
     }
     match /captains/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;
+      allow update: if signedIn() && request.auth.uid == uid && validPhoneProfileUpdate();
+      allow create, delete: if false;
     }
     match /trips/{tripId} {
+      allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
       allow read: if tripMember(resource.data)
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
-      allow create, update, delete: if false;
+      allow create: if validTripCreate(tripId);
+      allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
+      allow delete: if false;
     }
     match /trips/{tripId} {
       match /offers/{captainId} {
         allow read: if signedIn()
           && (get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
             || request.auth.uid == captainId);
-        allow write: if false;
+        allow create: if validOfferCreate(tripId, captainId);
+        allow update: if validOfferResponse(tripId, captainId);
+        allow delete: if false;
       }
     }
     match /trips/{tripId}/messages/{messageId} {
@@ -59,13 +164,53 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/trips/$(tripId))
         && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
         && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted', 'arrived', 'started'];
-      allow write: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['customerId','captainId','createdAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','createdAt'])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.captainId == null
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerId','captainId','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.customerId == resource.data.customerId
+        && request.resource.data.captainId == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == resource.data.customerId
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
+        && (request.auth.uid == resource.data.customerId
+          || (request.auth.uid == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
+            && request.resource.data.captainId == request.auth.uid));
+      allow delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
       allow read: if signedIn()
         && exists(/databases/$(database)/documents/trips/$(tripId))
         && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
-      allow write: if false;
+      allow create: if (eventId == 'created' && signedIn()
+        && request.resource.data.keys().hasAll(['actorId','from','to','at'])
+        && request.resource.data.keys().hasOnly(['actorId','from','to','at'])
+        && request.resource.data.actorId == request.auth.uid && request.resource.data.from == null
+        && request.resource.data.to == 'requested' && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time)
+        || (signedIn() && request.resource.data.keys().hasAll(['actorId','from','to','at'])
+          && request.resource.data.keys().hasOnly(['actorId','from','to','at','captainId','price'])
+          && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
+          && ((eventId == 'accept_' + request.auth.uid && request.resource.data.from == 'requested'
+              && request.resource.data.to == 'accepted'
+              && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted')
+            || (eventId.matches('offer_.*_(accept|reject)') && request.resource.data.captainId is string
+              && get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+              && ((request.resource.data.to == 'accepted'
+                  && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId)
+                || (request.resource.data.to == 'offer_rejected'
+                  && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))));
+      allow update, delete: if false;
     }
   }
 }
