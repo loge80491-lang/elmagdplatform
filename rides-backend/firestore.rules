@@ -216,6 +216,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && ((request.auth.uid == resource.data.captainId
               && verifiedCaptain(request.auth.uid)
+              && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.get('blocked', false) != true
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captain','updatedAt'])
               && request.resource.data.captain is map
               && request.resource.data.captain.keys().hasOnly(['lat','lng','updatedAt'])
