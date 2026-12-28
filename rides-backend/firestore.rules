@@ -160,6 +160,21 @@ service cloud.firestore {
         && getAfter(eventPath).data.to == nextState
         && getAfter(eventPath).data.at == request.time;
     }
+    function validNearbyTrip(d) {
+      let locationPath = /databases/$(database)/documents/captainLocations/$(request.auth.uid);
+      let location = get(locationPath).data;
+      let latDelta = d.pickupLat - location.lat;
+      let lngDelta = d.pickupLng - location.lng;
+      return signedIn() && verifiedOnlineCaptain() && !captainBlocked(request.auth.uid)
+        && exists(locationPath)
+        && location.updatedAt is timestamp
+        && location.updatedAt > request.time - duration.value(2, 'm')
+        && d.state == 'requested' && d.captainId == null
+        && d.pickupLat is number && d.pickupLng is number
+        // Conservative local-coordinate bound: 112 km per degree on either axis.
+        // This may omit some valid edge trips but cannot widen the 15 km radius.
+        && (latDelta * latDelta + lngDelta * lngDelta) <= 0.01794;
+    }
     function validPoint(p) {
       return p is map && p.keys().hasAll(['lat','lng']) && p.keys().hasOnly(['lat','lng'])
         && p.lat is number && p.lng is number
@@ -170,14 +185,16 @@ service cloud.firestore {
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
       return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'customer'
-        && request.resource.data.keys().hasAll(['customerId','captainId','pickup','destination','state','requestedAt'])
-        && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','vehicleType','state','offersRevision','requestedAt'])
+        && request.resource.data.keys().hasAll(['customerId','captainId','pickup','pickupLat','pickupLng','destination','state','requestedAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','pickupLat','pickupLng','destination','vehicleType','state','offersRevision','requestedAt'])
         && (!('vehicleType' in request.resource.data) || request.resource.data.vehicleType in ['car','motorcycle','large_car'])
         && request.resource.data.customerId == request.auth.uid
         && request.resource.data.captainId == null
         && request.resource.data.state == 'requested'
         && request.resource.data.offersRevision == 0
         && validPoint(request.resource.data.pickup)
+        && request.resource.data.pickupLat == request.resource.data.pickup.lat
+        && request.resource.data.pickupLng == request.resource.data.pickup.lng
         && validPoint(request.resource.data.destination)
         && request.resource.data.requestedAt == request.time
         && getAfter(eventPath).data.actorId == request.auth.uid
@@ -221,8 +238,7 @@ service cloud.firestore {
     }
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
-      allow read: if isAdmin() || tripMember(resource.data)
-        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
+      allow read: if isAdmin() || tripMember(resource.data) || validNearbyTrip(resource.data);
       allow create: if validTripCreate(tripId);
       allow update: if validCustomerOfferAccept(tripId) || validTripStateTransition(tripId) || validOfferRevisionBump(tripId);
       allow delete: if false;
