@@ -6,12 +6,13 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check scripts/migrate.js && node --check tests/schema-isolation.test.cjs && node --check tests/database-privileges.test.cjs && node --check tests/lifecycle-invariants.test.cjs && node --check tests/auth.integration.test.cjs",
+    "check": "node --check src/server.js && node --check scripts/migrate.js && node --check tests/schema-isolation.test.cjs && node --check tests/database-privileges.test.cjs && node --check tests/lifecycle-invariants.test.cjs && node --check tests/auth.integration.test.cjs && node --check scripts/provision-admin.js",
     "test:schema": "node tests/schema-isolation.test.cjs",
     "migrate": "node scripts/migrate.js",
     "test:privileges": "node tests/database-privileges.test.cjs",
     "test:lifecycle": "node tests/lifecycle-invariants.test.cjs",
-    "test:auth": "node tests/auth.integration.test.cjs"
+    "test:auth": "node tests/auth.integration.test.cjs",
+    "bootstrap:admin": "node scripts/provision-admin.js"
   },
   "engines": {
     "node": ">=20"
