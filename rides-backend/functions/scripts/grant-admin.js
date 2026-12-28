@@ -2,7 +2,7 @@
 // Never commit the credential file. This grants the custom admin claim to exactly one existing Firebase Auth email.
 const admin = require("firebase-admin");
 const email = String(process.env.ELMAGD_ADMIN_EMAIL || "").trim().toLowerCase();
-if (!email) throw new Error("Set EL​​MAGD_ADMIN_EMAIL to the administrator's exact Firebase Auth email.");
+if (!email) throw new Error("Set ELMAGD_ADMIN_EMAIL to the administrator email.");
 admin.initializeApp({credential:admin.credential.applicationDefault(),projectId:"elmagd-dddd4"});
 (async()=>{
  const user=await admin.auth().getUserByEmail(email);
