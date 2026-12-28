@@ -59,33 +59,8 @@ const offerPriceDirect=async(tripId,price)=>{
  });
 };
 const respondToOfferDirect=async(tripId,captainId,decision)=>{
- const tripRef=doc(db,"trips",tripId), offerRef=doc(db,"trips",tripId,"offers",captainId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_"+decision), captainRef=doc(db,"captains",captainId) , locationRef=doc(db,"tripLocations",tripId);
- await runTransaction(db,async tx=>{
-  const [trip,offer,event]=await Promise.all([tx.get(tripRef),tx.get(offerRef),tx.get(eventRef)]);
-  if(!trip.exists()||trip.data().customerId!==user.uid)throw new Error("الرد متاح لصاحب الرحلة فقط."); const d=trip.data();
-  if(event.exists()){if(event.data().actorId===user.uid&&event.data().captainId===captainId)return;throw new Error("سبق تسجيل الرد على هذا العرض.");}
-  if(d.state!=="requested"||d.captainId||!offer.exists()||offer.data().status!=="pending")throw new Error("العرض لم يعد متاحًا.");
-  if(decision==="reject"){tx.update(offerRef,{status:"rejected",respondedAt:serverTimestamp()});tx.set(eventRef,{actorId:user.uid,captainId,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()});return;}
-  const captain=await tx.get(captainRef); if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().blocked===true||captain.data().availability!=="online")throw new Error("الكابتن لم يعد معتمدًا ومتاحًا لاستقبال الرحلات.");
-  const price=offer.data().price;
-  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
-  tx.update(offerRef,{status:"accepted",respondedAt:serverTimestamp()});
-  tx.set(eventRef,{actorId:user.uid,captainId,price,from:"requested",to:"accepted",at:serverTimestamp()});
-  tx.set(locationRef,{customerId:user.uid,captainId,updatedAt:serverTimestamp()},{merge:true});
- });
- if(decision==="accept"){
-  const pending=await getDocs(query(collection(db,"trips",tripId,"offers"),where("status","==","pending")));
-  const batch=writeBatch(db);
-  pending.docs.forEach(other=>{
-   if(other.id!==captainId){
-    batch.update(other.ref,{status:"rejected",respondedAt:serverTimestamp()});
-    batch.set(doc(db,"tripEvents",tripId,"events","offer_"+other.id+"_reject"),{
-     actorId:user.uid,captainId:other.id,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()
-    });
-   }
-  });
-  if(pending.docs.some(other=>other.id!==captainId)) await batch.commit();
- }
+ const submit=call("respondToOffer");
+ await submit({tripId,captainId,decision,requestId:requestId()});
 };
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
