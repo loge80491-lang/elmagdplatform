@@ -24,7 +24,7 @@
 
 ## Database and verification scope
 - Ordered migration sequence currently includes `schema.sql` and migrations `002` through `019`.
-- Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql`, `018_partner_document_verification.sql` and `019_shipping_quote_expiry.sql` add dispute, settlement, private partner verification and quote expiry records.
+- Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql`, `018_partner_document_verification.sql`, `019_shipping_quote_expiry.sql` and `020_partner_document_expiry.sql` add dispute, settlement, private partner verification, quote expiry and partner document expiry records.
 - Integration tests cover role ownership, quote competition, consent-based location, dispute review/resolution, settlement preparation and external payment-reference recording.
 - CI must pass syntax checks, all migrations on a disposable PostgreSQL database, unit/contract tests, integration tests and migration-plan output before the branch is considered verified.
 - Passing CI does not mean a live database has been migrated or a real payment has been made.
