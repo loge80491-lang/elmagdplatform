@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, Timestamp, runTransaction, collection, getDocs, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, Timestamp, runTransaction, collection, getDocs, query, where, orderBy, onSnapshot, limit, increment } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
@@ -25,11 +25,12 @@ async function saveContactPhone(uid,rawPhone,role){
 const offerPriceDirect=async(tripId,price)=>{
  const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), offerRef=doc(db,"trips",tripId,"offers",user.uid);
  await runTransaction(db,async tx=>{
-  const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
-  if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("الرحلة لم تعد متاحة للعروض.");
+  // Do not read the private trip document before customer selection.
+  const [captain,old]=await Promise.all([tx.get(captainRef),tx.get(offerRef)]);
   if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online")throw new Error("تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط.");
   if(old.exists()){if(old.data().captainId===user.uid)return;throw new Error("سبق إرسال عرض لهذه الرحلة من حسابك.");}
-  tx.update(tripRef,{offersRevision:Number(trip.data().offersRevision||0)+1});
+  // Firestore rules validate the current trip state and the atomic revision bump via get/getAfter.
+  tx.update(tripRef,{offersRevision:increment(1)});
   tx.set(offerRef,{captainId:user.uid,captainName:String(captain.data().displayName||"كابتن").slice(0,100),price:Math.round(price*100)/100,status:"pending",requestId:requestId(),createdAt:serverTimestamp()});
  });
 };
