@@ -1,6 +1,6 @@
 # Two-device Staging — local dispatcher runbook
 
-Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. Automated checks for the current documentation commit are pending; the real two-device ride test remains outstanding.**.
+Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. GitHub Actions build, unit, Firestore Emulator, frontend/admin syntax, and exact Staging Web App binding checks passed on the current code revision. The real Firebase Staging execution and two-device ride test remain outstanding.**
 
 Branch: `experiment/firestore-direct-backend`  
 Production project (blocked): `elmagd-dddd4`  
@@ -148,12 +148,12 @@ Stop the dispatcher with **Ctrl+C**, stop the temporary web server, and close th
 The tracked frontend now defaults to production. To explicitly open the separate staging project, append:
 
 ```text
-?firebase=staging
+?firebaseEnv=staging
 ```
 
-Example: `https://<temporary-test-host>/...?firebase=staging`
+Example: `https://<temporary-test-host>/...?firebaseEnv=staging`
 
-Only the exact value `firebaseEnv=staging` selects `firebase-config.staging.js`; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
+The exact value `firebaseEnv=staging` selects `firebase-config.staging.js`. The legacy alias `firebase=staging` remains supported only when `firebaseEnv` is absent; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
 
 The staging Web App API key is public client configuration, not a service-account credential. Never place Admin SDK credentials, private keys, or ADC files in the frontend or Git.
 
