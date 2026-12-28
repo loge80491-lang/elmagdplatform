@@ -11,7 +11,7 @@ PR #10 remains Draft and must not be merged for this test.
 - **Firebase Authentication:** the owner's separate Spark staging project.
 - **Cloud Firestore:** the same separate Spark staging project, with staging-only test data and rules.
 - **Dispatch runtime:** a short-lived Node.js process on the operator's computer. It uses the existing pure dispatch planner, zone resolver, eligibility checks, and minimal inbox payload contract. It runs only during the two-device test and exits on Ctrl+C.
-- **Web client:** a generated local copy of `rides-frontend` with a newly registered staging Web App config. The generated copy lives under `rides-backend/.staging/` and is git-ignored.
+- **Web client:** a generated local copy of `rides-frontend` with a newly registered staging Web App config. The generated copy lives under `rides-backend/.staging/` and is git-ignored. The app header displays `بيئة الاختبار: <project-id>` so both phones can verify which Firebase project they opened.
 - **Production:** no deployment, no config changes, no data access, no Blaze, no billing.
 
 ### Important Firebase limitation
