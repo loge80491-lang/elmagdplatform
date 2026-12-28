@@ -55,6 +55,16 @@
         <button id="refresh" class="quiet">تحديث البيانات</button>
       </div>
       <div id="notice" class="notice" role="status"></div>
+      <section id="courierProfile" class="panel" hidden>
+        <div class="panel-head"><div><p class="eyebrow">إعدادات المندوب</p><h2>التوافر ونطاق التوصيل</h2></div><span class="chip">المندوب</span></div>
+        <form id="dispatchForm" class="form-grid">
+          <label class="wide availability"><input id="dispatchAvailable" name="available" type="checkbox"> أنا متاح لاستلام شحنات جديدة</label>
+          <label class="wide">مناطق الخدمة (افصل بينها بفاصلة)<input id="dispatchZones" name="zones" placeholder="مثال: المعادي، حلوان، الجيزة" required></label>
+          <label>أقصى عدد شحنات نشطة<input id="dispatchCapacity" name="capacity" type="number" min="1" max="20" step="1" value="2" required></label>
+          <button class="primary">حفظ إعدادات التوزيع</button>
+        </form>
+        <p class="note">لن تظهر للشركة إلا إذا كان الحساب معتمدًا، والتوافر مفعّلًا، والمنطقتان ضمن نطاق خدمتك، ولم تتجاوز الحد النشط.</p>
+      </section>
       <div id="carrierCreate" class="panel" hidden>
         <div class="panel-head"><div><p class="eyebrow">شحنة جديدة</p><h2>إنشاء شحنة</h2></div><span class="chip">شركة الشحن</span></div>
         <form id="shipmentForm" class="form-grid">
