@@ -27,7 +27,6 @@ export function haversineKm(a: GeoPoint, b: GeoPoint): number {
   const lat2 = radians(b.lat);
   const h = Math.sin(dLat / 2) ** 2
     + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  // Clamp floating-point drift to the mathematically valid interval.
   const bounded = Math.min(1, Math.max(0, h));
   return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(bounded), Math.sqrt(1 - bounded));
 }
@@ -40,7 +39,8 @@ export function isWithinDispatchRadius(
   if (!isValidCoordinate(radiusKm) || radiusKm < 0) {
     throw new RangeError("Dispatch radius must be a finite non-negative number");
   }
-  // Small tolerance avoids excluding a mathematically exact boundary due to floating-point rounding.\n  return haversineKm(captain, pickup) <= radiusKm + 1e-9;
+  // Small tolerance avoids excluding a mathematically exact boundary due to floating-point rounding.
+  return haversineKm(captain, pickup) <= radiusKm + 1e-9;
 }
 
 export type CaptainDispatchStatus = Readonly<{
