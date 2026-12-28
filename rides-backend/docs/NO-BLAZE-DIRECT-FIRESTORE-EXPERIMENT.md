@@ -11,7 +11,8 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 ## Not migrated / remains unavailable
 - `advanceTrip`: arrived / started / finished / cancelled; requires a separately tested atomic state machine and event audit. Fare finalization cannot be trusted to client code.
 - `updateCaptainLocation`, `updateCustomerLocation`: live GPS writes remain disabled pending strict participant/state validation and location retention/cleanup design.
-- `getTripContacts`: cross-account phone disclosure remains disabled; internal trip chat remains available.
+- `getTripContacts`: cross-account phone disclosure remains disabled; internal trip chat remains available. The UI now explains this instead of making a failing callable request.
+- Lifecycle buttons and GPS tracking are visibly held back in the pilot UI; the interface no longer invokes unavailable Cloud Functions for these operations.
 - `adminConfirmWalletTopUp`: intentionally disabled; no wallet writes or real-money flows.
 - Server-side fare calculation, push notifications, scheduled cleanup and dispatch automation remain unavailable on Spark-only direct Firestore.
 
