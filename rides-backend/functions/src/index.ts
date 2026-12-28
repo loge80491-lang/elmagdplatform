@@ -305,7 +305,13 @@ export const respondToOffer = onCall(async r => {
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
     tx.set(locationRef,{customerId,captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
-    allOffers.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});});
+    allOffers.docs.forEach(docSnap=>{
+      if(docSnap.id!==captainId&&docSnap.data().status==="pending"){
+        tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});
+        const rejectedEventRef=db.collection("tripEvents").doc(tripId).collection("events").doc("offer_"+docSnap.id+"_reject");
+        tx.create(rejectedEventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId:docSnap.id,at:FieldValue.serverTimestamp()});
+      }
+    });
   });
   return {tripId,state:decision==="accept"?"accepted":"requested"};
 });
