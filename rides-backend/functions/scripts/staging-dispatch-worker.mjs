@@ -106,7 +106,7 @@ async function readOnlineCandidates(db, trip, areas, eligibleZoneIds, nowMs) {
       uid,
       serviceZoneIds,
       status: {
-        verified: captain?.verificationStatus === "verified",
+        verified: captain?.role === "captain" && captain?.verificationStatus === "verified",
         online: captain?.availability === "online",
         blocked: captain?.blocked === true,
         location: resolved?.location ?? null,
@@ -174,7 +174,7 @@ async function dispatchOne(db, tripDoc, areas) {
         uid: entry.captainUid,
         serviceZoneIds,
         status: {
-          verified: captain?.verificationStatus === "verified",
+          verified: captain?.role === "captain" && captain?.verificationStatus === "verified",
           online: captain?.availability === "online",
           blocked: captain?.blocked === true,
           location: resolved?.location ?? null,
