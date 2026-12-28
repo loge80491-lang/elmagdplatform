@@ -163,7 +163,7 @@ $("authForm").addEventListener("submit",async e=>{
  }finally{setBusy(btn,false);}
 });
 $("signOut").onclick=()=>signOut(auth);
-$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{if(next==="online"){if(!navigator.geolocation)throw new Error("يلزم السماح بتحديد موقعك لعرض الرحلات القريبة.");const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));captainLocation=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(captainLocation))throw new Error("تعذر قراءة موقع صالح.");await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...captainLocation,updatedAt:serverTimestamp()});captainLocationUpdatedAt=Date.now();lastCaptainLocationAt=Date.now();}await updateDoc(doc(db,"captains",user.uid),{availability:next,updatedAt:serverTimestamp()});profile.availability=next;msg("captainStatus",next==="online"?"متصل — تظهر لك الطلبات داخل نطاق 15 كم من موقعك عند الاتصال":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online"){startCaptainLocationUpdates();subscribeCaptainTrips();}else{stopCaptainLocationUpdates();if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
+$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{if(next==="online"){if(!navigator.geolocation)throw new Error("يلزم السماح بتحديد موقعك لعرض الرحلات القريبة.");const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));captainLocation=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(captainLocation))throw new Error("تعذر قراءة موقع صالح.");await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...captainLocation,updatedAt:serverTimestamp()});captainLocationUpdatedAt=Date.now();lastCaptainLocationAt=Date.now();}await updateDoc(doc(db,"captains",user.uid),{availability:next,updatedAt:serverTimestamp()});profile.availability=next;msg("captainStatus",next==="online"?"متصل — استقبال الرحلات غير متاح مؤقتًا حتى ربط موزع الطلبات الآمن":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online"){startCaptainLocationUpdates();subscribeCaptainTrips();}else{stopCaptainLocationUpdates();if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
@@ -364,40 +364,12 @@ function subscribeCustomerOffers(t){
 }
 
 function subscribeCaptainTrips(){
- if(stopAvailableTrips)stopAvailableTrips();
- if(!validPoint(captainLocation)){msg("captainStatus","يلزم تحديث موقعك قبل استقبال الطلبات.");return;}
- const radius=15/112, bands=16, listeners=[], bandResults=new Map();
- const render=()=>{
-  const el=$("availableTrips"), merged=new Map();
-  bandResults.forEach(items=>items.forEach((d,id)=>merged.set(id,d)));
-  const nearby=[...merged.values()].filter(t=>validPoint(t.pickup)&&distanceKm(captainLocation,t.pickup)<=15)
-    .sort((a,b)=>(a.requestedAt?.toMillis?.()||0)-(b.requestedAt?.toMillis?.()||0));
-  el.replaceChildren();
-  if(!nearby.length){el.textContent="لا توجد رحلات متاحة داخل نطاق 15 كم من موقعك الحالي.";return;}
-  nearby.forEach(t=>{
-   const card=document.createElement("div");card.className="trip";
-   card.innerHTML=`<strong>طلب رحلة قريب — قدّم سعرك للعميل</strong><p>المسافة التقريبية من موقعك: ${distanceKm(captainLocation,t.pickup).toFixed(1)} كم</p><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
-   const controls=document.createElement("div");controls.className="actions";
-   const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");
-   const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";
-   offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(t.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};
-   controls.append(price,offer);card.append(controls);el.append(card);
-  });
- };
- for(let i=0;i<bands;i++){
-  const x0=-radius+(2*radius*i/bands),x1=-radius+(2*radius*(i+1)/bands);
-  const maxAbs=Math.max(Math.abs(x0),Math.abs(x1));
-  const yMax=Math.sqrt(Math.max(0,radius*radius-maxAbs*maxAbs));
-  const q=query(collection(db,"trips"),where("state","==","requested"),
-   where("pickupLat",">=",captainLocation.lat+x0),where("pickupLat","<=",captainLocation.lat+x1),
-   where("pickupLng",">=",captainLocation.lng-yMax),where("pickupLng","<=",captainLocation.lng+yMax));
-  const unsubscribe=onSnapshot(q,snap=>{
-   const items=new Map();snap.docs.forEach(d=>items.set(d.id,{id:d.id,...d.data()}));
-   bandResults.set(i,items);render();
-  },err=>{msg("captainStatus","تعذر تحميل الرحلات القريبة: "+err.message);});
-  listeners.push(unsubscribe);
- }
- stopAvailableTrips=()=>listeners.forEach(unsubscribe=>unsubscribe());
+  if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
+  // Fail closed: direct full-trip queries are forbidden before customer selection.
+  // Secure inbox delivery will replace this placeholder when a trusted dispatcher is available.
+  const el=$("availableTrips");
+  if(el)el.textContent="استقبال الرحلات متوقف مؤقتًا لحماية بيانات العملاء. سيعود بعد ربط صندوق الطلبات الآمن.";
+  msg("captainStatus","حالة الكابتن متصل، لكن توزيع الرحلات لم يُفعّل بعد؛ لن تظهر طلبات حتى اكتمال الربط الآمن.");
 }
 async function hydrateUser(u){
  user=u;if(!u){stopCaptainLocationUpdates();stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
@@ -410,7 +382,7 @@ async function hydrateUser(u){
   if(!profile){msg("authMessage","لم يكتمل إعداد الحساب. سجّل خروجًا ثم أعد المحاولة.");await signOut(auth);return;}
   show("auth",false);show("app",true);msg("welcome","مرحبًا "+(profile.displayName||u.email)+(phoneSaveWarning?" — تعذر حفظ رقم واتساب؛ يمكنك إعادة إدخاله لاحقًا.":""));
   if(profile.role==="customer"){show("customerBox",true);initRequestMap();setTimeout(()=>requestMap.invalidateSize(),150);show("captainBox",false);msg("accountState","حساب عميل");}
-  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"&&validPoint(captainLocation)){msg("captainStatus","متصل — الرحلات القريبة ضمن 15 كم من آخر موقع مسجل");startCaptainLocationUpdates();subscribeCaptainTrips();}else if(profile.availability==="online"){msg("captainStatus","حالة الاتصال محفوظة، لكن يلزم تحديث موقعك. أوقف الاستقبال ثم فعّله مجددًا.");}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
+  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"&&validPoint(captainLocation)){msg("captainStatus","متصل، لكن استقبال الرحلات متوقف مؤقتًا حتى ربط موزع الطلبات الآمن.");startCaptainLocationUpdates();subscribeCaptainTrips();}else if(profile.availability==="online"){msg("captainStatus","حالة الاتصال محفوظة، لكن يلزم تحديث موقعك. أوقف الاستقبال ثم فعّله مجددًا.");}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
