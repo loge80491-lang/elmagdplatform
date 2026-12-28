@@ -54,7 +54,7 @@ test('OTP issuance stores only keyed hashes, invalidates the previous challenge 
   const result=await issueChallenge({pool,purpose:'login',channel:'sms',destination:'+201000000000',pepper,delivery:{send:async message=>{sent=message;}}});
   assert.equal(result.challenge_id,'new-challenge');
   assert.equal(result.expires_in_seconds,300);
-  assert.match(sent.code,/^\\d{6}$/);
+  assert.match(sent.code,/^\d{6}$/);
   assert.ok(calls.some(x=>x.sql.includes('invalidated_at=now()')));
   const insert=calls.find(x=>x.sql.includes('INSERT INTO auth_verification_challenges'));
   assert.ok(insert);
