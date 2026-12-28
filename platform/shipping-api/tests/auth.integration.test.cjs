@@ -39,7 +39,7 @@ async function main() {
     const phone=`+201000${String(process.pid).slice(-6).padStart(6,'0')}`;
     const password='Shipping-Test-Password-2026!';
     const registered=await request('/v1/auth/register','POST',{
-      role:'courier',displayName:'Test Courier',phoneE164:phone,password,deviceLabel:'CI test'
+      role:'carrier',displayName:'Test Courier',phoneE164:phone,password,deviceLabel:'CI test'
     });
     assert.equal(registered.status,201);
     assert.equal(registered.body.operator.status,'pending');
@@ -47,7 +47,7 @@ async function main() {
     const token=registered.body.session.token;
 
     const duplicate=await request('/v1/auth/register','POST',{
-      role:'courier',displayName:'Test Courier',phoneE164:phone,password
+      role:'carrier',displayName:'Test Courier',phoneE164:phone,password
     });
     assert.equal(duplicate.status,409);
 
@@ -57,7 +57,7 @@ async function main() {
 
     const me=await request('/v1/auth/me','GET',undefined,token);
     assert.equal(me.status,200);
-    assert.equal(me.body.operator.role,'courier');
+    assert.equal(me.body.operator.role,'carrier');
     assert.equal(me.body.operator.status,'pending');
     const pendingCreate=await request('/v1/shipments','POST',{
       customerSubject:'customer-ci',customerIssuer:'ci-issuer',
