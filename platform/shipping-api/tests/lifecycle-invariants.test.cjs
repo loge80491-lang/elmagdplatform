@@ -5,12 +5,16 @@ const {Client} = require('pg');
 
 async function expectPgFailure(client, sql, params, codes) {
   await client.query('SAVEPOINT expected_failure');
+  let caught = null;
   try {
-    await assert.rejects(client.query(sql, params), error => codes.includes(error.code));
-  } finally {
-    await client.query('ROLLBACK TO SAVEPOINT expected_failure');
-    await client.query('RELEASE SAVEPOINT expected_failure');
+    await client.query(sql, params);
+  } catch (error) {
+    caught = error;
   }
+  await client.query('ROLLBACK TO SAVEPOINT expected_failure');
+  await client.query('RELEASE SAVEPOINT expected_failure');
+  assert.ok(caught, 'expected PostgreSQL statement to fail');
+  assert.ok(codes.includes(caught.code), `unexpected PostgreSQL error code: ${caught.code} / ${caught.message}`);
 }
 
 async function main() {
