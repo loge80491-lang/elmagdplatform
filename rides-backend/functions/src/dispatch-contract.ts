@@ -9,7 +9,6 @@ export type DispatchableTripInput = Readonly<{
   nowMs: number;
   ttlMs: number;
   vehicleType?: string;
-  distanceKm?: number;
 }>;
 
 export type CaptainDispatchInboxPayload = Readonly<{
@@ -19,6 +18,7 @@ export type CaptainDispatchInboxPayload = Readonly<{
   requestedAtMs: number;
   expiresAtMs: number;
   vehicleType?: string;
+  distanceKm?: number;
 }>;
 
 const MAX_TTL_MS = 5 * 60_000;
