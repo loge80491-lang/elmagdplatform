@@ -105,6 +105,46 @@ test('carrier assignment and status changes roll back when audit-event insertion
 
   const carrier = await applyPartner('carrier', 'Carrier');
   const courier = await applyPartner('courier', 'Courier');
+
+  const secondCarrier = await applyPartner('carrier', 'Second Carrier');
+  const customerEmail = `shipping-customer-${crypto.randomUUID()}@example.test`;
+  const customerPassword = 'Shipping-Customer-Password-2026!';
+  const customerHash = await hashPassword(customerPassword);
+  await pool.query(`INSERT INTO actors(kind,display_name,email,state,password_hash) VALUES('customer','Shipping Quote Customer',$1,'active',$2)`,[customerEmail,customerHash]);
+  const customerLogin = await request('/v1/auth/login','POST',null,{identity:customerEmail,password:customerPassword});
+  assert.equal(customerLogin.status,200);
+  const customer = await customerLogin.json();
+  const quoteRequestResponse = await request('/v1/shipping/quote-requests','POST',customer.token,{
+    sender:{name:'Quote Sender',phone:'01000000000'},recipient:{name:'Quote Recipient',phone:'01100000000'},
+    pickup:{label:'Test Pickup'},destination:{label:'Test Destination'},package_description:'Small boxed item',cod_amount:15
+  });
+  assert.equal(quoteRequestResponse.status,201);
+  const quoteRequest = (await quoteRequestResponse.json()).request;
+  const openRequests = await request('/v1/carrier/shipping-quote-requests','GET',carrier.session.token);
+  assert.equal(openRequests.status,200);
+  assert.equal((await openRequests.json()).requests.some(x=>x.id===quoteRequest.id),true);
+  const offerOne = await request(`/v1/shipping/quote-requests/${quoteRequest.id}/offers`,'POST',carrier.session.token,{amount:85,note:'توصيل خلال يوم عمل'});
+  assert.equal(offerOne.status,201);
+  const duplicateOffer = await request(`/v1/shipping/quote-requests/${quoteRequest.id}/offers`,'POST',carrier.session.token,{amount:80,note:'عرض مكرر'});
+  assert.equal(duplicateOffer.status,409);
+  const offerTwo = await request(`/v1/shipping/quote-requests/${quoteRequest.id}/offers`,'POST',secondCarrier.session.token,{amount:95,note:'توصيل عادي'});
+  assert.equal(offerTwo.status,201);
+  const customerQuotes = await request('/v1/shipping/quote-requests/mine','GET',customer.token);
+  assert.equal(customerQuotes.status,200);
+  assert.equal((await customerQuotes.json()).requests.find(x=>x.id===quoteRequest.id).offers.length,2);
+  const award = await request(`/v1/shipping/quote-requests/${quoteRequest.id}/offers/${(await offerOne.json()).offer.id}/accept`,'POST',customer.token,{});
+  assert.equal(award.status,201);
+  const awardData = await award.json();
+  assert.equal(Number(awardData.shipment.delivery_fee),85);
+  const winningShipment = await pool.query('SELECT carrier_id,cod_amount,state FROM carrier_shipments WHERE id=$1',[awardData.shipment.id]);
+  assert.equal(winningShipment.rows[0].carrier_id,carrier.actor.id);
+  assert.equal(Number(winningShipment.rows[0].cod_amount),15);
+  assert.equal(winningShipment.rows[0].state,'created');
+  const offerStates = await pool.query('SELECT status FROM shipping_quote_offers WHERE request_id=$1 ORDER BY amount',[quoteRequest.id]);
+  assert.deepEqual(offerStates.rows.map(x=>x.status),['accepted','declined']);
+  const secondAward = await request(`/v1/shipping/quote-requests/${quoteRequest.id}/offers/${(await offerTwo.json()).offer.id}/accept`,'POST',customer.token,{});
+  assert.equal(secondAward.status,409);
+
   const setDispatch = async (available, zones, max = 2) => request(
     '/v1/courier/dispatch-profile', 'PATCH', courier.session.token,
     { available, service_zones: zones, max_active_shipments: max }
