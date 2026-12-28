@@ -337,7 +337,7 @@ test("customer offer selection closes every competing offer atomically and only 
   const offersSnapshot=await getDocs(query(collection(db,"trips",tripId,"offers")));
   return runTransaction(db,async tx=>{
    const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+winner+"_accept");
-   const [trip,event,offers]=await Promise.all([tx.get(tripRef),tx.get(eventRef),...offersSnapshot.docs.map(item=>tx.get(item.ref))]);
+   const [trip,event,...offers]=await Promise.all([tx.get(tripRef),tx.get(eventRef),...offersSnapshot.docs.map(item=>tx.get(item.ref))]);
    if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("trip already assigned");
    if(event.exists())throw new Error("duplicate selection");
    const winnerOffer=offers.find(x=>x.id===winner);
