@@ -15,13 +15,13 @@ test.before(async()=>{
 test("Firestore rules enforce participant privacy and server-only trip writes", async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db=ctx.firestore();
-    await setDoc(doc(db,"trips","owned"),{customerId:"privacy-customer-1",captainId:"captain-1",state:"started",requestedAt:new Date()});
-    await setDoc(doc(db,"trips","owned","offers","captain-1"),{captainId:"captain-1",captainName:"Captain One",price:120,status:"pending"});
+    await setDoc(doc(db,"trips","owned"),{customerId:"privacy-customer-1",captainId:"privacy-captain-1",state:"started",requestedAt:new Date()});
+    await setDoc(doc(db,"trips","owned","offers","privacy-captain-1"),{captainId:"privacy-captain-1",captainName:"Captain One",price:120,status:"pending"});
     await setDoc(doc(db,"trips","open"),{customerId:"customer-2",captainId:null,state:"requested",requestedAt:new Date()});
     await setDoc(doc(db,"trips","private"),{customerId:"customer-3",captainId:null,state:"requested",requestedAt:new Date()});
     await setDoc(doc(db,"trips","finished"),{customerId:"customer-4",captainId:"captain-4",state:"finished",requestedAt:new Date()});
     await setDoc(doc(db,"trips","cancelled"),{customerId:"customer-5",captainId:"captain-5",state:"cancelled",requestedAt:new Date()});
-    await setDoc(doc(db,"tripLocations","owned"),{customerId:"privacy-customer-1",captainId:"captain-1",customer:{lat:30,lng:31}});
+    await setDoc(doc(db,"tripLocations","owned"),{customerId:"privacy-customer-1",captainId:"privacy-captain-1",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
@@ -30,7 +30,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   });
   const customer=env.authenticatedContext("privacy-customer-1").firestore();
   const stranger=env.authenticatedContext("stranger").firestore();
-  const assignedCaptain=env.authenticatedContext("captain-1").firestore();
+  const assignedCaptain=env.authenticatedContext("privacy-captain-1").firestore();
   const verified=env.authenticatedContext("captain-verified").firestore();
   const pending=env.authenticatedContext("captain-pending").firestore();
   await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",createdAt:new Date()}));
@@ -39,9 +39,9 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
-  await assertSucceeds(getDoc(doc(customer,"trips","owned","offers","captain-1")));
-  await assertSucceeds(getDoc(doc(assignedCaptain,"trips","owned","offers","captain-1")));
-  await assertFails(getDoc(doc(stranger,"trips","owned","offers","captain-1")));
+  await assertSucceeds(getDoc(doc(customer,"trips","owned","offers","privacy-captain-1")));
+  await assertSucceeds(getDoc(doc(assignedCaptain,"trips","owned","offers","privacy-captain-1")));
+  await assertFails(getDoc(doc(stranger,"trips","owned","offers","privacy-captain-1")));
   await assertFails(setDoc(doc(customer,"trips","owned","offers","forged"),{captainId:"forged",price:1,status:"pending"}));
   const chatMessage = {senderId:"privacy-customer-1",text:"أنا وصلت لنقطة الانطلاق",createdAt:serverTimestamp()};
   const createdMessage = await assertSucceeds(addDoc(collection(customer,"trips","owned","messages"),chatMessage));
