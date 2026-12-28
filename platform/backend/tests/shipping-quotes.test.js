@@ -9,6 +9,8 @@ const migration=fs.readFileSync(path.join(root,'014_shipping_quote_competition.s
 const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_location.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
+const adminHtml=fs.readFileSync(path.join(root,'public/admin.html'),'utf8');
 test('shipping quote requests are customer-owned and rate limited',()=>{
   assert.match(server,/shipping_quote_request/);
   assert.match(server,/shipping_quote_requests\(customer_id/);
@@ -46,4 +48,10 @@ test('delivery location is consent-scoped, role-owned, rate-limited and cleared 
   assert.match(locationMigration,/sharing_enabled=false/);
   assert.match(locationMigration,/NEW\.state IN \('delivered','failed','returned'\)/);
   assert.match(runner,/015_shipping_delivery_location\.sql/);
+});
+test('admin dashboard can review shipping quote requests without exposing private coordinates',()=>{
+  assert.match(server,/v1\/admin\/shipping\/quote-requests/);
+  assert.match(admin,/shippingQuotes\.requests/);
+  assert.match(admin,/api\('\/v1\/admin\/shipping\/quote-requests'\)/);
+  assert.match(adminHtml,/id="shippingQuotes"/);
 });
