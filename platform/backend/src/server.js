@@ -13,7 +13,7 @@ if (process.env.JWT_SECRET.length < 32) { console.error('JWT_SECRET must contain
 const pool = new Pool({connectionString:process.env.DATABASE_URL, ssl:databaseSslConfig(process.env.DATABASE_URL, process.env.PGSSLMODE), max:10, connectionTimeoutMillis:5000, idleTimeoutMillis:30000});
 const PORT = Number(process.env.PORT || 8080);
 const json = (res,status,data) => { const body=JSON.stringify(data); res.writeHead(status,{'content-type':'application/json; charset=utf-8','content-length':Buffer.byteLength(body),'cache-control':'no-store','x-content-type-options':'nosniff'}); res.end(body); };
-async function body(req) { const chunks=[];let size=0;for await(const chunk of req){const part=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=part.length;if(size>65536)throw Object.assign(new Error('body_too_large'),{status:413});chunks.push(part);}const raw=Buffer.concat(chunks).toString('utf8');let parsed;try{parsed=raw?JSON.parse(raw):{};}catch{throw Object.assign(new Error('invalid_json'),{status:400});}if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Object.assign(new Error('json_object_required'),{status:400});return parsed; }
+async function body(req,maxBytes=65536) { const chunks=[];let size=0;for await(const chunk of req){const part=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=part.length;if(size>maxBytes)throw Object.assign(new Error('body_too_large'),{status:413});chunks.push(part);}const raw=Buffer.concat(chunks).toString('utf8');let parsed;try{parsed=raw?JSON.parse(raw):{};}catch{throw Object.assign(new Error('invalid_json'),{status:400});}if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Object.assign(new Error('json_object_required'),{status:400});return parsed; }
 const clean = s => typeof s==='string' ? s.trim() : '';
 function auth(req) { const h=req.headers.authorization||''; if(!h.startsWith('Bearer ')) return null; return verifyToken(h.slice(7),process.env.JWT_SECRET); }
 async function needAuth(req,res,kinds) { const token=auth(req); if(!token) {json(res,401,{error:'authentication_required'});return null;} const q=await pool.query('SELECT id,kind,display_name,phone_e164,email,state,token_version FROM actors WHERE id=$1',[token.sub]); const actor=q.rows[0]; if(!actor || actor.kind!==token.kind || actor.token_version!==token.ver) {json(res,401,{error:'invalid_session'});return null;} const allowed=actor.kind==='customer' ? actor.state==='active' : actor.state==='approved'; if(!allowed) {json(res,403,{error:actor.state==='pending'?'account_not_approved':'account_inactive'});return null;} if(kinds && !kinds.includes(actor.kind)) {json(res,403,{error:'forbidden'});return null;} return {...actor,sub:actor.id}; }
@@ -32,6 +32,7 @@ async function route(req,res) {
   if(method==='POST'&&path==='/v1/auth/login'&&!(await enforceRateLimit(req,res,'login',10,15*60*1000)))return;
   if(method==='POST'&&path==='/v1/auth/register'&&!(await enforceRateLimit(req,res,'register',5,60*60*1000)))return;
   if(method==='POST'&&path==='/v1/partners/applications'&&!(await enforceRateLimit(req,res,'partner_application',5,60*60*1000)))return;
+  if(method==='POST'&&/^\\/v1\\/partners\\/applications\\/[0-9a-f-]+\\/documents$/i.test(path)&&!(await enforceRateLimit(req,res,'partner_document_upload',20,60*60*1000)))return;
   if(method==='GET'&&/^\/v1\/track\//.test(path)&&!(await enforceRateLimit(req,res,'public_tracking',60,60*1000)))return;
   const staticFiles={'/':'home.html','/admin':'admin.html','/admin-live.js':'admin-live.js','/admin-live.css':'admin-live.css','/portal':'portal.html','/portal.js':'portal.js','/portal.css':'portal.css','/track':'track.html','/track.js':'track.js','/track.css':'track.css','/shipping-app':'shipping-app/index.html','/shipping-app/':'shipping-app/index.html','/shipping-app/app.js':'shipping-app/app.js','/shipping-app/app.css':'shipping-app/app.css','/shipping-app/manifest.webmanifest':'shipping-app/manifest.webmanifest','/shipping-app/sw.js':'shipping-app/sw.js','/shipping-app/icon.svg':'shipping-app/icon.svg'};
   if(method==='GET' && staticFiles[path]){const file=pathModule.join(__dirname,'..','public',staticFiles[path]);const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml'};const data=fs.readFileSync(file);res.writeHead(200,{'content-type':types[pathModule.extname(file)]||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(data);return;}
@@ -49,7 +50,41 @@ async function route(req,res) {
     const b=await body(req); const kind=clean(b.kind); if(!['captain','courier','carrier','merchant'].includes(kind)) return json(res,400,{error:'invalid_partner_kind'});
     const name=clean(b.display_name), phone=clean(b.phone_e164), email=clean(b.email).toLowerCase(); if(name.length<2||(!phone&&!email)) return json(res,400,{error:'name_and_contact_required'});
     if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)return json(res,400,{error:'password_policy'});
-    const ph=await hashPassword(b.password); const c=await pool.connect(); try { await c.query('BEGIN'); const q=await c.query(`INSERT INTO actors(kind,display_name,phone_e164,email,state,password_hash) VALUES($1,$2,$3,$4,'pending',$5) RETURNING id,kind,display_name,state`,[kind,name,phone||null,email||null,ph]); await c.query(`INSERT INTO actor_profiles(actor_id,profile) VALUES($1,$2)`,[q.rows[0].id,JSON.stringify(b.profile||{})]); await c.query('COMMIT'); return json(res,201,{application:q.rows[0],message:'pending_admin_review'}); } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
+    const ph=await hashPassword(b.password),uploadToken=crypto.randomBytes(32).toString('hex'),uploadTokenHash=crypto.createHash('sha256').update(uploadToken).digest('hex'); const c=await pool.connect(); try { await c.query('BEGIN'); const q=await c.query(`INSERT INTO actors(kind,display_name,phone_e164,email,state,password_hash,application_upload_token_hash,verification_status) VALUES($1,$2,$3,$4,'pending',$5,$6,CASE WHEN $1 IN ('carrier','courier') THEN 'required' ELSE 'not_required' END) RETURNING id,kind,display_name,state,verification_status`,[kind,name,phone||null,email||null,ph,uploadTokenHash]); await c.query(`INSERT INTO actor_profiles(actor_id,profile) VALUES($1,$2)`,[q.rows[0].id,JSON.stringify(b.profile||{})]); await c.query('COMMIT'); return json(res,201,{application:q.rows[0],upload_token:uploadToken,message:'pending_admin_review'}); } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
+  }
+  const partnerApplicationDocuments=path.match(/^\\/v1\\/partners\\/applications\\/([0-9a-f-]+)\\/documents$/i);
+  if(method==='POST'&&partnerApplicationDocuments){
+    const b=await body(req,6*1024*1024),token=clean(req.headers['x-application-upload-token']);
+    if(!/^[a-f0-9]{64}$/i.test(token))return json(res,401,{error:'application_upload_token_required'});
+    const actor=await pool.query(`SELECT id,kind,state,application_upload_token_hash FROM actors WHERE id=$1 AND kind IN ('carrier','courier')`,[partnerApplicationDocuments[1]]);
+    if(!actor.rowCount||actor.rows[0].state!=='pending'||!actor.rows[0].application_upload_token_hash)return json(res,404,{error:'pending_shipping_application_not_found'});
+    const supplied=crypto.createHash('sha256').update(token).digest(),expected=Buffer.from(actor.rows[0].application_upload_token_hash,'hex');
+    if(expected.length!==supplied.length||!crypto.timingSafeEqual(expected,supplied))return json(res,403,{error:'invalid_application_upload_token'});
+    const type=clean(b.document_type),allowed=['national_id','representative_id','driving_license','vehicle_registration','commercial_register','tax_card'];
+    if(!allowed.includes(type))return json(res,400,{error:'invalid_document_type'});
+    if(typeof b.file_base64!=='string'||b.file_base64.length>Math.ceil(4194304*4/3)+8)return json(res,400,{error:'document_size_limit'});
+    const bytes=Buffer.from(b.file_base64,'base64');
+    if(bytes.length<8||bytes.length>4194304||bytes.toString('base64')!==b.file_base64)return json(res,400,{error:'invalid_document_encoding'});
+    let mime='',ext='';
+    if(bytes.subarray(0,5).toString('ascii')==='%PDF-'){mime='application/pdf';ext='.pdf';}
+    else if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))){mime='image/png';ext='.png';}
+    else if(bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff){mime='image/jpeg';ext='.jpg';}
+    else return json(res,415,{error:'unsupported_document_format'});
+    const original=pathModule.basename(clean(b.file_name)).replace(/[\\r\\n\\0]/g,'').slice(0,120)||('document'+ext);
+    const root=process.env.PRIVATE_DOCUMENTS_DIR?pathModule.resolve(process.env.PRIVATE_DOCUMENTS_DIR):'';
+    const publicRoot=pathModule.resolve(__dirname,'..','public');
+    if(!root||root===publicRoot||root.startsWith(publicRoot+pathModule.sep))return json(res,503,{error:'private_document_storage_not_configured'});
+    await fs.promises.mkdir(root,{recursive:true,mode:0o700});
+    const storageKey=crypto.randomUUID()+ext,filePath=pathModule.join(root,storageKey),digest=crypto.createHash('sha256').update(bytes).digest('hex');
+    await fs.promises.writeFile(filePath,bytes,{flag:'wx',mode:0o600});
+    const c=await pool.connect();
+    try{
+      await c.query('BEGIN');
+      const doc=await c.query(`INSERT INTO partner_verification_documents(actor_id,document_type,storage_key,original_name,mime_type,size_bytes,sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,actor_id,document_type,original_name,mime_type,size_bytes,status,uploaded_at`,[actor.rows[0].id,type,storageKey,original,mime,bytes.length,digest]);
+      await c.query(`UPDATE actors SET verification_status='submitted',verification_updated_at=now() WHERE id=$1`,[actor.rows[0].id]);
+      await c.query(`INSERT INTO partner_verification_events(actor_id,document_id,event_type,payload) VALUES($1,$2,'document_uploaded',$3)`,[actor.rows[0].id,doc.rows[0].id,JSON.stringify({document_type:type,size_bytes:bytes.length,sha256:digest})]);
+      await c.query('COMMIT');return json(res,201,{document:doc.rows[0]});
+    }catch(e){await c.query('ROLLBACK');await fs.promises.unlink(filePath).catch(()=>{});throw e;}finally{c.release();}
   }
   if(method==='POST' && path==='/v1/auth/login'){
     const b=await body(req); const identity=clean(b.identity); if(!identity||typeof b.password!=='string')return json(res,400,{error:'identity_and_password_required'}); const q=await pool.query(`SELECT id,kind,display_name,phone_e164,email,state,password_hash,token_version FROM actors WHERE (phone_e164=$1 OR email=$1) ORDER BY CASE WHEN phone_e164=$1 THEN 0 ELSE 1 END LIMIT 1`,[identity]);
@@ -300,6 +335,45 @@ async function route(req,res) {
   if(method==='GET' && path==='/v1/carrier/couriers/approved'){const a=await needAuth(req,res,['carrier']);if(!a)return;const q=await pool.query(`SELECT id,display_name,phone_e164 FROM actors WHERE kind='courier' AND state='approved' ORDER BY display_name LIMIT 200`);return json(res,200,{couriers:q.rows});}
   if(method==='GET'&&path==='/v1/merchant/couriers/approved'){const a=await needAuth(req,res,['merchant']);if(!a)return;const q=await pool.query(`SELECT id,display_name,phone_e164 FROM actors WHERE kind='courier' AND state='approved' ORDER BY display_name LIMIT 200`);return json(res,200,{couriers:q.rows});}
   if(method==='GET' && path==='/v1/merchant/stores/mine'){const a=await needAuth(req,res,['merchant']);if(!a)return;const q=await pool.query(`SELECT id,name,category,state,created_at FROM marketplace_stores WHERE merchant_id=$1 ORDER BY created_at DESC LIMIT 100`,[a.sub]);return json(res,200,{stores:q.rows});}
+  if(method==='GET'&&path==='/v1/admin/partner-verification'){
+    const a=await needAuth(req,res,['admin']);if(!a)return;
+    const q=await pool.query(`SELECT x.id,x.kind,x.display_name,x.phone_e164,x.email,x.state,x.verification_status,x.verification_note,x.verification_updated_at,x.created_at,
+      (SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id) AS document_count,
+      (SELECT count(*)::int FROM partner_verification_documents d WHERE d.actor_id=x.id AND d.status='pending') AS pending_documents
+      FROM actors x WHERE x.kind IN ('carrier','courier') ORDER BY CASE WHEN x.state='pending' THEN 0 ELSE 1 END,x.created_at DESC LIMIT 200`);
+    return json(res,200,{partners:q.rows});
+  }
+  if(method==='GET'&&/^\\/v1\\/admin\\/partner-verification\\/[0-9a-f-]+\\/documents$/i.test(path)){
+    const a=await needAuth(req,res,['admin']);if(!a)return;const id=path.split('/')[4];
+    const q=await pool.query(`SELECT id,document_type,original_name,mime_type,size_bytes,status,review_note,uploaded_at,reviewed_at FROM partner_verification_documents WHERE actor_id=$1 ORDER BY uploaded_at DESC LIMIT 100`,[id]);
+    return json(res,200,{documents:q.rows});
+  }
+  const partnerDocumentDownload=path.match(/^\\/v1\\/admin\\/partner-verification\\/([0-9a-f-]+)\\/documents\\/([0-9a-f-]+)\\/download$/i);
+  if(method==='GET'&&partnerDocumentDownload){
+    const a=await needAuth(req,res,['admin']);if(!a)return;
+    const q=await pool.query(`SELECT storage_key,original_name,mime_type FROM partner_verification_documents WHERE actor_id=$1 AND id=$2`,[partnerDocumentDownload[1],partnerDocumentDownload[2]]);
+    if(!q.rowCount)return json(res,404,{error:'verification_document_not_found'});
+    const root=process.env.PRIVATE_DOCUMENTS_DIR?pathModule.resolve(process.env.PRIVATE_DOCUMENTS_DIR):'';
+    const publicRoot=pathModule.resolve(__dirname,'..','public');
+    if(!root||root===publicRoot||root.startsWith(publicRoot+pathModule.sep))return json(res,503,{error:'private_document_storage_not_configured'});
+    const filePath=pathModule.join(root,q.rows[0].storage_key);
+    try{const data=await fs.promises.readFile(filePath);res.writeHead(200,{'content-type':q.rows[0].mime_type,'content-length':data.length,'content-disposition':`attachment; filename="verification-document"`,'cache-control':'private, no-store','x-content-type-options':'nosniff'});res.end(data);return;}catch{return json(res,404,{error:'verification_document_file_missing'});}
+  }
+  const partnerDocumentReview=path.match(/^\\/v1\\/admin\\/partner-verification\\/([0-9a-f-]+)\\/documents\\/([0-9a-f-]+)\\/review$/i);
+  if(method==='POST'&&partnerDocumentReview){
+    const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req),status=clean(b.status),note=clean(b.note);
+    if(!['accepted','rejected'].includes(status)||note.length<5||note.length>500)return json(res,400,{error:'verification_review_note_required'});
+    const c=await pool.connect();try{await c.query('BEGIN');
+      const q=await c.query(`UPDATE partner_verification_documents SET status=$3,review_note=$4,reviewed_by=$5,reviewed_at=now() WHERE actor_id=$1 AND id=$2 RETURNING id,actor_id,document_type,status,review_note,reviewed_at`,[partnerDocumentReview[1],partnerDocumentReview[2],status,note,a.sub]);
+      if(!q.rowCount){await c.query('ROLLBACK');return json(res,404,{error:'verification_document_not_found'});}
+      const pending=await c.query(`SELECT count(*)::int AS n FROM partner_verification_documents WHERE actor_id=$1 AND status='pending'`,[partnerDocumentReview[1]]);
+      const rejected=await c.query(`SELECT count(*)::int AS n FROM partner_verification_documents WHERE actor_id=$1 AND status='rejected'`,[partnerDocumentReview[1]]);
+      const next=rejected.rows[0].n>0?'rejected':pending.rows[0].n>0?'submitted':'submitted';
+      await c.query(`UPDATE actors SET verification_status=$2,verification_note=$3,verification_updated_at=now() WHERE id=$1`,[partnerDocumentReview[1],next,note]);
+      await c.query(`INSERT INTO partner_verification_events(actor_id,document_id,event_type,actor_admin_id,payload) VALUES($1,$2,$3,$4,$5)`,[partnerDocumentReview[1],q.rows[0].id,status==='accepted'?'document_accepted':'document_rejected',a.sub,JSON.stringify({note})]);
+      await c.query('COMMIT');return json(res,200,{document:q.rows[0],verification_status:next});
+    }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  }
   if(method==='GET'&&path==='/v1/admin/actors'){const a=await needAuth(req,res,['admin']);if(!a)return;const kind=clean(url.searchParams.get('kind')),state=clean(url.searchParams.get('state'));if(kind&&!['customer','captain','courier','carrier','merchant'].includes(kind))return json(res,400,{error:'invalid_actor_kind'});if(state&&!['pending','approved','active','suspended','inactive'].includes(state))return json(res,400,{error:'invalid_actor_state'});const limit=Math.min(200,Math.max(1,Number.parseInt(url.searchParams.get('limit')||'100',10)||100));const q=await pool.query(`SELECT id,kind,display_name,phone_e164,email,state,created_at,last_login_at FROM actors WHERE kind<>'admin' AND ($1='' OR kind=$1) AND ($2='' OR state=$2) ORDER BY created_at DESC LIMIT $3`,[kind,state,limit]);return json(res,200,{actors:q.rows,limit});}
   if(method==='GET' && path==='/v1/admin/overview'){
     const a=await needAuth(req,res,['admin']);if(!a)return;
@@ -322,7 +396,7 @@ async function route(req,res) {
   const actorState=path.match(/^\/v1\/admin\/actors\/([0-9a-f-]+)\/state$/i);
   if(method==='POST'&&actorState){const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req);const next=clean(b.state);if(!['approved','active','suspended','inactive'].includes(next))return json(res,400,{error:'invalid_account_state'});const q=await pool.query(`UPDATE actors SET state=$2,updated_at=now() WHERE id=$1 AND kind<>'admin' AND state IN ('approved','active','suspended','inactive') AND ((kind='customer' AND $2 IN ('active','suspended','inactive')) OR (kind IN ('captain','courier','carrier','merchant') AND $2 IN ('approved','suspended','inactive'))) RETURNING id,kind,display_name,state`,[actorState[1],next]);if(!q.rowCount)return json(res,404,{error:'account_not_found_or_not_managed'});await pool.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'account.state_changed',$3)`,[q.rows[0].id,a.sub,JSON.stringify({state:next})]);return json(res,200,{actor:q.rows[0]});}
   const actorApproval=path.match(/^\/v1\/admin\/actors\/([0-9a-f-]+)\/approve$/i);
-  if(method==='POST' && actorApproval){const a=await needAuth(req,res,['admin']);if(!a)return;const q=await pool.query(`UPDATE actors SET state='approved',updated_at=now() WHERE id=$1 AND kind IN ('captain','courier','carrier','merchant') AND state='pending' RETURNING id,kind,display_name,state`,[actorApproval[1]]);if(!q.rowCount)return json(res,409,{error:'application_not_pending'});await pool.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'partner.approved',$3)`,[q.rows[0].id,a.sub,JSON.stringify({kind:q.rows[0].kind})]);return json(res,200,{actor:q.rows[0]});}
+  if(method==='POST' && actorApproval){const a=await needAuth(req,res,['admin']);if(!a)return;const c=await pool.connect();try{await c.query('BEGIN');const target=await c.query(`SELECT id,kind FROM actors WHERE id=$1 AND kind IN ('captain','courier','carrier','merchant') AND state='pending' FOR UPDATE`,[actorApproval[1]]);if(!target.rowCount){await c.query('ROLLBACK');return json(res,409,{error:'application_not_pending'});}if(['carrier','courier'].includes(target.rows[0].kind)){const required=target.rows[0].kind==='carrier'?['commercial_register','tax_card','representative_id']:['national_id','driving_license','vehicle_registration'];const docs=await c.query(`SELECT DISTINCT ON(document_type) document_type,status FROM partner_verification_documents WHERE actor_id=$1 ORDER BY document_type,uploaded_at DESC`,[target.rows[0].id]);const latest=new Map(docs.rows.map(x=>[x.document_type,x.status]));if(required.some(type=>latest.get(type)!=='accepted')){await c.query('ROLLBACK');return json(res,409,{error:'required_verification_documents_not_accepted',required_documents:required,accepted_documents:required.filter(type=>latest.get(type)==='accepted')});}const v=await c.query(`UPDATE actors SET state='approved',verification_status='verified',verification_updated_at=now(),application_upload_token_hash=NULL,updated_at=now() WHERE id=$1 RETURNING id,kind,display_name,state,verification_status`,[target.rows[0].id]);await c.query(`INSERT INTO partner_verification_events(actor_id,event_type,actor_admin_id,payload) VALUES($1,'partner_verified',$2,$3)`,[v.rows[0].id,a.sub,JSON.stringify({required_documents:required})]);await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'partner.approved',$3)`,[v.rows[0].id,a.sub,JSON.stringify({kind:v.rows[0].kind,verification_status:'verified'})]);await c.query('COMMIT');return json(res,200,{actor:v.rows[0]});}const q=await c.query(`UPDATE actors SET state='approved',updated_at=now() WHERE id=$1 RETURNING id,kind,display_name,state`,[target.rows[0].id]);await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('platform',$1,$2,'partner.approved',$3)`,[q.rows[0].id,a.sub,JSON.stringify({kind:q.rows[0].kind})]);await c.query('COMMIT');return json(res,200,{actor:q.rows[0]});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
   const storeApproval=path.match(/^\/v1\/admin\/marketplace\/stores\/([0-9a-f-]+)\/approve$/i);
   if(method==='POST' && storeApproval){const a=await needAuth(req,res,['admin']);if(!a)return;const q=await pool.query(`UPDATE marketplace_stores SET state='approved' WHERE id=$1 AND state='pending' RETURNING id,name,state`,[storeApproval[1]]);if(!q.rowCount)return json(res,409,{error:'store_not_pending'});await pool.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type) VALUES('marketplace',$1,$2,'store.approved')`,[q.rows[0].id,a.sub]);return json(res,200,{store:q.rows[0]});}
   // Merchant controls preparation; assigned courier controls fulfilment. Every change is recorded.
