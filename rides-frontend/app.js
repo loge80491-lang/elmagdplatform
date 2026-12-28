@@ -36,7 +36,7 @@ async function saveContactPhone(uid,rawPhone,role){
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
 const acceptTripDirect=async tripId=>{
- const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), eventRef=doc(db,"tripEvents",tripId,"events","accept_"+user.uid), locationRef=doc(db,"tripLocations",tripId);
+ const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), eventRef=doc(db,"tripEvents",tripId,"events","accept_"+user.uid), locationRef=doc(db,"tripLocations",tripId), offersQuery=collection(db,"trips",tripId,"offers");
  await runTransaction(db,async tx=>{
   const [trip,captain,event]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(eventRef)]);
   if(!trip.exists())throw new Error("الرحلة غير موجودة."); const d=trip.data();
@@ -61,7 +61,7 @@ const offerPriceDirect=async(tripId,price)=>{
 const respondToOfferDirect=async(tripId,captainId,decision)=>{
  const tripRef=doc(db,"trips",tripId), offerRef=doc(db,"trips",tripId,"offers",captainId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_"+decision), captainRef=doc(db,"captains",captainId), locationRef=doc(db,"tripLocations",tripId);
  await runTransaction(db,async tx=>{
-  const [trip,offer,event]=await Promise.all([tx.get(tripRef),tx.get(offerRef),tx.get(eventRef)]);
+  const [trip,offer,event,allOffers]=await Promise.all([tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(offersQuery)]);
   if(!trip.exists()||trip.data().customerId!==user.uid)throw new Error("الرد متاح لصاحب الرحلة فقط."); const d=trip.data();
   if(event.exists()){if(event.data().actorId===user.uid&&event.data().captainId===captainId)return;throw new Error("سبق تسجيل الرد على هذا العرض.");}
   if(d.state!=="requested"||d.captainId||!offer.exists()||offer.data().status!=="pending")throw new Error("العرض لم يعد متاحًا.");
@@ -72,6 +72,14 @@ const respondToOfferDirect=async(tripId,captainId,decision)=>{
   tx.update(offerRef,{status:"accepted",respondedAt:serverTimestamp()});
   tx.set(eventRef,{actorId:user.uid,captainId,price,from:"requested",to:"accepted",at:serverTimestamp()});
   tx.set(locationRef,{customerId:user.uid,captainId,updatedAt:serverTimestamp()},{merge:true});
+  allOffers.docs.forEach(other=>{
+   if(other.id!==captainId&&other.data().status==="pending"){
+    tx.update(other.ref,{status:"rejected",respondedAt:serverTimestamp()});
+    tx.set(doc(db,"tripEvents",tripId,"events","offer_"+other.id+"_reject"),{
+     actorId:user.uid,captainId:other.id,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()
+    });
+   }
+  });
  });
 };
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
