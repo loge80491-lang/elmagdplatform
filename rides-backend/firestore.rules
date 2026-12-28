@@ -80,8 +80,6 @@ service cloud.firestore {
         && exists(locationPath)
         && get(locationPath).data.updatedAt is timestamp
         && get(locationPath).data.updatedAt > request.time - duration.value(2, 'm')
-        && resource.data.captainUid == captainUid
-        && resource.data.tripId is string
         && resource.data.captainLocationUpdatedAt is timestamp
         && get(locationPath).data.updatedAt == resource.data.captainLocationUpdatedAt
         && resource.data.expiresAtMs is number
