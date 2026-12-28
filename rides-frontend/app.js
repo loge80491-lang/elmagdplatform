@@ -11,7 +11,17 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
   throw new Error("Firebase web config is incomplete");
 }
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
-const call=name=>httpsCallable(functions,name);
+const call=name=>async data=>{
+ try{return await httpsCallable(functions,name)(data);}
+ catch(error){
+  if(["functions/internal","functions/not-found","functions/unavailable"].includes(error.code)){
+   const blocked=new Error("خدمة الرحلات هذه تحتاج خادم Cloud Functions، وهو غير متاح على خطة Firebase Spark الحالية. تم تسجيل الدخول، لكن تنفيذ هذه العملية غير متاح حتى تجهيز خادم متوافق.");
+   blocked.code=error.code;
+   throw blocked;
+  }
+  throw error;
+ }
+};
 const $=id=>document.getElementById(id);
 let user=null, profile=null, pickup=null, destination=null, selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
