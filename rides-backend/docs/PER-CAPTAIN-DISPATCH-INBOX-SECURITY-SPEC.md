@@ -1,3 +1,5 @@
+> **Historical document — superseded.** This file records the original design proposal, not the current implementation state. The per-captain inbox and secure dispatch path have since been implemented on `experiment/firestore-direct-backend` and verified by emulator/CI. For current implementation, test evidence, TTL caveats, and release gates, see [`SECURE-DISPATCH-CUTOVER-STATUS.md`](./SECURE-DISPATCH-CUTOVER-STATUS.md). Keep this specification as historical design rationale; do not use its status line below as the current project status.
+
 # Per-captain dispatch inbox — security and implementation contract
 
 Status: design specification only; not implemented, not merged, and not deployed.
