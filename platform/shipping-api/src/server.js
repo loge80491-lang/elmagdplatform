@@ -133,7 +133,7 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{partners:partners.rows});
     }
 
-    const reviewMatch=/^\\/v1\\/admin\\/partners\\/([0-9a-f-]{36})\\/review$/.exec(url.pathname);
+    const reviewMatch=/^\/v1\/admin\/partners\/([0-9a-f-]{36})\/review$/.exec(url.pathname);
     if (req.method==='POST' && reviewMatch) {
       const admin=await authenticate(req);
       if (!admin) return json(res,401,{error:'unauthorized'});
