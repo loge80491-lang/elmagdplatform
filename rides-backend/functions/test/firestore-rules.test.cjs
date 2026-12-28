@@ -304,7 +304,11 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  });
  const captainDb=env.authenticatedContext(captainId).firestore();
  const offerRef=doc(captainDb,"trips",tripId,"offers",captainId);
- await assertSucceeds(setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
+ await assertSucceeds(runTransaction(captainDb,async tx=>{
+  const tripRef=doc(captainDb,"trips",tripId),trip=await tx.get(tripRef);
+  tx.update(tripRef,{offersRevision:Number(trip.data().offersRevision||0)+1});
+  tx.set(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()});
+ }));
  const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
  await assertSucceeds(runTransaction(customerDb,async tx=>{
   await tx.get(tripRef); await tx.get(customerOffer);
@@ -327,18 +331,19 @@ test("customer offer selection closes every competing offer atomically and only 
   const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   for(const id of [captainA,captainB]) await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainA),{captainId:captainA,captainName:"A",price:120,status:"pending",requestId:"close-offer-a",createdAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainB),{captainId:captainB,captainName:"B",price:135,status:"pending",requestId:"close-offer-b",createdAt:new Date()});
  });
  const db=env.authenticatedContext(customerId).firestore();
  async function choose(winner){
-  const offersSnapshot=await getDocs(query(collection(db,"trips",tripId,"offers")));
+  const [offersSnapshot,tripSnapshot]=await Promise.all([getDocs(query(collection(db,"trips",tripId,"offers"))),getDoc(doc(db,"trips",tripId))]);
   return runTransaction(db,async tx=>{
    const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+winner+"_accept");
    const [trip,event,...offers]=await Promise.all([tx.get(tripRef),tx.get(eventRef),...offersSnapshot.docs.map(item=>tx.get(item.ref))]);
    if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("trip already assigned");
+   if(Number(trip.data().offersRevision||0)!==Number(tripSnapshot.data().offersRevision||0))throw Object.assign(new Error("stale offers snapshot"),{code:"offers/stale-snapshot"});
    if(event.exists())throw new Error("duplicate selection");
    const winnerOffer=offers.find(x=>x.id===winner);
    if(!winnerOffer||winnerOffer.data().status!=="pending")throw new Error("offer unavailable");
