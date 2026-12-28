@@ -122,7 +122,14 @@ export const advanceTrip = onCall(async r=>{
     if(nextState==="finished"){
       patch.finishedAt=FieldValue.serverTimestamp();
       const start=d.startedAt?.toMillis?.() ?? Date.now();
-      patch.fare=fare(km(d.pickup,d.destination),Math.max(0,(Date.now()-start)/60000),tariffSnap.data());
+      const elapsedMinutes=Math.max(0,(Date.now()-start)/60000);
+      const agreed=Number(d.agreedPrice);
+      // A customer-accepted captain offer is the agreed amount; do not overwrite it
+      // with an estimated admin tariff at trip completion.
+      patch.fare=Number.isFinite(agreed)&&agreed>=0
+        ? {currency:"EGP",status:"agreed_offer",calculationMethod:"accepted_captain_offer",
+            agreedPrice:Math.round(agreed*100)/100,total:Math.round(agreed*100)/100}
+        : fare(km(d.pickup,d.destination),elapsedMinutes,tariffSnap.data());
     }
     if(nextState==="cancelled") patch.cancelledAt=FieldValue.serverTimestamp();
     tx.update(trip,patch);
