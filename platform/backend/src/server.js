@@ -64,7 +64,7 @@ async function route(req,res) {
     if(!q.rowCount||!(await verifyPassword(password,q.rows[0].password_hash)))return json(res,401,{error:'invalid_credentials'});
     if(q.rows[0].state!=='pending')return json(res,409,{error:'application_not_pending'});
     const token=crypto.randomBytes(32).toString('hex'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');
-    await pool.query(`UPDATE actors SET application_upload_token_hash=$2,application_upload_token_expires_at=now()+interval '48 hours',updated_at=now() WHERE id=$1 AND state='pending'`,[q.rows[0].id,tokenHash]);
+    const updated=await pool.query(`UPDATE actors SET application_upload_token_hash=$2,application_upload_token_expires_at=now()+interval '48 hours',updated_at=now() WHERE id=$1 AND state='pending' RETURNING id`,[q.rows[0].id,tokenHash]);if(!updated.rowCount)return json(res,409,{error:'application_not_pending'});
     return json(res,200,{upload_token:token,expires_in_seconds:172800,kind:q.rows[0].kind});
   }
   const partnerApplicationDocuments=path.match(/^\/v1\/partners\/applications\/([0-9a-f-]+)\/documents$/i);
