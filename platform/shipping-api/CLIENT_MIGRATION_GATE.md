@@ -8,7 +8,7 @@ remaining compatibility work and contract tests are complete.
 | --- | --- |
 | Partner registration | Basic carrier/courier registration exists at `POST /v1/auth/register`; full resumable partner application workflow is not implemented |
 | Private partner documents | Not implemented; object-storage provider and private upload grants are still required |
-| Login/logout | Implemented at `POST /v1/auth/login` and `POST /v1/auth/logout` |
+| Login/logout and session inventory/revocation | Implemented at `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/auth/sessions`, and `POST /v1/auth/sessions/:uuid/revoke` |
 | Session inventory/revocation | Not implemented; current API supports current-session logout only |
 | Carrier shipment creation/listing | Implemented at `POST /v1/shipments` and `GET /v1/shipments/mine` with idempotent creation |
 | Courier dispatch profile | Implemented at `GET/PATCH /v1/courier/dispatch-profile` |
@@ -23,7 +23,7 @@ remaining compatibility work and contract tests are complete.
 ## Release gate
 
 - Keep the existing PWA/Android client on its current tested contract for now.
-- Complete partner document storage and session-management compatibility.
+- Complete partner document storage and actual PWA payload/response compatibility checks.
 - Implement the Shipping notification inbox and an outbox delivery worker with retry/dead-letter handling.
 - Verify signed marketplace fulfilment events and replay protection without granting Shipping access to shared schemas.
 - Add contract tests using the actual PWA request payloads and response shapes.
