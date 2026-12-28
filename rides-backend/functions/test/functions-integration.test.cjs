@@ -43,6 +43,9 @@ test("Firestore create trigger dispatches a minimal inbox item only to eligible 
   });
 
   const pickup=point(30.0444,31.2357);
+  await adminDb.collection("serviceAreas").doc("dispatch-test-area").set({
+    center:pickup,radiusKm:10,adjacentZoneIds:[],active:true
+  });
   const seedCaptain=async(label,{
     verificationStatus="verified",
     availability="online",
@@ -53,7 +56,8 @@ test("Firestore create trigger dispatches a minimal inbox item only to eligible 
   }={})=>{
     const actor=await makeActor(`dispatch-${label}`);
     await adminDb.collection("captains").doc(actor.uid).set({
-      displayName:`Dispatch ${label}`,role:"captain",verificationStatus,availability,blocked
+      displayName:`Dispatch ${label}`,role:"captain",verificationStatus,availability,blocked,
+      serviceZoneIds:["dispatch-test-area"]
     });
     await adminDb.collection("captainLocations").doc(actor.uid).set({
       captainId:actor.uid,lat,lng,updatedAt:new Date(Date.now()-locationAgeMs)
