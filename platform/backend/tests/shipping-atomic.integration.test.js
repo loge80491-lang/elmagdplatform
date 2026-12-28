@@ -139,6 +139,23 @@ test('carrier assignment and status changes roll back when audit-event insertion
   const customerLogin = await request('/v1/auth/login','POST',null,{identity:customerEmail,password:customerPassword});
   assert.equal(customerLogin.status,200);
   const customer = await customerLogin.json();
+  const expiredQuoteKey=`shipping-expired-quote-${crypto.randomUUID()}`;
+  const expiredQuoteResponse=await request('/v1/shipping/quote-requests','POST',customer.token,{
+    sender:{name:'Expired Sender',phone:'01000000000'},recipient:{name:'Expired Recipient',phone:'01100000000'},
+    pickup:{label:'Expired Pickup'},destination:{label:'Expired Destination'},package_description:'Expired quote test package',cod_amount:0
+  },{'Idempotency-Key':expiredQuoteKey});
+  assert.equal(expiredQuoteResponse.status,201);
+  const expiredQuote=(await expiredQuoteResponse.json()).request;
+  assert.ok(new Date(expiredQuote.expires_at)>new Date());
+  await pool.query(`UPDATE shipping_quote_requests SET expires_at=now()-interval '1 minute' WHERE id=$1`,[expiredQuote.id]);
+  const expiredOffer=await request(`/v1/shipping/quote-requests/${expiredQuote.id}/offers`,'POST',carrier.session.token,{amount:25,note:'Late quote'});
+  assert.equal(expiredOffer.status,409);
+  assert.equal((await expiredOffer.json()).error,'shipping_quote_request_expired');
+  const expiredCustomerList=await request('/v1/shipping/quote-requests/mine','GET',customer.token);
+  assert.equal(expiredCustomerList.status,200);
+  assert.equal((await expiredCustomerList.json()).requests.find(x=>x.id===expiredQuote.id).status,'expired');
+  const expiredOfferCount=await pool.query(`SELECT count(*)::int AS count FROM shipping_quote_offers WHERE request_id=$1 AND status='offered'`,[expiredQuote.id]);
+  assert.equal(expiredOfferCount.rows[0].count,0);
   const quoteRequestKey = `shipping-quote-${crypto.randomUUID()}`;
   const quoteRequestResponse = await request('/v1/shipping/quote-requests','POST',customer.token,{
     sender:{name:'Quote Sender',phone:'01000000000'},recipient:{name:'Quote Recipient',phone:'01100000000'},
