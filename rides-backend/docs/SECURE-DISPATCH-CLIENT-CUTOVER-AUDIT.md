@@ -1,3 +1,5 @@
+> **Historical audit — superseded by later implementation.** The findings below describe the pre-cutover client/rules state and are retained as an audit trail; they are not a statement of the current branch behavior. The per-captain inbox cutover has since been implemented on `experiment/firestore-direct-backend` and verified by emulator/CI. For current implementation, test evidence, TTL caveats, and release gates, see [`SECURE-DISPATCH-CUTOVER-STATUS.md`](./SECURE-DISPATCH-CUTOVER-STATUS.md). Do not use the historical findings below as the current runtime description.
+
 # Secure dispatch client cutover audit
 
 Status: source audit and implementation checklist; no runtime code or Firebase rules changed.
