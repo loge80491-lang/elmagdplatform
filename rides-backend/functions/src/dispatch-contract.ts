@@ -17,6 +17,7 @@ export type CaptainDispatchInboxPayload = Readonly<{
   pickup: GeoPoint;
   requestedAtMs: number;
   expiresAtMs: number;
+  captainLocationUpdatedAtMs: number;
   vehicleType?: string;
   distanceKm?: number;
 }>;
@@ -34,7 +35,8 @@ function isNonEmptyString(value: unknown): value is string {
  */
 export function buildMinimalDispatchPayload(
   trip: DispatchableTripInput,
-  captainUid: string
+  captainUid: string,
+  captainLocationUpdatedAtMs = trip.nowMs
 ): CaptainDispatchInboxPayload {
   if (!isNonEmptyString(trip.tripId) || !isNonEmptyString(captainUid)) {
     throw new TypeError("Trip ID and captain UID are required");
@@ -52,6 +54,11 @@ export function buildMinimalDispatchPayload(
   if (trip.requestedAtMs > trip.nowMs || trip.nowMs - trip.requestedAtMs > MAX_TTL_MS) {
     throw new RangeError("Trip request is stale or has a future timestamp");
   }
+  if (!Number.isFinite(captainLocationUpdatedAtMs)
+      || captainLocationUpdatedAtMs > trip.nowMs
+      || trip.nowMs - captainLocationUpdatedAtMs > 120_000) {
+    throw new RangeError("Captain location snapshot is stale or invalid");
+  }
 
   const payload: {
     tripId: string;
@@ -59,6 +66,7 @@ export function buildMinimalDispatchPayload(
     pickup: GeoPoint;
     requestedAtMs: number;
     expiresAtMs: number;
+    captainLocationUpdatedAtMs: number;
     vehicleType?: string;
     distanceKm?: number;
   } = {
@@ -66,7 +74,8 @@ export function buildMinimalDispatchPayload(
     captainUid: captainUid.trim(),
     pickup: { lat: trip.pickup.lat, lng: trip.pickup.lng },
     requestedAtMs: trip.requestedAtMs,
-    expiresAtMs: trip.nowMs + trip.ttlMs
+    expiresAtMs: trip.nowMs + trip.ttlMs,
+    captainLocationUpdatedAtMs
   };
   if (typeof trip.vehicleType === "string" && trip.vehicleType.trim()) {
     payload.vehicleType = trip.vehicleType.trim().slice(0, 40);
@@ -87,13 +96,14 @@ export function isValidCaptainDispatchInboxPayload(
       || !Number.isFinite(nowMs)) return false;
   const item = value as Record<string, unknown>;
   const allowedKeys = new Set([
-    "tripId", "captainUid", "pickup", "requestedAtMs", "expiresAtMs", "vehicleType", "distanceKm"
+    "tripId", "captainUid", "pickup", "requestedAtMs", "expiresAtMs", "captainLocationUpdatedAtMs", "vehicleType", "distanceKm"
   ]);
   if (Object.keys(item).some(key => !allowedKeys.has(key))) return false;
   if (!isNonEmptyString(item.tripId) || item.captainUid !== expectedCaptainUid
       || !isValidGeoPoint(item.pickup)
       || !Number.isFinite(item.requestedAtMs)
-      || !Number.isFinite(item.expiresAtMs)) return false;
+      || !Number.isFinite(item.expiresAtMs)
+      || !Number.isFinite(item.captainLocationUpdatedAtMs)) return false;
   // The nested coordinate map is also an allowlist boundary. Do not permit
   // metadata or private trip fields to be smuggled inside the pickup object.
   const pickup = item.pickup as Record<string, unknown>;
@@ -103,11 +113,14 @@ export function isValidCaptainDispatchInboxPayload(
   const expiresAtMs = item.expiresAtMs as number;
   // Recheck request freshness at the read boundary as well as expiry. Otherwise
   // a malformed/stale inbox document could remain visible with a newly extended TTL.
+  const captainLocationUpdatedAtMs = item.captainLocationUpdatedAtMs as number;
   if (requestedAtMs > nowMs
       || nowMs - requestedAtMs > MAX_TTL_MS
       || expiresAtMs <= nowMs
       || expiresAtMs - nowMs > MAX_TTL_MS
-      || expiresAtMs <= requestedAtMs) return false;
+      || expiresAtMs <= requestedAtMs
+      || captainLocationUpdatedAtMs > nowMs
+      || nowMs - captainLocationUpdatedAtMs > 120_000) return false;
   if (item.distanceKm !== undefined && (!Number.isFinite(item.distanceKm) || (item.distanceKm as number) < 0 || (item.distanceKm as number) > 15.001)) return false;
   if (item.vehicleType !== undefined
       && (typeof item.vehicleType !== "string"
