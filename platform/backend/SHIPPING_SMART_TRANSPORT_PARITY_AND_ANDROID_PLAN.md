@@ -11,7 +11,7 @@
 | Capability | Current implementation |
 |---|---|
 | Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |
-| Device sessions | Login/registration issue per-device JWT sessions backed by `actor_sessions`; API requests require an active, unexpired, non-revoked session. Users can list sessions, revoke a selected device, or log out the current device. Password changes revoke all old sessions and issue a replacement session. |
+| Device sessions | Login/registration issue per-device JWT sessions backed by `actor_sessions`; API requests require an active, unexpired, non-revoked session. Carrier/courier users can list sessions, revoke a selected device, or log out the current device. Password changes revoke all old sessions and issue a replacement session. |
 | Shipment lifecycle | Shipment creation, assignment and status/event writes are transactional; failures roll back the state update. |
 | Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; verified couriers with expired or unreviewed driving/vehicle licences are excluded. |
 | Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. Requests expire after 24 hours; late offers/acceptance are rejected and outstanding offers are closed. |
@@ -82,7 +82,7 @@
 
 ## Device-session implementation progress (2026-12-28)
 - Added migration `022_actor_sessions.sql` with actor-owned sessions, bounded device labels, user-agent hashes, expiry and revocation timestamps.
-- JWTs now include a validated session ID; authenticated API requests join the actor's active session and reject expired or revoked devices.
+- Shipping carrier/courier JWTs include a validated session ID; these operator API requests require an active, unexpired and non-revoked device session. Mobility/customer legacy tokens remain compatible and are not routed through the shipping session gate.
 - Customer registration and password login create a stored one-hour device session. The API exposes `GET /v1/auth/sessions`, `POST /v1/auth/sessions/:id/revoke`, and `POST /v1/auth/logout`.
 - Password changes increment the actor token version, revoke every prior session and issue a replacement session for the current device.
 - This is backend/API groundwork; the PWA device-management screen and physical-device UX are still pending. Existing clients need to log in again after the session enforcement update because older JWTs have no session ID.
