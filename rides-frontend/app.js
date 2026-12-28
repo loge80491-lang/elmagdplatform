@@ -36,7 +36,7 @@ async function saveContactPhone(uid,rawPhone,role){
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
 const acceptTripDirect=async tripId=>{
- const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), eventRef=doc(db,"tripEvents",tripId,"events","accept_"+user.uid), locationRef=doc(db,"tripLocations",tripId), offersQuery=collection(db,"trips",tripId,"offers");
+ const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), eventRef=doc(db,"tripEvents",tripId,"events","accept_"+user.uid), locationRef=doc(db,"tripLocations",tripId);
  await runTransaction(db,async tx=>{
   const [trip,captain,event]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(eventRef)]);
   if(!trip.exists())throw new Error("الرحلة غير موجودة."); const d=trip.data();
@@ -59,7 +59,7 @@ const offerPriceDirect=async(tripId,price)=>{
  });
 };
 const respondToOfferDirect=async(tripId,captainId,decision)=>{
- const tripRef=doc(db,"trips",tripId), offerRef=doc(db,"trips",tripId,"offers",captainId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_"+decision), captainRef=doc(db,"captains",captainId), locationRef=doc(db,"tripLocations",tripId);
+ const tripRef=doc(db,"trips",tripId), offerRef=doc(db,"trips",tripId,"offers",captainId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_"+decision), captainRef=doc(db,"captains",captainId), locationRef=doc(db,"tripLocations",tripId), offersQuery=collection(db,"trips",tripId,"offers");
  await runTransaction(db,async tx=>{
   const [trip,offer,event,allOffers]=await Promise.all([tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(offersQuery)]);
   if(!trip.exists()||trip.data().customerId!==user.uid)throw new Error("الرد متاح لصاحب الرحلة فقط."); const d=trip.data();
