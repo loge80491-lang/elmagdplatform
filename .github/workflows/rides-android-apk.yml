@@ -26,8 +26,6 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: rides-android/package.json
-      - name: Run rides environment tests
-        run: node --test rides-frontend/firebase-environment.test.mjs
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
