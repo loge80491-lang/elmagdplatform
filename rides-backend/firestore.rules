@@ -112,7 +112,9 @@ service cloud.firestore {
         && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
         && getAfter(eventPath).data.at == request.time
         && (accepted ? afterTrip.state == 'accepted' && afterTrip.captainId == captainId && getAfter(eventPath).data.to == 'accepted'
-          : afterTrip.state == 'requested' && getAfter(eventPath).data.to == 'offer_rejected');
+          : (afterTrip.state == 'requested'
+            || (afterTrip.state == 'accepted' && afterTrip.captainId != captainId))
+            && getAfter(eventPath).data.to == 'offer_rejected');
     }
     function validPoint(p) {
       return p is map && p.keys().hasAll(['lat','lng']) && p.keys().hasOnly(['lat','lng'])
