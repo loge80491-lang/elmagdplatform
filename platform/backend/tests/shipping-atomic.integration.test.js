@@ -110,7 +110,7 @@ test('carrier assignment and status changes roll back when audit-event insertion
     const licenseDoc=docs.find(x=>x.document_type==='driving_license');if(licenseDoc)assert.equal(String(licenseDoc.expires_on).slice(0,10),'2027-12-31');
     const prematureApproval=await request(`/v1/admin/actors/${application.application.id}/approve`,'POST',admin.token,{});
     assert.equal(prematureApproval.status,409);
-    assert.equal((await prematureApproval.json()).error,'required_verification_documents_not_accepted');
+    assert.equal((await prematureApproval.json()).error,'required_verification_documents_not_accepted_or_expired');
     const privateDownload=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${docs[0].id}/download`,'GET',null);
     assert.equal(privateDownload.status,401);
     const authorizedDownload=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${docs[0].id}/download`,'GET',admin.token);
