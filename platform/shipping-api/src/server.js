@@ -697,6 +697,32 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{operator});
     }
 
+    if (req.method==='GET' && url.pathname==='/v1/auth/sessions') {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      const result=await pool.query(`
+        SELECT id,device_label,created_at,last_seen_at,expires_at,(id=$2) AS current
+        FROM shipping.operator_sessions
+        WHERE operator_id=$1 AND revoked_at IS NULL AND expires_at>now()
+        ORDER BY last_seen_at DESC LIMIT 50
+      `,[operator.id,operator.session_id]);
+      return json(res,200,{sessions:result.rows});
+    }
+
+    const revokeSessionMatch=/^\\/v1\\/auth\\/sessions\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/revoke$/.exec(url.pathname);
+    if (req.method==='POST' && revokeSessionMatch) {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      if (revokeSessionMatch[1]===operator.session_id) return json(res,409,{error:'cannot_revoke_current_session'});
+      const revoked=await pool.query(`
+        UPDATE shipping.operator_sessions SET revoked_at=now()
+        WHERE id=$1 AND operator_id=$2 AND revoked_at IS NULL AND expires_at>now()
+        RETURNING id
+      `,[revokeSessionMatch[1],operator.id]);
+      if (!revoked.rowCount) return json(res,404,{error:'session_not_found'});
+      return json(res,200,{ok:true,sessionId:revoked.rows[0].id});
+    }
+
     if (req.method==='POST' && url.pathname==='/v1/auth/logout') {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
