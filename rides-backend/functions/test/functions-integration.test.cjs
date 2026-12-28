@@ -80,13 +80,18 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const repeatedAdvance=await assigned.call("advanceTrip",{tripId,nextState:"arrived",requestId:arriveId});
   assert.equal(repeatedAdvance.data.repeated,true);
   await assigned.call("advanceTrip",{tripId,nextState:"started",requestId:id("start")});
+  await adminDb.collection("adminSettings").doc("main").set({
+    tariffEnabled:true,tariffVersion:"TEST-1",baseFare:10,perKm:4,perMinute:0.5,minimumFare:15
+  },{merge:true});
   await customer.call("updateCustomerLocation",{tripId,location:point(30.05,31.24)});
   await assert.rejects(customer.call("advanceTrip",{tripId,nextState:"cancelled",requestId:id("late-cancel")}));
   await assigned.call("advanceTrip",{tripId,nextState:"finished",requestId:id("finish")});
   const finished=(await adminDb.collection("trips").doc(tripId).get()).data();
   assert.equal(finished.state,"finished");
-  assert.equal(finished.fare.tariffVersion,"DEV_ONLY");
-  assert.ok(finished.fare.total>=20);
+  assert.equal(finished.fare.tariffVersion,"TEST-1");
+  assert.equal(finished.fare.status,"estimated");
+  assert.equal(finished.fare.calculationMethod,"straight_line_distance");
+  assert.ok(finished.fare.total>=15);
   assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
   await assert.rejects(customer.call("updateCustomerLocation",{tripId,location:point(30.051,31.241)}));
   await assert.rejects(assigned.call("updateCaptainLocation",{tripId,location:point(30.052,31.242)}));
