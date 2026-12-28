@@ -69,7 +69,7 @@ export const acceptTrip = onCall(async r=>{
     }
     if(t.data()?.state!=="requested"||t.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||verificationStatus!=="verified"||c.data()?.availability!=="online")
+    if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
@@ -220,7 +220,7 @@ export const offerPrice = onCall(async r => {
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(trip.data()?.state!=="requested"||trip.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||verificationStatus!=="verified"||captain.data()?.availability!=="online")
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
       throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
     if(old.exists) {
       if(old.data()?.requestId===requestId&&old.data()?.captainId===captainId) return;
