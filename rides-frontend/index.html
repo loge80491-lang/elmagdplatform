@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10213b"><title>المجد للرحلات</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10213b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="رحلات المجد"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icons/app-icon.svg"><title>المجد للرحلات</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></head>
 <body>
-<header><div class="brand">المجد <span>للرحلات</span></div><div id="identity" class="muted">خدمة الرحلات</div></header>
+<header><div class="brand">المجد <span>للرحلات</span></div><div class="header-actions"><div id="identity" class="muted">خدمة الرحلات</div><button id="installApp" type="button" class="secondary" hidden>تثبيت التطبيق</button></div></header>
 <main>
 <section id="auth" class="panel">
 <h1>ابدأ رحلتك مع المجد</h1><p class="muted">سجّل الدخول أو أنشئ حسابًا جديدًا.</p>
@@ -40,5 +40,5 @@
 <section class="panel"><h2>المتابعة المباشرة</h2><p id="liveStatus" class="muted">لا توجد رحلة نشطة.</p><div id="liveMap" aria-label="خريطة متابعة الرحلة"></div><div id="locations" class="locations"></div></section>
 </section>
 </main><footer>المجد للرحلات · لا تبدأ الرحلات الفعلية قبل اعتماد التشغيل والتعريفة.</footer>
-<script type="module" src="./app.js"></script>
+<script src="./pwa.js" defer></script><script type="module" src="./app.js"></script>
 </body></html>
