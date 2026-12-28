@@ -166,7 +166,7 @@ $("requestTrip").onclick=async()=>{
     throw new Error("معرّف طلب الرحلة مستخدم لطلب مختلف.");
    return;
   }
-  tx.set(tripRef,{customerId:user.uid,captainId:null,pickup,destination,vehicleType:selectedVehicleType,state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
+  tx.set(tripRef,{customerId:user.uid,captainId:null,pickup,pickupLat:pickup.lat,pickupLng:pickup.lng,destination,vehicleType:selectedVehicleType,state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
   tx.set(eventRef,{actorId:user.uid,from:null,to:"requested",at:serverTimestamp()});
   tx.set(locationRef,{customerId:user.uid,captainId:null,createdAt:serverTimestamp()});
  });
@@ -353,10 +353,38 @@ function subscribeCustomerOffers(t){
 function subscribeCaptainTrips(){
  if(stopAvailableTrips)stopAvailableTrips();
  if(!validPoint(captainLocation)){msg("captainStatus","يلزم تحديث موقعك قبل استقبال الطلبات.");return;}
- const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
- stopAvailableTrips=onSnapshot(q,snap=>{const el=$("availableTrips");el.replaceChildren();const nearby=snap.docs.filter(d=>validPoint(d.data().pickup)&&distanceKm(captainLocation,d.data().pickup)<=15);if(!nearby.length){el.textContent="لا توجد رحلات داخل نطاق 15 كم من موقعك الآن.";return;}
- nearby.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة قريب — قدّم سعرك للعميل</strong><p>المسافة التقريبية من موقعك: ${distanceKm(captainLocation,t.pickup).toFixed(1)} كم</p><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
- const controls=document.createElement("div");controls.className="actions";const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(d.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};controls.append(price,offer);card.append(controls);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
+ const radius=15/112, bands=16, listeners=[], bandResults=new Map();
+ const render=()=>{
+  const el=$("availableTrips"), merged=new Map();
+  bandResults.forEach(items=>items.forEach((d,id)=>merged.set(id,d)));
+  const nearby=[...merged.values()].filter(t=>validPoint(t.pickup)&&distanceKm(captainLocation,t.pickup)<=15)
+    .sort((a,b)=>(a.requestedAt?.toMillis?.()||0)-(b.requestedAt?.toMillis?.()||0));
+  el.replaceChildren();
+  if(!nearby.length){el.textContent="لا توجد رحلات متاحة داخل نطاق 15 كم من موقعك الحالي.";return;}
+  nearby.forEach(t=>{
+   const card=document.createElement("div");card.className="trip";
+   card.innerHTML=`<strong>طلب رحلة قريب — قدّم سعرك للعميل</strong><p>المسافة التقريبية من موقعك: ${distanceKm(captainLocation,t.pickup).toFixed(1)} كم</p><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
+   const controls=document.createElement("div");controls.className="actions";
+   const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");
+   const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";
+   offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(t.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};
+   controls.append(price,offer);card.append(controls);el.append(card);
+  });
+ };
+ for(let i=0;i<bands;i++){
+  const x0=-radius+(2*radius*i/bands),x1=-radius+(2*radius*(i+1)/bands);
+  const maxAbs=Math.max(Math.abs(x0),Math.abs(x1));
+  const yMax=Math.sqrt(Math.max(0,radius*radius-maxAbs*maxAbs));
+  const q=query(collection(db,"trips"),where("state","==","requested"),
+   where("pickupLat",">=",captainLocation.lat+x0),where("pickupLat","<=",captainLocation.lat+x1),
+   where("pickupLng",">=",captainLocation.lng-yMax),where("pickupLng","<=",captainLocation.lng+yMax));
+  const unsubscribe=onSnapshot(q,snap=>{
+   const items=new Map();snap.docs.forEach(d=>items.set(d.id,{id:d.id,...d.data()}));
+   bandResults.set(i,items);render();
+  },err=>{msg("captainStatus","تعذر تحميل الرحلات القريبة: "+err.message);});
+  listeners.push(unsubscribe);
+ }
+ stopAvailableTrips=()=>listeners.forEach(unsubscribe=>unsubscribe());
 }
 async function hydrateUser(u){
  user=u;if(!u){stopCaptainLocationUpdates();stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
