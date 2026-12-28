@@ -133,13 +133,16 @@ $("authForm").addEventListener("submit",async e=>{
  e.preventDefault(); const btn=e.submitter; const mode=btn?.value==="register"?"register":"login"; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
-  if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   let credential;
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
-   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   if(role==="captain"){
+    await setDoc(doc(db,"captains",u.uid),{displayName:name,role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()});
+   }else{
+    await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   }
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
