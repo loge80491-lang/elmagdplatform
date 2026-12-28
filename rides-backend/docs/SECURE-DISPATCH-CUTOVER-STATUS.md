@@ -1,61 +1,47 @@
 # Secure Dispatch Cutover Status
 
-**Status:** Security boundary tightened; dispatch service and client cutover are not complete.
-**Branch:** `experiment/firestore-direct-backend`
-**Scope:** This document records the experiment branch only. It does not authorize merge, deployment, Firebase billing changes, or production rollout.
+**Last verified:** 2026-12-28  
+**Branch:** `experiment/firestore-direct-backend`  
+**Verified head:** `85fc6a03ea8beb3f13c9b60def61b8335ca44f0c`  
+**PR:** [#10](https://github.com/loge80491-lang/elmagdplatform/pull/10) — Draft, open, unmerged.
 
-## 1. Pre-selection trip privacy
+## Current implementation status
 
-- The `trips/{tripId}` read rule now allows administrators and trip participants only.
-- A captain who has not been selected cannot read the full open trip document, including destination and customer-linked trip fields.
-- The previous nearby-trip read exception was removed from the trip document rule.
-- Hiding destination fields in the UI is not treated as a security control; Firestore access is the boundary.
+The experimental branch now contains the trusted dispatch implementation and the captain inbox client cutover. This supersedes earlier design-only statements in the historical audit/specification documents.
 
-## 2. Captain dispatch inbox boundary
+- A Firestore create trigger builds a per-captain minimal inbox item from authoritative trip/captain/location records.
+- Eligibility is checked server-side: approved, online, unblocked, fresh captain location, requested/unassigned trip, and pickup within 15 km.
+- Inbox payloads are allowlisted; they contain trip ID, captain UID, pickup coordinates, request/expiry timestamps, and optional vehicle type. They do not include destination or customer contact details.
+- Inbox reads are owner-only; client create/update/delete of inbox entries are denied.
+- A trip update trigger revokes inbox entries when the trip is assigned or closed.
+- The captain client subscribes to its own inbox rather than querying full open-trip documents.
+- Offer creation requires the captain's matching, unexpired inbox entry and rechecks current captain/trip/location eligibility.
+- The customer remains the only party that can select an offer and assign the trip. Selection fixes the offered price and closes competing pending offers.
 
-- `captainDispatchInbox/{captainUid}/items/{tripId}` is readable only by the authenticated owner of that inbox.
-- Client-side create, update, and delete operations are denied.
-- The offer-create rule now requires the captain's own matching, unexpired inbox item; a stale or fabricated client-side offer cannot pass this gate.
-- A Cloud Functions v2 Firestore create trigger now builds and writes minimal per-captain inbox entries, and an update trigger revokes them when a trip is assigned or closed. These functions are code-only and have not been deployed.
+## Automated verification
 
-## 3. Client compatibility status
+For verified head `85fc6a03ea8beb3f13c9b60def61b8335ca44f0c`, the following GitHub Actions runs completed successfully on 2026-12-28:
 
-- The previous 16-query direct subscription to the `trips` collection has been removed from the captain UI. The UI now displays an explicit temporary-unavailable state and does not attempt to read full open trip documents.
-- The UI now subscribes only to `captainDispatchInbox/{captainUid}/items`, validates the allowlisted payload and expiry, and offers a price without reading the full trip document. Until a trusted dispatcher is deployed and writes inbox entries, the inbox will remain empty.
-- Captain offer submission was changed to avoid reading the full trip document: it reads only the captain profile and that captain's own offer, then atomically increments `offersRevision` and creates the offer. Firestore rules remain responsible for validating the trip state and the atomic offer/revision relationship with `get()` / `getAfter()`.
-- The existing customer offer comparison and atomic customer selection flow, including `agreedPrice`, must be preserved.
+- `Elmagd Rides CI` — run `52287043397`.
+- `Elmagd Platform R90 preflight` — run `52287043357`.
+- `Rides backend checks` — run `52287043395`.
 
-## 4. Required trusted dispatcher
+The Rides backend job completed its TypeScript build, unit tests, Firestore Rules tests, and Functions integration tests. The integration log confirms the dispatch-trigger test passed, including the eligible-within-15-km and outside-radius negative cases. The reported emulator suite result is 21/21 passed, 0 failed.
 
-A trusted dispatcher must:
-1. Receive a newly requested trip through a trusted event or server-controlled path.
-2. Validate captain approval, online status, account blocks, and fresh location.
-3. Calculate the 15 km eligibility radius server-side (Haversine or an equivalent accurate distance calculation).
-4. Write only an allowlisted minimal payload to each eligible captain's inbox.
-5. Enforce expiry, cancellation, assignment, and offer closure without exposing destination/customer contact details before selection.
+This is emulator/CI evidence only. It does not prove physical GPS behavior, device notification delivery, or production runtime behavior.
 
-The pure dispatch eligibility, plan, and payload-contract code is now called by a trusted Cloud Functions adapter in `functions/src/index.ts`. The adapter rechecks trip/captain/location records in transactions, paginates online captains, writes only the allowlisted payload, and revokes inbox copies after assignment/closure. Emulator validation passes; deployment remains unauthorized and has not occurred.
+## Remaining verification and release gates
 
-## 5. Verification status
+1. **Two-device field test:** customer and captain devices, including request creation, inbox arrival, offer submission, customer selection, trip lifecycle, and completion.
+2. **Movement and permission tests:** captain moves outside 15 km, location permission is denied/disabled, location becomes stale, captain goes offline or is blocked, and the inbox item is revoked/cleared.
+3. **Security review:** client-reported GPS is not cryptographically trustworthy; assess spoofing/rate limits and ensure no sensitive trip data is exposed before customer selection.
+4. **TTL cleanup:** no Firestore TTL policy is configured in `firebase.json`; decide whether TTL is needed for cleanup and configure it separately. TTL is cleanup only, never the authorization control. Inbox expiry and revocation checks must continue to enforce access.
+5. **Billing/deployment decision:** Cloud Functions deployment requires a supported billing plan. No Blaze activation, paid resource, Firebase rules/functions deployment, or production rollout is authorized.
+6. **Release approval:** keep PR #10 Draft and unmerged until field tests, security review, cost decision, and explicit release approval are complete.
 
-- Emulator tests confirm direct get/list reads of open trip documents are denied to unselected captains, inbox reads are owner-only, client inbox writes are denied, and a single customer-selected offer wins atomically.
-- Unit and emulator tests cover the inclusive 15 km boundary, fresh versus stale captain locations, offer expiry, and allowlisted pre-selection fields.
-- Still required: two-device tests for captain movement, GPS permission changes, cancellation, and inbox revocation; review for GPS spoofing; and production release approval.
+## Production boundary
 
-## 6. Deployment and billing gate
-
-- No Firebase rules or functions deployment is recorded by this change.
-- No Cloud Functions deployment or Blaze activation is authorized.
-- No paid infrastructure may be provisioned without explicit approval.
-- PR #10 remains a Draft and must not be merged or published without explicit approval.
-
-## 7. Latest security-rule test update
-
-The rules test now explicitly asserts that an open-trip collection query is denied as well as a direct document read, and its stale-location test name reflects the actual privacy invariant: location freshness does not grant pre-selection access to the full trip document.
-
-## 8. Latest GitHub Actions evidence
-
-- `Rides backend checks` completed successfully for commit `28fa6632730ff44b984fe27b6461a4c6a8bef944` (run `52285524786`).
-- Node 20 build and unit tests passed 25/25; Firestore Rules and callable integration tests passed 21/21 on the Firebase Emulator.
-- The dispatch integration test confirmed that a fresh, verified, online, unblocked captain within 15 km received the inbox item. Captains outside the radius, with stale locations, pending approval, offline, or blocked received none. The item contained only the allowlisted trip ID, captain UID, pickup, and timestamps; it omitted destination and customer identity.
-- This is emulator evidence only. No Cloud Functions or Firestore rules were deployed, no Blaze billing was enabled, and physical-device behavior has not been tested.
+- No Firebase rules or functions have been deployed by this work.
+- No Firebase Blaze upgrade or paid provisioning has been performed.
+- No production branch merge, WordPress page change, or MEP change has been made.
+- The dispatcher has passed emulator integration tests, but remains unapproved for production until the field tests and release gates above pass.
