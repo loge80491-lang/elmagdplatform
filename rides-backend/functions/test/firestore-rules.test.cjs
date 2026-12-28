@@ -145,6 +145,29 @@ test("captain self-registration is pending/offline and only verified unblocked c
  await assertFails(updateDoc(doc(verified,"users",verifiedId),{availability:"online",updatedAt:serverTimestamp()}));
 });
 
+
+test("direct Firestore clients cannot advance or cancel trip lifecycle in the pilot", async()=>{
+ const customerId="lifecycle-customer", captainId="lifecycle-captain", tripId="lifecycle-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId,state:"accepted",pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
+ });
+ const customer=env.authenticatedContext(customerId).firestore();
+ const captain=env.authenticatedContext(captainId).firestore();
+ for(const nextState of ["arrived","started","finished","cancelled"]){
+  await assertFails(updateDoc(doc(captain,"trips",tripId),{state:nextState}));
+  await assertFails(updateDoc(doc(customer,"trips",tripId),{state:nextState}));
+ }
+ await assertFails(setDoc(doc(captain,"tripEvents",tripId,"events","forged-arrival"),{
+  actorId:captainId,from:"accepted",to:"arrived",at:serverTimestamp()
+ }));
+ await assertFails(setDoc(doc(customer,"tripEvents",tripId,"events","forged-cancel"),{
+  actorId:customerId,from:"accepted",to:"cancelled",at:serverTimestamp()
+ }));
+});
+
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
