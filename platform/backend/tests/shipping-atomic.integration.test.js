@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const net = require('node:net');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { Pool } = require('pg');
 const { hashPassword } = require('../src/security');
@@ -22,12 +24,15 @@ test('carrier assignment and status changes roll back when audit-event insertion
   await new Promise(resolve => probe.close(resolve));
 
   const secret = 'shipping-atomic-test-secret-0123456789';
+  const privateDocumentsDir=fs.mkdtempSync(path.join(os.tmpdir(),'elmagd-private-docs-'));
+  t.after(()=>fs.rmSync(privateDocumentsDir,{recursive:true,force:true}));
   const child = spawn(process.execPath, [path.join(__dirname, '../src/server.js')], {
     env: {
       ...process.env,
       DATABASE_URL: databaseUrl,
       JWT_SECRET: secret,
       PGSSLMODE: 'disable',
+      PRIVATE_DOCUMENTS_DIR: privateDocumentsDir,
       PORT: String(port)
     },
     stdio: 'ignore'
@@ -86,16 +91,30 @@ test('carrier assignment and status changes roll back when audit-event insertion
     });
     assert.equal(applicationResponse.status, 201);
     const application = await applicationResponse.json();
-    const pendingLogin = await request('/v1/auth/login', 'POST', null, {
-      identity: email, password
-    });
-    assert.equal(pendingLogin.status, 403);
-    assert.equal((await pendingLogin.json()).error, 'account_not_approved');
-    const approval = await request(
-      `/v1/admin/actors/${application.application.id}/approve`,
-      'POST', admin.token, {}
-    );
-    assert.equal(approval.status, 200);
+    assert.equal(application.application.verification_status,kind==='carrier'||kind==='courier'?'required':'not_required');
+    const wrongToken=await request(`/v1/partners/applications/${application.application.id}/documents`,'POST',null,{document_type:'national_id',file_name:'id.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')},{'x-application-upload-token':'0'.repeat(64)});
+    assert.equal(wrongToken.status,403);
+    const requiredDocs=kind==='carrier'?['commercial_register','tax_card','representative_id']:['national_id','driving_license','vehicle_registration'];
+    const uploaded=[];
+    for(const documentType of requiredDocs){
+      const payload={document_type:documentType,file_name:documentType+'.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')};
+      const upload=await request(`/v1/partners/applications/${application.application.id}/documents`,'POST',null,payload,{'x-application-upload-token':application.upload_token});
+      assert.equal(upload.status,201);
+      uploaded.push((await upload.json()).document);
+    }
+    const adminDocuments=await request(`/v1/admin/partner-verification/${application.application.id}/documents`,'GET',admin.token);
+    assert.equal(adminDocuments.status,200);
+    const docs=(await adminDocuments.json()).documents;
+    assert.equal(docs.length,requiredDocs.length);
+    const privateDownload=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${docs[0].id}/download`,'GET',null);
+    assert.equal(privateDownload.status,401);
+    for(const doc of uploaded){
+      const review=await request(`/v1/admin/partner-verification/${application.application.id}/documents/${doc.id}/review`,'POST',admin.token,{status:'accepted',note:'Verified in isolated integration test'});
+      assert.equal(review.status,200);
+    }
+    const approval=await request(`/v1/admin/actors/${application.application.id}/approve`,'POST',admin.token,{});
+    assert.equal(approval.status,200);
+    assert.equal((await approval.json()).actor.verification_status,'verified');
     const login = await request('/v1/auth/login', 'POST', null, {
       identity: email, password
     });
