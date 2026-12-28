@@ -115,6 +115,48 @@ async function main() {
     assert.equal(myQuoteOffers.status,200);
     assert.equal(myQuoteOffers.body.offers.length,1);
 
+    const customerRequestResponse=await fetch(base+'/v1/customer/quote-requests',{
+      method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({
+        sender:{name:'Guest Sender'},recipient:{name:'Guest Recipient'},
+        pickup:{city:'Giza'},destination:{city:'Cairo'},
+        packageDescription:'Customer quote request test',codAmount:25
+      })
+    });
+    const customerRequestBody=await customerRequestResponse.json();
+    assert.equal(customerRequestResponse.status,201);
+    assert.ok(customerRequestBody.customerAccessToken);
+    const customerRequestId=customerRequestBody.request.id;
+    const customerOffer=await request(`/v1/shipping/quote-requests/${customerRequestId}/offers`,'POST',{
+      amount:145,note:'Customer-facing quote'
+    },login.body.session.token);
+    assert.equal(customerOffer.status,201);
+    const customerOffersResponse=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/offers`,{
+      headers:{'x-customer-access-token':customerRequestBody.customerAccessToken}
+    });
+    const customerOffersBody=await customerOffersResponse.json();
+    assert.equal(customerOffersResponse.status,200);
+    assert.equal(customerOffersBody.offers.length,1);
+    assert.equal(customerOffersBody.offers[0].amount,'145.00');
+    const unauthorizedCustomerOffers=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/offers`);
+    assert.equal(unauthorizedCustomerOffers.status,401);
+    const acceptedResponse=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/accept`,{
+      method:'POST',headers:{'content-type':'application/json','x-customer-access-token':customerRequestBody.customerAccessToken},
+      body:JSON.stringify({offerId:customerOffer.body.offer.id})
+    });
+    const acceptedBody=await acceptedResponse.json();
+    assert.equal(acceptedResponse.status,201);
+    assert.equal(acceptedBody.shipment.state,'created');
+    assert.equal(acceptedBody.acceptedOffer.id,customerOffer.body.offer.id);
+    const acceptedReplay=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/accept`,{
+      method:'POST',headers:{'content-type':'application/json','x-customer-access-token':customerRequestBody.customerAccessToken},
+      body:JSON.stringify({offerId:customerOffer.body.offer.id})
+    });
+    const acceptedReplayBody=await acceptedReplay.json();
+    assert.equal(acceptedReplay.status,200);
+    assert.equal(acceptedReplayBody.replayed,true);
+    assert.equal(acceptedReplayBody.shipment.id,acceptedBody.shipment.id);
+
     const idempotencyKey=`shipment-test-${process.pid}-000001`;
     const payload={
       customerSubject:'customer-ci',customerIssuer:'ci-issuer',
@@ -212,7 +254,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, quote request listing/offers, admin partner approval/suspension audit, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
