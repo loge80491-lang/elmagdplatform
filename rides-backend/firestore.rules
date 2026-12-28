@@ -207,7 +207,28 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
         && (request.auth.uid == resource.data.customerId
           || (request.auth.uid == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
-            && request.resource.data.captainId == request.auth.uid));
+            && request.resource.data.captainId == request.auth.uid))
+        || (signedIn()
+          && exists(/databases/$(database)/documents/trips/$(tripId))
+          && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted','arrived','started']
+          && request.resource.data.customerId == resource.data.customerId
+          && request.resource.data.captainId == resource.data.captainId
+          && request.resource.data.updatedAt == request.time
+          && ((request.auth.uid == resource.data.captainId
+              && verifiedCaptain(request.auth.uid)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captain','updatedAt'])
+              && request.resource.data.captain is map
+              && request.resource.data.captain.keys().hasOnly(['lat','lng','updatedAt'])
+              && request.resource.data.captain.keys().hasAll(['lat','lng','updatedAt'])
+              && validPoint({'lat':request.resource.data.captain.lat,'lng':request.resource.data.captain.lng})
+              && request.resource.data.captain.updatedAt == request.time)
+            || (request.auth.uid == resource.data.customerId
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customer','updatedAt'])
+              && request.resource.data.customer is map
+              && request.resource.data.customer.keys().hasOnly(['lat','lng','updatedAt'])
+              && request.resource.data.customer.keys().hasAll(['lat','lng','updatedAt'])
+              && validPoint({'lat':request.resource.data.customer.lat,'lng':request.resource.data.customer.lng})
+              && request.resource.data.customer.updatedAt == request.time)));
       allow delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
