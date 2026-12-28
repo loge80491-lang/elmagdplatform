@@ -87,8 +87,9 @@ service cloud.firestore {
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
       return signedIn() && resource.data.customerId == request.auth.uid && resource.data.state == 'requested' && resource.data.captainId == null
         && request.resource.data.state == 'accepted'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId','offersStatus'])
         && request.resource.data.acceptedOfferId == captainId && request.resource.data.acceptedAt == request.time
+        && request.resource.data.offersStatus == 'closed'
         && verifiedCaptain(captainId)
         && get(offerPath).data.status == 'pending' && getAfter(offerPath).data.status == 'accepted'
         && request.resource.data.agreedPrice == get(offerPath).data.price
