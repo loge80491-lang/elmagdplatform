@@ -52,9 +52,8 @@ jobs:
           npx cap add android
           python3 - <<'PY'
           from pathlib import Path
-          import re
           gradle = Path("android/app/build.gradle").read_text()
-          if not re.search(r'applicationId\\s+["\\x27]com\\.elmagdeg\\.rides\\.staging["\\x27]', gradle):
+          if 'applicationId "com.elmagdeg.rides.staging"' not in gradle and "applicationId 'com.elmagdeg.rides.staging'" not in gradle:
               raise SystemExit("Staging applicationId verification failed.")
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
