@@ -56,6 +56,7 @@ test('OTP issuance stores only keyed hashes, invalidates the previous challenge 
   assert.equal(result.expires_in_seconds,300);
   assert.match(sent.code,/^\d{6}$/);
   assert.ok(calls.some(x=>x.sql.includes('invalidated_at=now()')));
+  assert.ok(calls.some(x=>x.sql.includes('pg_advisory_xact_lock')));
   const insert=calls.find(x=>x.sql.includes('INSERT INTO auth_verification_challenges'));
   assert.ok(insert);
   assert.notEqual(insert.params[4],sent.code);
@@ -80,4 +81,13 @@ test('OTP wrong attempts are counted and the fifth failure invalidates the chall
 test('OTP challenge configuration rejects weak pepper and invalid expiry bounds', async () => {
   await assert.rejects(issueChallenge({pool:{},purpose:'login',channel:'sms',destination:'+201000000000',pepper:'short',delivery:{send:async()=>{}}}),error=>error.status===503);
   await assert.rejects(issueChallenge({pool:{},purpose:'login',channel:'sms',destination:'+201000000000',pepper,delivery:{send:async()=>{}},ttlSeconds:30}),error=>error.status===400);
+});
+
+
+test('OTP issuance fails closed when delivery succeeds but the challenge cannot be activated', async () => {
+  const calls=[];
+  const client={query:async(sql,params)=>{calls.push({sql,params});return sql.includes('RETURNING id')?{rows:[{id:'stale-challenge'}]}:{rows:[]};},release(){}};
+  const pool={connect:async()=>client,query:async(sql,params)=>{calls.push({sql,params});if(sql.includes("SET delivery_status='sent'"))return {rowCount:0,rows:[]};return {rowCount:1,rows:[]};}};
+  await assert.rejects(issueChallenge({pool,purpose:'login',channel:'sms',destination:'+201000000000',pepper,delivery:{send:async()=>{}}}),error=>error.status===503&&error.message==='auth_challenge_delivery_failed');
+  assert.ok(calls.some(x=>x.sql.includes("delivery_status='failed', invalidated_at=now()")));
 });
