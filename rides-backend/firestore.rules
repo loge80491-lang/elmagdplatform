@@ -9,7 +9,12 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'phoneUpdatedAt'])
         && request.resource.data.diff(resource.data).affectedKeys().hasAll(['phone', 'phoneUpdatedAt'])
         && request.resource.data.phone is string
-        && request.resource.data.phone.matches('^[0-9]{10,15}
+        && request.resource.data.phone.matches('^[0-9]+$')
+        && request.resource.data.phone.size() >= 10
+        && request.resource.data.phone.size() <= 15
+        && request.resource.data.phoneUpdatedAt == request.time;
+    }
+    function verifiedOnlineCaptain() {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
@@ -27,72 +32,6 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == uid;
       allow update: if signedIn() && request.auth.uid == uid && validPhoneProfileUpdate();
       allow create, delete: if false;
-    }
-    match /trips/{tripId} {
-      allow read: if tripMember(resource.data)
-        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
-      allow create, update, delete: if false;
-    }
-    match /trips/{tripId} {
-      match /offers/{captainId} {
-        allow read: if signedIn()
-          && (get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-            || request.auth.uid == captainId);
-        allow write: if false;
-      }
-    }
-    match /trips/{tripId}/messages/{messageId} {
-      function parentTrip() {
-        return get(/databases/$(database)/documents/trips/$(tripId)).data;
-      }
-      function activeTripMember() {
-        return tripMember(parentTrip())
-          && parentTrip().state in ['accepted', 'arrived', 'started'];
-      }
-      allow read: if activeTripMember();
-      allow create: if activeTripMember()
-        && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
-        && request.resource.data.senderId == request.auth.uid
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 1000
-        && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
-    }
-    match /tripLocations/{tripId} {
-      allow read: if signedIn()
-        && exists(/databases/$(database)/documents/trips/$(tripId))
-        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
-        && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted', 'arrived', 'started'];
-      allow write: if false;
-    }
-    match /tripEvents/{tripId}/events/{eventId} {
-      allow read: if signedIn()
-        && exists(/databases/$(database)/documents/trips/$(tripId))
-        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
-      allow write: if false;
-    }
-  }
-})
-        && request.resource.data.phoneUpdatedAt == request.time;
-    }
-    function verifiedOnlineCaptain() {
-      return signedIn()
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
-    }
-    match /users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.role == 'customer'
-        && !exists(/databases/$(database)/documents/captains/$(uid))
-        && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
-      allow update, delete: if false;
-    }
-    match /captains/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;
     }
     match /trips/{tripId} {
       allow read: if tripMember(resource.data)
