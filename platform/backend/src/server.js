@@ -35,6 +35,7 @@ async function route(req,res) {
   if(method==='POST'&&path==='/v1/auth/register'&&!(await enforceRateLimit(req,res,'register',5,60*60*1000)))return;
   if(method==='POST'&&path==='/v1/partners/applications'&&!(await enforceRateLimit(req,res,'partner_application',5,60*60*1000)))return;
   if(method==='POST'&&/^\/v1\/partners\/applications\/[0-9a-f-]+\/documents$/i.test(path)&&!(await enforceRateLimit(req,res,'partner_document_upload',20,60*60*1000)))return;
+  if(method==='POST'&&/^\/v1\/partners\/applications\/[0-9a-f-]+\/upload-token$/i.test(path)&&!(await enforceRateLimit(req,res,'partner_upload_token',5,60*60*1000)))return;
   if(method==='GET'&&/^\/v1\/track\//.test(path)&&!(await enforceRateLimit(req,res,'public_tracking',60,60*1000)))return;
   const staticFiles={'/':'home.html','/admin':'admin.html','/admin-live.js':'admin-live.js','/admin-live.css':'admin-live.css','/portal':'portal.html','/portal.js':'portal.js','/portal.css':'portal.css','/track':'track.html','/track.js':'track.js','/track.css':'track.css','/shipping-app':'shipping-app/index.html','/shipping-app/':'shipping-app/index.html','/shipping-app/app.js':'shipping-app/app.js','/shipping-app/app.css':'shipping-app/app.css','/shipping-app/manifest.webmanifest':'shipping-app/manifest.webmanifest','/shipping-app/sw.js':'shipping-app/sw.js','/shipping-app/icon.svg':'shipping-app/icon.svg'};
   if(method==='GET' && staticFiles[path]){const file=pathModule.join(__dirname,'..','public',staticFiles[path]);const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml'};const data=fs.readFileSync(file);res.writeHead(200,{'content-type':types[pathModule.extname(file)]||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(data);return;}
@@ -54,6 +55,17 @@ async function route(req,res) {
     const name=clean(b.display_name), phone=clean(b.phone_e164), email=clean(b.email).toLowerCase(); if(name.length<2||(!phone&&!email)) return json(res,400,{error:'name_and_contact_required'});
     if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)return json(res,400,{error:'password_policy'});
     const ph=await hashPassword(b.password),uploadToken=crypto.randomBytes(32).toString('hex'),uploadTokenHash=crypto.createHash('sha256').update(uploadToken).digest('hex'),verificationStatus=['carrier','courier'].includes(kind)?'required':'not_required'; const c=await pool.connect(); try { await c.query('BEGIN'); const q=await c.query(`INSERT INTO actors(kind,display_name,phone_e164,email,state,password_hash,application_upload_token_hash,application_upload_token_expires_at,verification_status) VALUES($1,$2,$3,$4,'pending',$5,$6,now()+interval '48 hours',$7) RETURNING id,kind,display_name,state,verification_status`,[kind,name,phone||null,email||null,ph,uploadTokenHash,verificationStatus]); await c.query(`INSERT INTO actor_profiles(actor_id,profile) VALUES($1,$2)`,[q.rows[0].id,JSON.stringify(b.profile||{})]); await c.query('COMMIT'); return json(res,201,{application:q.rows[0],upload_token:uploadToken,message:'pending_admin_review'}); } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
+  }
+  const partnerUploadToken=path.match(/^\/v1\/partners\/applications\/([0-9a-f-]+)\/upload-token$/i);
+  if(method==='POST'&&partnerUploadToken){
+    const b=await body(req),identity=clean(b.identity).toLowerCase(),password=b.password;
+    if(!identity||typeof password!=='string')return json(res,400,{error:'identity_and_password_required'});
+    const q=await pool.query(`SELECT id,kind,state,password_hash FROM actors WHERE id=$1 AND kind IN ('carrier','courier') AND (email=$2 OR phone_e164=$2)`,[partnerUploadToken[1],identity]);
+    if(!q.rowCount||!(await verifyPassword(password,q.rows[0].password_hash)))return json(res,401,{error:'invalid_credentials'});
+    if(q.rows[0].state!=='pending')return json(res,409,{error:'application_not_pending'});
+    const token=crypto.randomBytes(32).toString('hex'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');
+    await pool.query(`UPDATE actors SET application_upload_token_hash=$2,application_upload_token_expires_at=now()+interval '48 hours',updated_at=now() WHERE id=$1 AND state='pending'`,[q.rows[0].id,tokenHash]);
+    return json(res,200,{upload_token:token,expires_in_seconds:172800});
   }
   const partnerApplicationDocuments=path.match(/^\/v1\/partners\/applications\/([0-9a-f-]+)\/documents$/i);
   if(method==='POST'&&partnerApplicationDocuments){
