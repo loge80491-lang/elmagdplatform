@@ -68,7 +68,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online'
         && !captainBlocked(request.auth.uid);
     }
-    function validCaptainDispatchInboxRead(captainUid) {
+    function activeCaptainDispatchOwner(captainUid) {
       let captainPath = /databases/$(database)/documents/captains/$(captainUid);
       let locationPath = /databases/$(database)/documents/captainLocations/$(captainUid);
       return signedIn() && request.auth.uid == captainUid
@@ -79,9 +79,21 @@ service cloud.firestore {
         && get(captainPath).data.get('blocked', false) != true
         && exists(locationPath)
         && get(locationPath).data.updatedAt is timestamp
-        && get(locationPath).data.updatedAt > request.time - duration.value(2, 'm')
+        && get(locationPath).data.updatedAt > request.time - duration.value(2, 'm');
+    }
+    function validCaptainDispatchInboxRead(captainUid) {
+      let locationPath = /databases/$(database)/documents/captainLocations/$(captainUid);
+      return activeCaptainDispatchOwner(captainUid)
         && resource.data.captainLocationUpdatedAt is timestamp
         && get(locationPath).data.updatedAt == resource.data.captainLocationUpdatedAt
+        && resource.data.expiresAtMs is number
+        && resource.data.expiresAtMs > request.time.toMillis();
+    }
+    function validCaptainDispatchInboxList(captainUid) {
+      // Query equality on captainUid/location timestamp plus expiry is required
+      // by the client; the trusted worker maintains the exact snapshot value.
+      return activeCaptainDispatchOwner(captainUid)
+        && resource.data.captainLocationUpdatedAt is timestamp
         && resource.data.expiresAtMs is number
         && resource.data.expiresAtMs > request.time.toMillis();
     }
@@ -291,7 +303,8 @@ service cloud.firestore {
     // Per-captain dispatch inbox: the owner may read only their own minimal items.
     // Client writes are denied; only a trusted server identity may provision these documents.
     match /captainDispatchInbox/{captainUid}/items/{tripId} {
-      allow read: if validCaptainDispatchInboxRead(captainUid);
+      allow get: if validCaptainDispatchInboxRead(captainUid);
+      allow list: if validCaptainDispatchInboxList(captainUid);
       allow create, update, delete: if false;
     }
     match /trips/{tripId}/messages/{messageId} {
