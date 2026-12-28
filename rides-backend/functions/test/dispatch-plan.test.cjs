@@ -52,7 +52,7 @@ test("returns no entries for assigned trips, malformed candidates, or invalid TT
   ],Number.NaN),[]);
 });
 
-test("does not create an inbox entry for a candidate beyond the exact radius",()=>{
+test("does not create an inbox entry for a candidate beyond 15km",()=>{
   const entries=buildCaptainDispatchPlan(trip,[
     {uid:"captain-edge",status:captain(30.1793,31.2357)}
   ],1_000_000,60_000,15);
