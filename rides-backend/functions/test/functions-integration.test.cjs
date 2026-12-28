@@ -140,6 +140,8 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await seedInbox(captainB,tripId);
   await captainA.call("offerPrice",{tripId,price:140,requestId:id("offer-a")});
   await captainB.call("offerPrice",{tripId,price:165,requestId:id("offer-b")});
+  assert.equal((await adminDb.collection("trips").doc(tripId).get()).data().offersRevision,2,
+    "each accepted captain offer must increment the list revision atomically");
   await assert.rejects(captainA.call("acceptTrip",{tripId,requestId:id("legacy-accept-again")}),
     e=>e.code==="functions/failed-precondition");
   await customer.call("respondToOffer",{tripId,captainId:captainB.uid,decision:"accept",requestId:id("customer-select")});
