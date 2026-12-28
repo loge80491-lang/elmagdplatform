@@ -254,6 +254,36 @@ test('carrier assignment and status changes roll back when audit-event insertion
   const assigned = await request('/v1/carrier/shipments/assign', 'POST',
     carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
   assert.equal(assigned.status, 200);
+  const quoteShipmentAssign = await request('/v1/carrier/shipments/assign','POST',carrier.session.token,{shipment_id:awardData.shipment.id,courier_id:courier.actor.id});
+  assert.equal(quoteShipmentAssign.status,200);
+  const locationUpdate = await request(`/v1/courier/shipments/${awardData.shipment.id}/location`,'POST',courier.session.token,{latitude:29.98,longitude:31.13});
+  assert.equal(locationUpdate.status,200);
+  const customerLocation = await request(`/v1/shipping/shipments/${awardData.shipment.id}/location`,'GET',customer.token);
+  assert.equal(customerLocation.status,200);
+  assert.equal((await customerLocation.json()).location.latitude,'29.9800000');
+  const carrierLocation = await request(`/v1/shipping/shipments/${awardData.shipment.id}/location`,'GET',carrier.session.token);
+  assert.equal(carrierLocation.status,200);
+  const foreignLocation = await request(`/v1/shipping/shipments/${awardData.shipment.id}/location`,'GET',secondCarrier.session.token);
+  assert.equal(foreignLocation.status,404);
+  const stopLocation = await request(`/v1/courier/shipments/${awardData.shipment.id}/location/stop`,'POST',courier.session.token,{});
+  assert.equal(stopLocation.status,200);
+  const stoppedLocation = await request(`/v1/shipping/shipments/${awardData.shipment.id}/location`,'GET',customer.token);
+  assert.equal((await stoppedLocation.json()).location,null);
+  const restartLocation = await request(`/v1/courier/shipments/${awardData.shipment.id}/location`,'POST',courier.session.token,{latitude:29.99,longitude:31.14});
+  assert.equal(restartLocation.status,200);
+  for(const state of ['picked_up','in_transit','delivered']){
+    const update=await request(`/v1/carrier/shipments/${awardData.shipment.id}/status`,'POST',courier.session.token,{state});
+    assert.equal(update.status,200,`quote shipment ${state}`);
+  }
+  const terminalLocation=await request(`/v1/shipping/shipments/${awardData.shipment.id}/location`,'GET',customer.token);
+  const terminalData=await terminalLocation.json();
+  assert.equal(terminalData.sharing_enabled,false);
+  assert.equal(terminalData.location,null);
+  const clearedCoordinates=await pool.query('SELECT latitude,longitude,sharing_enabled FROM shipping_delivery_locations WHERE shipment_id=$1',[awardData.shipment.id]);
+  assert.equal(clearedCoordinates.rows[0].latitude,null);
+  assert.equal(clearedCoordinates.rows[0].longitude,null);
+  assert.equal(clearedCoordinates.rows[0].sharing_enabled,false);
+
   const companyAfterAssign = await request('/v1/carrier/shipments/mine', 'GET', carrier.session.token);
   const assignedRecord = (await companyAfterAssign.json()).shipments.find(x => x.id === shipment.id);
   assert.equal(assignedRecord.courier_name, courier.actor.display_name);
