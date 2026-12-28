@@ -30,6 +30,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
   await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
   await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
+  await customer.call("saveContactPhone",{phone:"201000000001"});
+  await captainA.call("saveContactPhone",{phone:"201000000002"});
+  await captainB.call("saveContactPhone",{phone:"201000000003"});
 
   const tripId=id("trip");
   const pickup=point(30.0444,31.2357), destination=point(30.0626,31.2497);
@@ -58,6 +61,11 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal(acceptedLocations.customerId,customer.uid);
   assert.equal(acceptedLocations.captainId,assigned.uid,"captain assignment must be committed with trip acceptance");
   await assigned.call("acceptTrip",{tripId,requestId:assigned===captainA?acceptAId:acceptBId});
+  const customerContacts=await customer.call("getTripContacts",{tripId});
+  assert.equal(customerContacts.data.captain.phone,assigned===captainA?"201000000002":"201000000003");
+  const captainContacts=await assigned.call("getTripContacts",{tripId});
+  assert.equal(captainContacts.data.customer.phone,"201000000001");
+  await assert.rejects(other.call("getTripContacts",{tripId}));
 
   await customer.call("updateCustomerLocation",{tripId,location:point(30.045,31.236)});
   await assigned.call("updateCaptainLocation",{tripId,location:point(30.046,31.237)});
