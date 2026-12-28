@@ -18,7 +18,7 @@ test('shipping PWA manifest is Arabic RTL and scoped to the shipping app',()=>{
   assert.match(html,/lang="ar" dir="rtl"/);assert.match(html,/rel="manifest"/);
 });
 test('shipping app supports carrier and courier workflows only',()=>{
-  assert.match(app,/\['carrier','courier'\]/);assert.match(app,/\/v1\/carrier\/shipments/);assert.match(app,/\/v1\/courier\/shipments\/mine/);assert.match(app,/\/v1\/courier\/orders\/mine/);assert.match(app,/\/v1\/marketplace\/orders\//);assert.match(app,/\/v1\/carrier\/shipments\/assign/);assert.match(app,/Idempotency-Key/);
+  assert.match(app,/\['carrier','courier'\]/);assert.match(app,/\/v1\/carrier\/shipments/);assert.match(app,/\/v1\/courier\/shipments\/mine/);assert.match(app,/\/v1\/courier\/orders\/mine/);assert.match(app,/\/v1\/marketplace\/orders\//);assert.match(app,/\/v1\/carrier\/shipments\/assign/);assert.match(app,/\/v1\/carrier\/couriers\/eligible/);assert.match(app,/couriersByShipment/);assert.match(app,/Idempotency-Key/);
 });
 test('pending partner accounts are kept out of the active workspace until approved',()=>{
   assert.match(app,/d\.actor\?\.state!==\x27approved\x27/);
