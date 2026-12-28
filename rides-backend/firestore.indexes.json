@@ -41,6 +41,24 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "trips",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "state",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pickupLat",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pickupLng",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
