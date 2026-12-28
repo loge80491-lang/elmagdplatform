@@ -10,6 +10,7 @@ const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_lo
 const disputeMigration=fs.readFileSync(path.join(root,'016_shipping_disputes.sql'),'utf8');
 const settlementMigration=fs.readFileSync(path.join(root,'017_shipping_settlements.sql'),'utf8');
 const verificationMigration=fs.readFileSync(path.join(root,'018_partner_document_verification.sql'),'utf8');
+const quoteExpiryMigration=fs.readFileSync(path.join(root,'019_shipping_quote_expiry.sql'),'utf8');
 
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
@@ -96,4 +97,14 @@ test('shipping partner verification uses private storage, scoped admin review an
   assert.ok(admin.includes('data-verification-review'));
   assert.ok(admin.includes('data-verification-download'));
   assert.ok(adminHtml.includes('id="partnerVerification"'));
+});
+
+test('shipping quote requests expire after 24 hours and close late offers',()=>{
+  assert.ok(server.includes('expireShippingQuoteRequests'));
+  assert.ok(server.includes('shipping.quote_expired'));
+  assert.ok(server.includes('shipping_quote_request_expired'));
+  assert.ok(server.includes('expires_at>now()'));
+  assert.ok(quoteExpiryMigration.includes("interval '24 hours'"));
+  assert.ok(runner.includes('019_shipping_quote_expiry.sql'));
+  assert.ok(admin.includes("['expires_at','ينتهي في']"));
 });
