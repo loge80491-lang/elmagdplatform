@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, Timestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
@@ -277,7 +277,7 @@ function beginTripGpsSharing(tripId,shareButton){
   gpsWritePending=true;lastGpsAt=now;
   try{
    await setDoc(doc(db,"tripLocations",tripId,"positions",user.uid),{
-    actorId:user.uid,lat,lng,accuracy,updatedAt:serverTimestamp()
+    actorId:user.uid,lat,lng,accuracy,updatedAt:serverTimestamp(),expiresAt:Timestamp.fromDate(new Date(Date.now()+24*60*60*1000))
    },{merge:true});
    msg("liveStatus","مشاركة موقعك المباشر مفعّلة للطرف الآخر في الرحلة.");
   }catch(e){
