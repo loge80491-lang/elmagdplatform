@@ -158,8 +158,8 @@ service cloud.firestore {
     match /trips/{tripId} {
       match /offers/{captainId} {
         allow read: if signedIn()
-          && (get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-            || request.auth.uid == captainId);
+          && (request.auth.uid == captainId
+            || get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid);
         allow create: if validOfferCreate(tripId, captainId);
         allow update: if validOfferResponse(tripId, captainId);
         allow delete: if false;
