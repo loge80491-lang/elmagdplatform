@@ -192,9 +192,9 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  });
  const captainDb=env.authenticatedContext(captainId).firestore();
  const offerRef=doc(captainDb,"trips",tripId,"offers",captainId);
- await assertSucceeds(setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
+ await assertSucceedsNamed("captain creates valid offer",()=>setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
  const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
- await assertSucceeds(runTransaction(customerDb,async tx=>{
+ await assertSucceedsNamed("customer accepts selected offer",()=>runTransaction(customerDb,async tx=>{
   await tx.get(tripRef); await tx.get(customerOffer);
   tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
   tx.update(customerOffer,{status:"accepted",respondedAt:serverTimestamp()});
@@ -208,7 +208,7 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  rejectBatch.set(doc(customerDb,"tripEvents",tripId,"events","offer_other-offer-captain_reject"),{
   actorId:customerId,captainId:"other-offer-captain",from:"offer_pending",to:"offer_rejected",at:serverTimestamp()
  });
- await assertSucceeds(rejectBatch.commit());
+ await assertSucceedsNamed("customer rejects competing offer after acceptance",()=>rejectBatch.commit());
  assert.equal((await getDoc(otherOfferRef)).data().status,"rejected");
  const blockedCustomerDb=env.authenticatedContext("blocked-offer-customer").firestore();
  await assertFails(runTransaction(blockedCustomerDb,async tx=>{
