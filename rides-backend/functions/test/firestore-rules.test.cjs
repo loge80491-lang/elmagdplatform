@@ -252,6 +252,9 @@ test("live GPS is opt-in data restricted to active-trip participants and own ide
  await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-past-expiry"),{...point(customerId,30,31),expiresAt:Timestamp.fromDate(new Date(Date.now()-60*1000))}));
  await assertSucceeds(getDoc(customerPos));
  await assertSucceeds(getDoc(captainPos));
+ // Each active-trip participant can read the other participant's exact position document.
+ await assertSucceeds(getDoc(foreignPos));
+ await assertSucceeds(getDoc(doc(captain,"tripLocations",tripId,"positions",customerId)));
  // An expired location must be unreadable even if TTL cleanup has not deleted it.
  await assertFails(getDoc(expiredPosRef));
  await assertFails(getDoc(doc(captain,"tripLocations",tripId,"positions","expired-gps-user")));
