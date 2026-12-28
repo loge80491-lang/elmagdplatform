@@ -58,3 +58,24 @@ test("does not create an inbox entry for a candidate beyond 15km",()=>{
   ],1_000_000,60_000,15);
   assert.deepEqual(entries,[]);
 });
+
+test("ranks by distance and limits invitations to the nearest twenty captains",()=>{
+  const candidates=Array.from({length:25},(_,i)=>({
+    uid:"captain-"+String(i).padStart(2,"0"),
+    status:captain(30.0444+(i/6371)*(180/Math.PI),31.2357),
+    serviceZoneIds:["zone-a"]
+  })).reverse();
+  const entries=buildCaptainDispatchPlan({...trip,eligibleZoneIds:["zone-a"]},candidates,1_000_000,60_000,15,20);
+  assert.equal(entries.length,20);
+  assert.deepEqual(entries.map(x=>x.captainUid),Array.from({length:20},(_,i)=>"captain-"+String(i).padStart(2,"0")));
+  assert.ok(entries.every(x=>typeof x.distanceKm==="number"&&x.distanceKm<=15));
+});
+
+test("zone membership is a required prefilter when trip zones are supplied",()=>{
+  const entries=buildCaptainDispatchPlan({...trip,eligibleZoneIds:["zone-a","zone-b"]},[
+    {uid:"captain-valid",status:captain(),serviceZoneIds:["zone-b"]},
+    {uid:"captain-wrong-zone",status:captain(),serviceZoneIds:["zone-c"]},
+    {uid:"captain-no-zones",status:captain()}
+  ],1_000_000);
+  assert.deepEqual(entries.map(x=>x.captainUid),["captain-valid"]);
+});
