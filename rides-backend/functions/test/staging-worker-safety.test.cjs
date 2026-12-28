@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const worker = path.resolve(__dirname, "../scripts/staging-dispatch-worker.mjs");
-const validTestId = "elmagd-rides-staging-abcd";
+const validTestId = "elmaged-staging-30153";
 
 function runWorker(projectId, envProjectId = projectId) {
   const env = { ...process.env };
