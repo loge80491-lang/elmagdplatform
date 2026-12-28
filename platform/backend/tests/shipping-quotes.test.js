@@ -9,6 +9,7 @@ const migration=fs.readFileSync(path.join(root,'014_shipping_quote_competition.s
 const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_location.sql'),'utf8');
 const disputeMigration=fs.readFileSync(path.join(root,'016_shipping_disputes.sql'),'utf8');
 const settlementMigration=fs.readFileSync(path.join(root,'017_shipping_settlements.sql'),'utf8');
+const verificationMigration=fs.readFileSync(path.join(root,'018_partner_document_verification.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
@@ -81,4 +82,17 @@ test('manual shipping settlements are ledger-backed, append-only audited and exp
   assert.ok(admin.includes('data-prepare-settlement'));
   assert.ok(admin.includes('data-pay-settlement'));
   assert.ok(adminHtml.includes('id="shippingSettlements"'));
+});
+test('shipping partner verification uses private storage, scoped admin review and mandatory documents before approval',()=>{
+  assert.ok(server.includes('PRIVATE_DOCUMENTS_DIR'));
+  assert.ok(server.includes('application_upload_token_required'));
+  assert.ok(server.includes('required_verification_documents_not_accepted'));
+  assert.ok(server.includes('partner_verification_documents'));
+  assert.ok(server.includes('partner_verification_events'));
+  assert.ok(verificationMigration.includes('partner_verification_events_immutable'));
+  assert.ok(runner.includes('018_partner_document_verification.sql'));
+  assert.ok(admin.includes('partnerVerification'));
+  assert.ok(admin.includes('data-verification-review'));
+  assert.ok(admin.includes('data-verification-download'));
+  assert.ok(adminHtml.includes('id="partnerVerification"'));
 });
