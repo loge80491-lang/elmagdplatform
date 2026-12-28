@@ -1,0 +1,65 @@
+name: Deploy Elmagd Rides Backend (Staging)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elmagd-rides-staging-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Deploy rules and Functions to isolated Firebase staging
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_STAGING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify staging-only credentials
+        run: |
+          test -n "$FIREBASE_STAGING_SERVICE_ACCOUNT" || {
+            echo "::error::Missing FIREBASE_STAGING_SERVICE_ACCOUNT repository secret. No deployment was attempted."
+            exit 1
+          }
+          node --input-type=module <<'NODE'
+          const raw = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT;
+          let account;
+          try { account = JSON.parse(raw); } catch { throw new Error("Staging service account secret is not valid JSON."); }
+          if (account.project_id !== "elmaged-staging-30153") {
+            throw new Error("Refusing deployment: service account project_id is not elmaged-staging-30153.");
+          }
+          NODE
+
+      - name: Configure temporary Firebase credentials
+        run: |
+          umask 077
+          printf '%s' "$FIREBASE_STAGING_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-staging-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-staging-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Install backend dependencies
+        working-directory: rides-backend/functions
+        run: npm install --no-audit --no-fund
+
+      - name: Build Cloud Functions
+        working-directory: rides-backend/functions
+        run: npm run build
+
+      - name: Verify Firebase target and deploy only staging rules and Functions
+        working-directory: rides-backend
+        run: |
+          node -e 'const a=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(a.project_id!=="elmaged-staging-30153") process.exit(1)'
+          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project elmaged-staging-30153 --non-interactive
+
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-staging-service-account.json"
