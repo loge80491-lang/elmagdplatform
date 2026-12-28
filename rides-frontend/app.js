@@ -132,7 +132,7 @@ function startLocationTracking(){
    if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
    const location=point(pos.coords.latitude,pos.coords.longitude);
    try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:trackingTripId,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
-  },e=>{if(watchTripId===trackingTripId){watchId=null;watchTripId=null;}msg("liveStatus","تعذر الحصول على الموقع: "+e.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
+  },e=>{if(watchTripId===trackingTripId){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;}msg("liveStatus","تعذر الحصول على الموقع: "+e.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
  }
 }
 function subscribeCaptainTrips(){
