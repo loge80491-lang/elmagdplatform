@@ -73,6 +73,7 @@ function renderTrip(){
  if(!customer&&t.state==="accepted")addAction(el,"وصلت لموقع العميل","arrived");
  if(!customer&&t.state==="arrived")addAction(el,"بدء الرحلة","started");
  if(!customer&&t.state==="started")addAction(el,"إنهاء الرحلة","finished");
+ if(customer&&t.state==="requested")subscribeCustomerOffers(t);else if(stopOffers){stopOffers();stopOffers=null;}
  renderTripChat(el,t);
  startLocationTracking();
 }
