@@ -118,6 +118,20 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
   }));
 });
+test("Firestore rules prevent blocked customers from creating trips", async()=>{
+ const customerId="blocked-trip-customer", tripId="blocked-customer-trip-001";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(doc(ctx.firestore(),"users",customerId),{role:"customer",blocked:true});
+ });
+ const db=env.authenticatedContext(customerId).firestore();
+ const pickup={lat:30.0444,lng:31.2357},destination={lat:30.0626,lng:31.2497};
+ await assertFails(runTransaction(db,async tx=>{
+  const ref=doc(db,"trips",tripId); await tx.get(ref);
+  tx.set(ref,{customerId,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+  tx.set(doc(db,"tripEvents",tripId,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
+  tx.set(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:serverTimestamp()});
+ }));
+});
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
