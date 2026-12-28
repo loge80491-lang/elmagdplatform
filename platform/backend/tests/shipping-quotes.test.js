@@ -29,6 +29,6 @@ test('migration and customer/carrier portal actions are wired',()=>{
   assert.match(runner,/014_shipping_quote_competition\.sql/);
   assert.match(portal,/shipping-quote-request/);
   assert.match(portal,/shipping-offer/);
-  assert.match(portal,/shipping-quote-requests\/mine/);
+  assert.match(portal,/shipping\/quote-requests\/mine/);
   assert.match(portal,/shipping-offer-accept/);
 });
