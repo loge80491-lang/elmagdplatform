@@ -93,7 +93,8 @@ service cloud.firestore {
       return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'customer'
         && request.resource.data.keys().hasAll(['customerId','captainId','pickup','destination','state','requestedAt'])
-        && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','state','requestedAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','vehicleType','state','requestedAt'])
+        && (!('vehicleType' in request.resource.data) || request.resource.data.vehicleType in ['car','motorcycle','large_car'])
         && request.resource.data.customerId == request.auth.uid
         && request.resource.data.captainId == null
         && request.resource.data.state == 'requested'
