@@ -92,12 +92,15 @@ test('carrier assignment and status changes roll back when audit-event insertion
     assert.equal(applicationResponse.status, 201);
     const application = await applicationResponse.json();
     assert.equal(application.application.verification_status,kind==='carrier'||kind==='courier'?'required':'not_required');
+    const initialUploadToken=application.upload_token;
     const failedTokenRecovery=await request(`/v1/partners/applications/${application.application.id}/upload-token`,'POST',null,{identity:email,password:'incorrect-password'});
     assert.equal(failedTokenRecovery.status,401);
     const tokenRecovery=await request(`/v1/partners/applications/${application.application.id}/upload-token`,'POST',null,{identity:email,password});
     assert.equal(tokenRecovery.status,200);
     const recoveredToken=await tokenRecovery.json();
     assert.equal(recoveredToken.kind,kind);
+    const revokedUploadToken=await request(`/v1/partners/applications/${application.application.id}/documents`,'POST',null,{document_type:'national_id',file_name:'old.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')},{'x-application-upload-token':initialUploadToken});
+    assert.equal(revokedUploadToken.status,403);
     application.upload_token=recoveredToken.upload_token;
     const wrongToken=await request(`/v1/partners/applications/${application.application.id}/documents`,'POST',null,{document_type:'national_id',file_name:'id.pdf',file_base64:Buffer.from('%PDF-1.4\\nprivate test document\\n%%EOF').toString('base64')},{'x-application-upload-token':'0'.repeat(64)});
     assert.equal(wrongToken.status,403);
