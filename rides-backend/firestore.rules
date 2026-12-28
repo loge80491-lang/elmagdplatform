@@ -169,11 +169,14 @@ service cloud.firestore {
         && (latDelta * latDelta + lngDelta * lngDelta) <= 0.01794;
     }
     function validNearbyTrip(d) {
+      let captainPath = /databases/$(database)/documents/captains/$(request.auth.uid);
       let locationPath = /databases/$(database)/documents/captainLocations/$(request.auth.uid);
-      return signedIn() && verifiedOnlineCaptain() && !captainBlocked(request.auth.uid)
+      // Guard role/location lookups so ordinary customers evaluating the read rule
+      // do not trigger missing-document evaluation errors in the nearby-captain branch.
+      return signedIn() && exists(captainPath) && exists(locationPath)
+        && verifiedOnlineCaptain() && !captainBlocked(request.auth.uid)
         && d.get('state', '') == 'requested' && d.get('captainId', 'missing') == null
         && d.get('pickupLat', null) is number && d.get('pickupLng', null) is number
-        && exists(locationPath)
         && captainLocationWithinRadius(d, locationPath);
     }
     function validPoint(p) {
