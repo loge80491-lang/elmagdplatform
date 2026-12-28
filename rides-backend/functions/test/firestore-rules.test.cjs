@@ -319,3 +319,54 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  const intruder=env.authenticatedContext("offer-intruder").firestore();
  await assertFails(updateDoc(doc(intruder,"trips",tripId),{captainId:"offer-intruder",state:"accepted",acceptedAt:serverTimestamp()}));
 });
+
+
+test("customer offer selection closes every competing offer atomically and only one concurrent winner can be accepted", async()=>{
+ const customerId="offers-close-customer", captainA="offers-close-a", captainB="offers-close-b", tripId="offers-close-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  for(const id of [captainA,captainB]) await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"offers",captainA),{captainId:captainA,captainName:"A",price:120,status:"pending",requestId:"close-offer-a",createdAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"offers",captainB),{captainId:captainB,captainName:"B",price:135,status:"pending",requestId:"close-offer-b",createdAt:new Date()});
+ });
+ const db=env.authenticatedContext(customerId).firestore();
+ async function choose(winner){
+  return runTransaction(db,async tx=>{
+   const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+winner+"_accept");
+   const offersQuery=query(collection(db,"trips",tripId,"offers"));
+   const [trip,event,offers]=await Promise.all([tx.get(tripRef),tx.get(eventRef),tx.get(offersQuery)]);
+   if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("trip already assigned");
+   if(event.exists())throw new Error("duplicate selection");
+   const winnerOffer=offers.docs.find(x=>x.id===winner);
+   if(!winnerOffer||winnerOffer.data().status!=="pending")throw new Error("offer unavailable");
+   const price=winnerOffer.data().price;
+   tx.update(tripRef,{captainId:winner,state:"accepted",agreedPrice:price,acceptedAt:serverTimestamp(),acceptedOfferId:winner,offersStatus:"closed"});
+   for(const offer of offers.docs) tx.update(offer.ref,{status:offer.id===winner?"accepted":"closed",respondedAt:serverTimestamp()});
+   tx.set(eventRef,{actorId:customerId,captainId:winner,price,from:"requested",to:"accepted",at:serverTimestamp()});
+   tx.set(doc(db,"tripLocations",tripId),{customerId,captainId:winner,updatedAt:serverTimestamp()},{merge:true});
+  });
+ }
+ const results=await Promise.allSettled([choose(captainA),choose(captainB)]);
+ assert.equal(results.filter(x=>x.status==="fulfilled").length,1);
+ assert.equal(results.filter(x=>x.status==="rejected").length,1);
+ const trip=(await getDoc(doc(db,"trips",tripId))).data();
+ assert.equal(trip.state,"accepted");assert.equal(trip.offersStatus,"closed");
+ assert.ok([captainA,captainB].includes(trip.captainId));
+ const offers=await getDocs(collection(db,"trips",tripId,"offers"));
+ assert.equal(offers.size,2);
+ for(const offer of offers.docs) assert.equal(offer.data().status,offer.id===trip.captainId?"accepted":"closed");
+});
+
+test("verified captain can save only their own valid location for nearby-trip filtering", async()=>{
+ const captainId="nearby-location-captain";
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"offline"});});
+ const db=env.authenticatedContext(captainId).firestore(),ref=doc(db,"captainLocations",captainId);
+ await assertSucceeds(setDoc(ref,{captainId,lat:30.0444,lng:31.2357,updatedAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(ref,{lat:30.05,lng:31.24,updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(db,"captainLocations","someone-else"),{captainId:"someone-else",lat:30,lng:31,updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{lat:91,updatedAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(env.authenticatedContext("nearby-location-stranger").firestore(),"captainLocations",captainId)));
+});
