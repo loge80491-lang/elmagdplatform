@@ -10,7 +10,7 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 
 ## Not migrated / remains unavailable
 - `advanceTrip`: arrived / started / finished / cancelled; requires a separately tested atomic state machine and event audit. Fare finalization cannot be trusted to client code.
-- Live GPS uses `tripLocations/{tripId}/positions/{uid}` directly. Each participant opts in and grants browser permission. The latest point includes `expiresAt`, set to approximately 24 hours after the write; Firestore TTL can remove expired documents after the configured TTL policy is enabled. Rules require a future expiry no more than 25 hours ahead, and restrict reads to trip participants while active.
+- Live GPS uses `tripLocations/{tripId}/positions/{uid}` directly. Each participant opts in and grants browser permission. The latest point includes `expiresAt`, set to approximately 24 hours after the write; Firestore TTL can remove expired documents after the configured TTL policy is enabled. Rules require an expiry timestamp later than the server request time, and restrict reads to trip participants while active. The client proposes a 24-hour retention window; TTL policy is the actual cleanup mechanism.
 - `getTripContacts`: cross-account phone disclosure remains disabled; internal trip chat remains available. The UI now explains this instead of making a failing callable request.
 - Lifecycle buttons use atomic Firestore transactions with matching immutable state events. GPS updates are opt-in and participant-scoped. Each update refreshes a 24-hour expiry timestamp; TTL deletion is asynchronous and must be enabled for the `expiresAt` field in Firestore. Cross-account phone disclosure remains held back.
 - `adminConfirmWalletTopUp`: intentionally disabled; no wallet writes or real-money flows.
@@ -26,7 +26,7 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 7. Direct unpaired state writes, forged events, out-of-sequence transitions, stranger transitions, and fare changes are denied by Emulator tests.
 8. Existing create-trip, accept-trip, offer-create, offer-accept/reject, admin and wallet-denial tests still pass.
 9. Concurrent captain acceptance must result in exactly one accepted captain.
-10. Live GPS writes are allowed only for the signed-in trip participant's own position document and only while the trip is active; strangers, spoofed IDs, invalid coordinates, missing expiry and expiry beyond the allowed 25-hour window are denied.
+10. Live GPS writes are allowed only for the signed-in trip participant's own position document and only while the trip is active; strangers, spoofed IDs, invalid coordinates, missing expiry and an expiry timestamp in the past are denied.
 
 ## GPS privacy note
 The browser requests location permission only after the participant presses the explicit sharing button. Location records are stored as the latest position per participant, not a continuous route history. Every GPS update refreshes `expiresAt` to 24 hours ahead. Configure Firestore TTL on the `expiresAt` field in the `tripLocations/{tripId}/positions` collection group before enabling production use. TTL deletion is asynchronous and may take additional time after expiry; Firestore rules independently deny access as soon as the trip becomes terminal. Existing position documents written before this change do not have `expiresAt` and require a one-time cleanup or backfill.
