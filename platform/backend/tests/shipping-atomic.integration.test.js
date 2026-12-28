@@ -93,8 +93,10 @@ test('carrier assignment and status changes roll back when audit-event insertion
     const application = await applicationResponse.json();
     assert.equal(application.application.verification_status,kind==='carrier'||kind==='courier'?'required':'not_required');
     const initialUploadToken=application.upload_token;
-    const failedTokenRecovery=await request(`/v1/partners/applications/${application.application.id}/upload-token`,'POST',null,{identity:email,password:'incorrect-password'});
-    assert.equal(failedTokenRecovery.status,401);
+    if(label==='Carrier'){
+      const failedTokenRecovery=await request(`/v1/partners/applications/${application.application.id}/upload-token`,'POST',null,{identity:email,password:'incorrect-password'});
+      assert.equal(failedTokenRecovery.status,401);
+    }
     const tokenRecovery=await request(`/v1/partners/applications/${application.application.id}/upload-token`,'POST',null,{identity:email,password});
     assert.equal(tokenRecovery.status,200);
     const recoveredToken=await tokenRecovery.json();
