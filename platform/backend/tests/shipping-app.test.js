@@ -49,6 +49,8 @@ test('courier dispatch profile controls are available and wired to the API',()=>
   assert.match(app,/watchPosition/);
   assert.match(app,/location\/stop/);
   assert.match(app,/data-view-location/);
+  assert.match(app,/data-shipping-dispute/);
+  assert.match(app,/v1\/shipping\/shipments\//);
   assert.match(app,/\/v1\/shipping\/quote-requests\//);
 
   assert.match(server,/\/v1\/carrier\/couriers\/eligible/);
