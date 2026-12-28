@@ -132,7 +132,11 @@ $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.pre
 
 // Run authentication directly from each button click. This avoids relying on WebView form submitter behavior.
 async function handleAuth(mode,btn){
+ if(registrationInProgress)return;
  if(!$("authForm").reportValidity())return;
+ registrationInProgress=true;
+ const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
+ authButtons.forEach(button=>setBusy(button,true));
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
@@ -157,7 +161,11 @@ async function handleAuth(mode,btn){
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
   const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
   msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
- }finally{registrationInProgress=false;setBusy(btn,false);requestedAuthMode="login";}
+ }finally{
+  registrationInProgress=false;
+  authButtons.forEach(button=>setBusy(button,false));
+  requestedAuthMode="login";
+ }
 }
 document.querySelectorAll('#authForm button[type="submit"]').forEach(button=>button.addEventListener("click",e=>{e.preventDefault();handleAuth(button.value==="register"?"register":"login",button);}));
 $("authForm").addEventListener("submit",e=>{e.preventDefault();handleAuth("login",document.querySelector('#authForm button[value="login"]'));});
