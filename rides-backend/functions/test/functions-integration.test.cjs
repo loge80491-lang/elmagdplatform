@@ -83,6 +83,19 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(assigned.call("updateCaptainLocation",{tripId,location:point(30.052,31.242)}));
   assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
 
+  const offerTrip=id("offer-trip");
+  await customer.call("createTrip",{pickup,destination,requestId:offerTrip});
+  await captainA.call("offerPrice",{tripId:offerTrip,price:150,requestId:id("offer-a")});
+  await captainB.call("offerPrice",{tripId:offerTrip,price:175.5,requestId:id("offer-b")});
+  const offerA=(await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data();
+  assert.equal(offerA.price,150);assert.equal(offerA.status,"pending");
+  await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
+  await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
+  const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
+  assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
+  assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainB.uid).get()).data().status,"accepted");
+  assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data().status,"rejected");
+
   const cancelId=id("cancel-trip");
   await customer.call("createTrip",{pickup,destination,requestId:cancelId});
   await customer.call("advanceTrip",{tripId:cancelId,nextState:"cancelled",requestId:id("cancel")});
