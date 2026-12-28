@@ -1,0 +1,6 @@
+# Local-only staging artifacts and credentials
+.staging/
+.firebaserc.local
+functions/.env.staging
+functions/service-account*.json
+functions/*.log
