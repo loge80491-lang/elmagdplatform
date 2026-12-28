@@ -69,3 +69,11 @@
 - Location is opt-in, shipment-scoped, time-limited and absent from public tracking.
 - Settlement records are auditable and do not claim money moved without an externally supplied reference.
 - CI and disposable PostgreSQL tests must pass without touching Smart Transport or MEP.
+
+
+## OTP implementation progress (2026-12-28)
+- Added `src/auth-challenges.js` with provider-injected challenge issuance and verification primitives. It generates six-digit codes with a cryptographic RNG, stores keyed HMAC digests only, invalidates prior active challenges for the same purpose/channel/destination, bounds expiry to 60–600 seconds, and verifies under a row lock with single-use consumption and a five-attempt limit.
+- Delivery is fail-closed: issuance refuses to run unless an explicit delivery adapter and a 32-character `AUTH_CHALLENGE_PEPPER`-equivalent secret are supplied. Delivery failures invalidate the challenge. No default SMS/email service, fixed OTP, debug bypass, or plaintext logging was added.
+- Added unit tests for digest handling, missing provider rejection, request validation, malformed-code rejection and atomic single-use verification.
+- Important boundary: this is a tested service foundation only; it is not yet wired into `/v1/auth/login`, registration, password recovery or the PWA. Existing password login remains unchanged. No OTP channel is active and no message is sent by the application today.
+- Next: connect the service to explicit OTP endpoints and a selected provider only after the provider contract/configuration is approved; then add account recovery and session/device revocation workflows. Verify the full suite on the updated branch before claiming CI success.
