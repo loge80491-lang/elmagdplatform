@@ -38,7 +38,7 @@ export function buildMinimalDispatchPayload(
   if (!isNonEmptyString(trip.tripId) || !isNonEmptyString(captainUid)) {
     throw new TypeError("Trip ID and captain UID are required");
   }
-  if (trip.state !== "requested" || (trip.captainId && trip.captainId.length > 0)) {
+  if (trip.state !== "requested" || (trip.captainId !== undefined && trip.captainId !== null)) {
     throw new Error("Only unassigned requested trips can be dispatched");
   }
   if (!isValidGeoPoint(trip.pickup)) {
