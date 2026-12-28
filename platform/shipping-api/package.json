@@ -1,0 +1,14 @@
+{
+  "name": "elmagd-shipping-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated Elmagd Shipping API runtime",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "node --check src/server.js && node --check tests/schema-isolation.test.cjs",
+    "test:schema": "node tests/schema-isolation.test.cjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "pg": "^8.13.1" }
+}
