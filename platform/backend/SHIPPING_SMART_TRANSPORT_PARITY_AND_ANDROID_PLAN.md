@@ -13,7 +13,7 @@
 | Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |
 | Shipment lifecycle | Shipment creation, assignment and status/event writes are transactional; failures roll back the state update. |
 | Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; carrier UI lists eligible couriers per shipment. |
-| Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. |
+| Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. Requests expire after 24 hours; late offers/acceptance are rejected and outstanding offers are closed. |
 | Tracking | Random 128-bit tracking code, public lookup rate limit and no-store response; private location is not exposed through public tracking. |
 | Live location | Courier explicitly starts browser location sharing for an assigned active shipment; customer/awarding customer and assigned carrier can view it; courier can stop; stale coordinates are cleared after two minutes and terminal states clear them. |
 | Disputes | Customer/carrier/courier can open a shipment dispute if they are linked to that shipment. Admin can move it to review, resolve or reject it. Dispute history is append-only. |
@@ -23,8 +23,8 @@
 | PWA | Arabic RTL shipping PWA for carrier and courier workflows; customer portal exposes quote acceptance, tracking/location view and dispute entry. Static shell only is cached; private API data and bearer tokens are not persisted by the service worker. |
 
 ## Database and verification scope
-- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `018`.
-- Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql` and `018_partner_document_verification.sql` add dispute, settlement and private partner verification records.
+- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `019`.
+- Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql`, `018_partner_document_verification.sql` and `019_shipping_quote_expiry.sql` add dispute, settlement, private partner verification and quote expiry records.
 - Integration tests cover role ownership, quote competition, consent-based location, dispute review/resolution, settlement preparation and external payment-reference recording.
 - CI must pass syntax checks, all migrations on a disposable PostgreSQL database, unit/contract tests, integration tests and migration-plan output before the branch is considered verified.
 - Passing CI does not mean a live database has been migrated or a real payment has been made.
