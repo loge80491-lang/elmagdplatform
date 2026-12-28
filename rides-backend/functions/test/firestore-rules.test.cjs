@@ -441,3 +441,23 @@ test("verified captain can save only their own valid location for nearby-trip fi
  await assertFails(updateDoc(ref,{lat:91,updatedAt:serverTimestamp()}));
  await assertFails(getDoc(doc(env.authenticatedContext("nearby-location-stranger").firestore(),"captainLocations",captainId)));
 });
+
+test("captain cannot create an offer after their private dispatch inbox item expires", async()=>{
+ const customerId="expired-inbox-customer", captainId="expired-inbox-captain", tripId="expired-inbox-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
+  await setDoc(doc(db,"captainDispatchInbox",captainId,"items",tripId),{
+   tripId,captainUid:captainId,pickup:{lat:30,lng:31},requestedAtMs:Date.now()-120000,expiresAtMs:Date.now()-60000
+  });
+ });
+ const captain=env.authenticatedContext(captainId).firestore();
+ await assertFails(runTransaction(captain,async tx=>{
+  tx.update(doc(captain,"trips",tripId),{offersRevision:1});
+  tx.set(doc(captain,"trips",tripId,"offers",captainId),{
+   captainId,captainName:"Expired Captain",price:100,status:"pending",requestId:"expired-inbox-request",createdAt:serverTimestamp()
+  });
+ }));
+});
