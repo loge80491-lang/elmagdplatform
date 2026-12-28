@@ -122,7 +122,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
 
 test("admin integration: approval, blocking, commission, wallet idempotency and trip overview", async () => {
   const admin = await makeActor("admin");
-  await getAdminAuth(adminApp).setCustomUserClaims(admin.uid, { admin:true });
+  await adminDb.collection("adminUsers").doc(admin.uid).set({
+    email:admin.user.email, role:"admin", enabled:true
+  });
   await admin.user.getIdToken(true);
 
   const ordinary = await makeActor("ordinary");
@@ -167,12 +169,12 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
     captainId:captain.uid, amount:250.75,
     paymentReference:"TEST-PAYMENT-REF-001", requestId
   };
-  const topup = await admin.call("adminConfirmWalletTopUp", topupArgs);
-  assert.equal(topup.data.confirmed, true);
-  await admin.call("adminConfirmWalletTopUp", topupArgs);
-  assert.equal((await adminDb.collection("wallets").doc(captain.uid).get()).data().balance, 250.75,
-    "replaying the same top-up request must not credit the wallet twice");
-  assert.equal((await adminDb.collection("walletLedger").doc(requestId).get()).exists, true);
+  await assert.rejects(admin.call("adminConfirmWalletTopUp", topupArgs),
+    e => e.code === "functions/failed-precondition");
+  assert.equal((await adminDb.collection("wallets").doc(captain.uid).get()).exists, false,
+    "wallet funding must remain disabled without creating a balance");
+  assert.equal((await adminDb.collection("walletLedger").doc(requestId).get()).exists, false,
+    "wallet funding must not create a financial ledger entry");
 
   const tripId = id("admin-overview-trip");
   await adminDb.collection("trips").doc(tripId).set({
