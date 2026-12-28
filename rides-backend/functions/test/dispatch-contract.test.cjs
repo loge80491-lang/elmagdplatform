@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildMinimalDispatchPayload } = require("../lib/dispatch-contract.js");
+const { buildMinimalDispatchPayload, isValidCaptainDispatchInboxPayload } = require("../lib/dispatch-contract.js");
 
 const base = {
   tripId: "trip-1",
@@ -47,4 +47,14 @@ test("rejects invalid coordinates, IDs, stale requests and invalid expiry", () =
   assert.throws(() => buildMinimalDispatchPayload({...base,requestedAtMs:1_001_000},"captain-7"), /stale/);
   assert.throws(() => buildMinimalDispatchPayload({...base,ttlMs:0},"captain-7"), /expiry/);
   assert.throws(() => buildMinimalDispatchPayload({...base,ttlMs:300_001},"captain-7"), /expiry/);
+});
+
+test("validates inbox ownership, expiry and strict field allowlist", () => {
+  const payload = buildMinimalDispatchPayload(base, "captain-7");
+  assert.equal(isValidCaptainDispatchInboxPayload(payload, "captain-7", 1_010_000), true);
+  assert.equal(isValidCaptainDispatchInboxPayload(payload, "captain-other", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload(payload, "captain-7", 1_060_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,destination:{lat:30,lng:31}}, "captain-7", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,customerPhone:"01000000000"}, "captain-7", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,pickup:{lat:91,lng:31}}, "captain-7", 1_010_000), false);
 });
