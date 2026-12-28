@@ -25,8 +25,10 @@
 <button type="button" class="vehicle-card" data-vehicle="motorcycle" aria-pressed="false"><span class="vehicle-icon" aria-hidden="true">🏍️</span><strong>موتوسيكل</strong><small>تنقل فردي خفيف</small></button>
 <button type="button" class="vehicle-card" data-vehicle="large_car" aria-pressed="false"><span class="vehicle-icon" aria-hidden="true">🚐</span><strong>سيارة كبيرة</strong><small>مجموعة أو أمتعة أكثر</small></button>
 </div>
-<div class="actions"><button id="useMyLocation" class="secondary">موقعي الحالي — نقطة الانطلاق</button><button id="pickDestination" class="secondary">حدد الوجهة على الخريطة</button><span id="pickupStatus" class="muted">حدد نقطة الانطلاق بموقعي الحالي، ثم ابحث عن الوجهة أو اخترها من الخريطة.</span></div>
-<label class="destination-search">ابحث عن عنوان الوجهة<input id="destinationAddress" type="search" placeholder="اكتب اسم الشارع أو المنطقة أو المكان"></label><div class="actions"><button id="searchDestination" type="button">ابحث عن الوجهة</button></div><div id="requestMap" aria-label="خريطة اختيار نقطة الانطلاق والوجهة"></div><p id="selectionStatus" class="muted">اضغط على الخريطة لتحديد الوجهة. الإحداثيات تُحفظ تلقائيًا.</p>
+<div class="actions"><button id="useMyLocation" class="secondary">موقعي الحالي — نقطة الانطلاق</button><span id="pickupStatus" class="muted">يمكنك كتابة اسم المكان أو اختياره من الخريطة.</span></div>
+<div class="location-picker"><label>نقطة الانطلاق<input id="pickupAddress" type="search" placeholder="ابحث عن مكان الانطلاق"></label><button id="searchPickup" type="button" class="secondary">بحث عن الانطلاق</button><button id="pickPickup" type="button" class="secondary">اختيار الانطلاق من الخريطة</button></div>
+<div class="location-picker"><label>الوجهة<input id="destinationAddress" type="search" placeholder="ابحث عن اسم المكان أو العنوان"></label><button id="searchDestination" type="button">بحث عن الوجهة</button><button id="pickDestination" type="button" class="secondary">اختيار الوجهة من الخريطة</button></div>
+<div id="requestMap" aria-label="خريطة اختيار نقطة الانطلاق والوجهة"></div><p id="selectionStatus" class="muted">اختر نقطة الانطلاق أو الوجهة، ثم اضغط على المكان المطلوب في الخريطة. الإحداثيات مخفية وتُحفظ تلقائيًا.</p>
 <button id="requestTrip">اطلب رحلة</button>
 <div id="customerTrip" class="trip hidden"></div>
 </section>
