@@ -20,7 +20,8 @@ const files = [
   '012_project_quotes.sql',
   '013_shared_rate_limits.sql',
   '014_shipping_quote_competition.sql',
-  '015_shipping_delivery_location.sql'
+  '015_shipping_delivery_location.sql',
+  '016_shipping_disputes.sql'
 ];
 
 function migrationPlan() {
