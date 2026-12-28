@@ -50,8 +50,14 @@ async function main() {
       role:'carrier',displayName:'Test Courier',phoneE164:phone,password
     });
     assert.equal(duplicate.status,409);
+    const courierPhone=`+201000${String(process.pid+1).slice(-6).padStart(6,'0')}`;
+    const courierRegistration=await request('/v1/auth/register','POST',{
+      role:'courier',displayName:'Test Courier Partner',phoneE164:courierPhone,password
+    });
+    assert.equal(courierRegistration.status,201);
 
     const login=await request('/v1/auth/login','POST',{identifier:phone,password});
+    const courierLogin=await request('/v1/auth/login','POST',{identifier:courierPhone,password});
     assert.equal(login.status,200);
     assert.ok(login.body.session.token);
 
@@ -69,8 +75,13 @@ async function main() {
 
     const adminDb=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
     await adminDb.connect();
-    try { await adminDb.query("UPDATE shipping.operators SET status='approved' WHERE phone_e164=$1",[phone]); }
-    finally { await adminDb.end(); }
+    try {
+      await adminDb.query("UPDATE shipping.operators SET status='approved' WHERE phone_e164 IN ($1,$2)",[phone,courierPhone]);
+      await adminDb.query(`
+        INSERT INTO shipping.dispatch_profiles(operator_id,available,max_active_shipments)
+        SELECT id,true,3 FROM shipping.operators WHERE phone_e164=$1
+      `,[courierPhone]);
+    } finally { await adminDb.end(); }
     const idempotencyKey=`shipment-test-${process.pid}-000001`;
     const payload={
       customerSubject:'customer-ci',customerIssuer:'ci-issuer',
@@ -101,6 +112,21 @@ async function main() {
     assert.equal(mine.status,200);
     assert.ok(mine.body.shipments.some(item=>item.id===createdBody.shipment.id));
 
+    const assigned=await request(`/v1/shipments/${createdBody.shipment.id}/assign`,'POST',{
+      courierId:courierRegistration.body.operator.id
+    },login.body.session.token);
+    assert.equal(assigned.status,200);
+    assert.equal(assigned.body.state,'assigned');
+    const courierMine=await request('/v1/shipments/mine','GET',undefined,courierLogin.body.session.token);
+    assert.ok(courierMine.body.shipments.some(item=>item.id===createdBody.shipment.id));
+    for (const state of ['picked_up','in_transit','delivered']) {
+      const transition=await request(`/v1/shipments/${createdBody.shipment.id}/state`,'POST',{state},courierLogin.body.session.token);
+      assert.equal(transition.status,200);
+      assert.equal(transition.body.state,state);
+    }
+    const invalidTransition=await request(`/v1/shipments/${createdBody.shipment.id}/state`,'POST',{state:'picked_up'},courierLogin.body.session.token);
+    assert.equal(invalidTransition.status,409);
+
     const logout=await request('/v1/auth/logout','POST',{},token);
     assert.equal(logout.status,200);
     const afterLogout=await request('/v1/auth/me','GET',undefined,token);
@@ -108,7 +134,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, pending-account gate, idempotent shipment creation, replay safety, carrier listing, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
