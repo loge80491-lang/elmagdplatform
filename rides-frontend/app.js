@@ -24,7 +24,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, requestedAuthMode="login", liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, adminLoginInProgress=false, requestedAuthMode="login", liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -156,6 +156,17 @@ async function handleAuth(mode,btn){
  authButtons.forEach(button=>setBusy(button,true));
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
+  if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
+  if(mode==="login"&&role==="admin"){
+   adminLoginInProgress=true;
+   credential=await signInWithEmailAndPassword(auth,email,password);
+   const adminSnap=await getDoc(doc(db,"adminUsers",credential.user.uid));
+   const adminData=adminSnap.exists()?adminSnap.data():{};
+   const allowed=adminData.enabled===true&&adminData.role==="admin"&&String(adminData.email||"").toLowerCase()===String(credential.user.email||"").toLowerCase();
+   if(!allowed){await signOut(auth);adminLoginInProgress=false;throw new Error("هذا الحساب غير معتمد كمسؤول في Firebase.");}
+   window.location.replace("./admin/index.html");
+   return;
+  }
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   let credential;
@@ -174,6 +185,7 @@ async function handleAuth(mode,btn){
   if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
   await hydrateUser(u);
  }catch(err){
+  adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
   const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
@@ -338,4 +350,4 @@ async function hydrateUser(u){
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
  }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
 }
-onAuthStateChanged(auth,u=>{if(registrationInProgress)return;hydrateUser(u);});
+onAuthStateChanged(auth,u=>{if(registrationInProgress||adminLoginInProgress)return;hydrateUser(u);});
