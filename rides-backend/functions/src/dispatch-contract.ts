@@ -92,6 +92,11 @@ export function isValidCaptainDispatchInboxPayload(
       || !isValidGeoPoint(item.pickup)
       || !Number.isFinite(item.requestedAtMs)
       || !Number.isFinite(item.expiresAtMs)) return false;
+  // The nested coordinate map is also an allowlist boundary. Do not permit
+  // metadata or private trip fields to be smuggled inside the pickup object.
+  const pickup = item.pickup as Record<string, unknown>;
+  if (Object.keys(pickup).some(key => key !== "lat" && key !== "lng")
+      || Object.keys(pickup).length !== 2) return false;
   const requestedAtMs = item.requestedAtMs as number;
   const expiresAtMs = item.expiresAtMs as number;
   // Recheck request freshness at the read boundary as well as expiry. Otherwise
