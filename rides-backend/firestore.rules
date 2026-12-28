@@ -242,7 +242,8 @@ service cloud.firestore {
     }
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
-      allow read: if resource != null && (isAdmin() || tripMember(resource.data) || validNearbyTrip(resource.data));
+      // Open trip documents are private before customer selection. Nearby dispatch must use a per-captain minimal inbox written by a trusted backend.
+      allow read: if resource != null && (isAdmin() || tripMember(resource.data));
       allow create: if validTripCreate(tripId);
       allow update: if validCustomerOfferAccept(tripId) || validTripStateTransition(tripId) || validOfferRevisionBump(tripId);
       allow delete: if false;
@@ -256,6 +257,12 @@ service cloud.firestore {
         allow update: if validOfferResponse(tripId, captainId);
         allow delete: if false;
       }
+    }
+    // Per-captain dispatch inbox: the owner may read only their own minimal items.
+    // Client writes are denied; only a trusted server identity may provision these documents.
+    match /captainDispatchInbox/{captainUid}/items/{tripId} {
+      allow read: if signedIn() && request.auth.uid == captainUid;
+      allow create, update, delete: if false;
     }
     match /trips/{tripId}/messages/{messageId} {
       function parentTrip() {
