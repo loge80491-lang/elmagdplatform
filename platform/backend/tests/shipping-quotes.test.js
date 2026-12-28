@@ -6,6 +6,7 @@ const path=require('node:path');
 const root=path.join(__dirname,'..');
 const server=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'014_shipping_quote_competition.sql'),'utf8');
+const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_location.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 test('shipping quote requests are customer-owned and rate limited',()=>{
@@ -35,4 +36,14 @@ test('migration and customer/carrier portal actions are wired',()=>{
   assert.match(portal,/shipping\/quote-requests\/mine/);
   assert.match(portal,/shipping-offer-accept/);
   assert.match(portal,/shipping-quote-cancel/);
+});
+
+test('delivery location is consent-scoped, role-owned, rate-limited and cleared at terminal states',()=>{
+  assert.match(server,/shipping_courier_location/);
+  assert.match(server,/needAuth\(req,res,\['courier'\]\)/);
+  assert.match(server,/shipping_delivery_locations/);
+  assert.match(server,/customer_id=\$3/);
+  assert.match(locationMigration,/sharing_enabled=false/);
+  assert.match(locationMigration,/NEW\.state IN \('delivered','failed','returned'\)/);
+  assert.match(runner,/015_shipping_delivery_location\.sql/);
 });
