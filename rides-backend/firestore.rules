@@ -116,7 +116,7 @@ service cloud.firestore {
     function validTripCreate(tripId) {
       let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/created;
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
-      return signedIn()
+      return signedIn() && !userBlocked(request.auth.uid)
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'customer'
         && request.resource.data.keys().hasAll(['customerId','captainId','pickup','destination','state','requestedAt'])
         && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','vehicleType','state','requestedAt'])
