@@ -45,8 +45,8 @@ service cloud.firestore {
         && request.resource.data.accuracy is number && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 10000
         && request.resource.data.updatedAt == request.time
         && request.resource.data.expiresAt is timestamp
-        && request.resource.data.expiresAt.toMillis() > request.time.toMillis()
-        && request.resource.data.expiresAt.toMillis() <= request.time.toMillis() + 90000000;
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
     }
     function validPhoneProfileUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'phoneUpdatedAt'])
