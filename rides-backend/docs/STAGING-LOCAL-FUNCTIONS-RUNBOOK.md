@@ -59,14 +59,13 @@ Do these steps in a **new Firebase project**, not `elmagd-dddd4`:
 From `rides-backend/`, after the project exists and the Firebase CLI is authenticated:
 
 ```bash
-export STAGING_PROJECT_ID="your-new-staging-project-id"
-test -n "$STAGING_PROJECT_ID"
-test "$STAGING_PROJECT_ID" != "elmagd-dddd4"
+export STAGING_PROJECT_ID="elmagd-rides-staging-your-suffix"
+export CONFIRM_STAGING_PROJECT_ID="$STAGING_PROJECT_ID"
 firebase projects:list
-firebase --project "$STAGING_PROJECT_ID" deploy --only firestore:rules,firestore:indexes
+node scripts/deploy-staging-firestore.mjs
 ```
 
-Before confirming the deploy, visually verify that the selected project is the staging ID. The explicit `--project` argument is mandatory. This command deploys only Firestore rules and indexes; it does not deploy Functions or change the production alias.
+The guarded helper requires the exact staging namespace and a second matching confirmation variable. It passes the project ID explicitly to Firebase CLI and deploys only Firestore rules and indexes; it does not deploy Functions, Hosting, or change `.firebaserc`. The helper refuses the production project and all project IDs outside the staging namespace.
 
 ## Prepare the local client
 
