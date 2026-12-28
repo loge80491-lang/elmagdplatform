@@ -27,3 +27,5 @@
 #pickupStatus{display:block;flex:1;min-width:220px;line-height:1.7}
 #requestMap{height:360px;border-radius:16px;overflow:hidden;box-shadow:0 5px 20px #10213b12}
 @media(max-width:560px){#requestMap{height:330px}.destination-search input{min-height:50px}}
+
+.location-picker{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:9px;align-items:end;margin:12px 0}.location-picker label{margin:0}.location-picker input{min-height:46px}.location-picker button{white-space:nowrap}#pickupAddress,#destinationAddress{border:2px solid #d4af37;border-radius:12px;background:#fffdf7}@media(max-width:650px){.location-picker{grid-template-columns:1fr 1fr}.location-picker label{grid-column:1/-1}.location-picker button{width:100%;padding:10px 8px}}
