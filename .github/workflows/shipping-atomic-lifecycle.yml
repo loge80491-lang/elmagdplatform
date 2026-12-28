@@ -32,6 +32,7 @@ jobs:
       MIGRATION_CONFIRM_PORT: "5432"
       MIGRATION_CONFIRM_DATABASE: elmagd_shipping_test
       SHIPPING_DATABASE_URL: postgresql://elmagd:ci-only-password@localhost:5432/elmagd_shipping_isolated
+      SHIPPING_RUNTIME_TEST_DATABASE_URL: postgresql://shipping_runtime_test:ci-shipping-runtime-only@localhost:5432/elmagd_shipping_isolated
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,5 +75,11 @@ jobs:
       - name: Verify Shipping schema isolation in separate database
         working-directory: platform/shipping-api
         env:
-          TEST_DATABASE_URL: ${{ env.SHIPPING_DATABASE_URL }}
+          SHIPPING_SCHEMA_TEST_DATABASE_URL: ${{ env.SHIPPING_DATABASE_URL }}
         run: npm run test:schema
+      - name: Verify restricted Shipping runtime database permissions
+        working-directory: platform/shipping-api
+        env:
+          SHIPPING_SCHEMA_TEST_DATABASE_URL: ${{ env.SHIPPING_DATABASE_URL }}
+          SHIPPING_RUNTIME_TEST_DATABASE_URL: ${{ env.SHIPPING_RUNTIME_TEST_DATABASE_URL }}
+        run: npm run test:privileges
