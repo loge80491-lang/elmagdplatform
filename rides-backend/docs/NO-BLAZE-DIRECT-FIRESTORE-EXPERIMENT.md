@@ -10,9 +10,9 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 
 ## Not migrated / remains unavailable
 - `advanceTrip`: arrived / started / finished / cancelled; requires a separately tested atomic state machine and event audit. Fare finalization cannot be trusted to client code.
-- `updateCaptainLocation`, `updateCustomerLocation`: live GPS writes remain disabled pending strict participant/state validation and location retention/cleanup design.
+- Live GPS now uses `tripLocations/{tripId}/positions/{uid}` directly. Each participant must press the share-location button and grant browser permission; only the authenticated participant can write their own coordinates while the trip is accepted/arrived/started. Reads are limited to the two trip participants while active; strangers, spoofed identities, invalid coordinates and writes after trip completion are denied by rules.
 - `getTripContacts`: cross-account phone disclosure remains disabled; internal trip chat remains available. The UI now explains this instead of making a failing callable request.
-- Lifecycle buttons now use atomic Firestore transactions with matching immutable state events. GPS tracking and cross-account phone disclosure remain held back; no Cloud Functions are required for the tested lifecycle path.
+- Lifecycle buttons use atomic Firestore transactions with matching immutable state events. GPS updates are opt-in and participant-scoped. Cross-account phone disclosure remains held back; no Cloud Functions are required for the tested lifecycle/GPS write path.
 - `adminConfirmWalletTopUp`: intentionally disabled; no wallet writes or real-money flows.
 - Server-side fare calculation, push notifications, scheduled cleanup and dispatch automation remain unavailable on Spark-only direct Firestore.
 
@@ -26,6 +26,10 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 7. Direct unpaired state writes, forged events, out-of-sequence transitions, stranger transitions, and fare changes are denied by Emulator tests.
 8. Existing create-trip, accept-trip, offer-create, offer-accept/reject, admin and wallet-denial tests still pass.
 9. Concurrent captain acceptance must result in exactly one accepted captain.
+10. Live GPS writes are allowed only for the signed-in trip participant's own position document and only while the trip is active; strangers, spoofed IDs, invalid coordinates and terminal-trip access are denied.
+
+## GPS privacy note
+The browser requests location permission only after the participant presses the explicit sharing button. Location records are stored as the latest position per participant, not a continuous route history. Firestore rules deny access after the trip becomes terminal, but this pilot does not yet automatically purge old position documents; configure a retention/TTL policy before broad production use.
 
 ## Scope and safety
 This is a limited pilot, not a complete live dispatch backend. It is isolated on this branch and is not deployed. No Firebase rules or Cloud Functions are deployed; no GitHub Pages or Hostinger deployment; no WordPress `/rides/` or MEP changes; Blaze remains disabled. Do not represent this as ready for real rides.
