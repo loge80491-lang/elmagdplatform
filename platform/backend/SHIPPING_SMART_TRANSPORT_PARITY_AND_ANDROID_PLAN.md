@@ -117,3 +117,13 @@
 - Updated the shipping PWA to consume the shipping-only endpoint; the existing shared `/v1/notifications` endpoint and its other product behavior remain unchanged.
 - Added contract tests for role restriction, participant scoping, no-store response and PWA endpoint usage.
 - This improves in-app notification isolation; it is not web push. Push subscription storage, VAPID/provider configuration, delivery retries and device registration remain pending and require a selected delivery approach.
+
+
+## Shipping notification isolation verification (2026-12-28)
+- Verified commit `c8e8b1035d2682b7ca8418379d0b2445ea3892f6` with successful Shipping atomic lifecycle CI.
+- Syntax checks passed; all 22 migrations applied to disposable PostgreSQL; migration plan completed; **255 tests passed, 0 failed**.
+- CI run: https://github.com/loge80491-lang/elmagdplatform/actions/runs/52378884625
+- A dedicated Android debug APK was built from commit `af61491c05597dc8515ea37928bc7144a3e584d9`, which includes the shipping-only notification endpoint integration in the PWA.
+- Artifact: `elmagdeg-shipping-android-staging-debug`, 3,710,529 bytes, SHA-256 `79b2b781d95982218537bb4cd4a46b09e726f69378e2688ea15c01a476baa1b5`.
+- Android run: https://github.com/loge80491-lang/elmagdplatform/actions/runs/52378865591
+- This remains a debug Capacitor/WebView wrapper, not a signed production Android release. Web Push remains unconfigured and is not claimed as delivered.
