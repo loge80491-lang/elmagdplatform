@@ -117,6 +117,12 @@ test('carrier assignment and status changes roll back when audit-event insertion
     shipmentPayload, { 'Idempotency-Key': `shipping-atomic-${crypto.randomUUID()}` });
   assert.equal(create.status, 201);
   const shipment = (await create.json()).shipment;
+  const companyList = await request('/v1/carrier/shipments/mine', 'GET', carrier.session.token);
+  assert.equal(companyList.status, 200);
+  const companyShipment = (await companyList.json()).shipments.find(x => x.id === shipment.id);
+  assert.equal(companyShipment.pickup.label, 'Test Pickup');
+  assert.equal(companyShipment.destination.label, 'Test Destination');
+  assert.equal(Number(companyShipment.delivery_fee), 20);
 
   const installEventFailure = async () => {
     await pool.query(`CREATE OR REPLACE FUNCTION shipping_atomic_reject_event()
@@ -154,6 +160,12 @@ test('carrier assignment and status changes roll back when audit-event insertion
   const assigned = await request('/v1/carrier/shipments/assign', 'POST',
     carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
   assert.equal(assigned.status, 200);
+  const companyAfterAssign = await request('/v1/carrier/shipments/mine', 'GET', carrier.session.token);
+  const assignedRecord = (await companyAfterAssign.json()).shipments.find(x => x.id === shipment.id);
+  assert.equal(assignedRecord.courier_name, courier.actor.display_name);
+  const courierList = await request('/v1/courier/shipments/mine', 'GET', courier.session.token);
+  assert.equal(courierList.status, 200);
+  assert.equal((await courierList.json()).shipments.some(x => x.id === shipment.id), true);
 
   for (const state of ['picked_up', 'in_transit', 'delivered']) {
     const update = await request(`/v1/carrier/shipments/${shipment.id}/status`,
