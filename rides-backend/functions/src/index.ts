@@ -267,7 +267,7 @@ export const respondToOffer = onCall(async r => {
     if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
       throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
     const price=offer.data()!.price;
-    tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
+    tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId,offersStatus:"closed"});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
     tx.set(locationRef,{customerId,captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
