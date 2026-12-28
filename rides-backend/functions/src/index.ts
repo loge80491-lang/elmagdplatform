@@ -301,3 +301,71 @@ export const getTripContacts = onCall(async r => {
   const clean=(v:any)=>({name:String(v?.displayName??"").slice(0,100),phone:String(v?.phone??"")});
   return {customer:clean(customer.data()),captain:clean(captain.data())};
 });
+
+
+/** Admin-only operations. Access is granted only by a Firebase custom claim set out-of-band. */
+function requireAdmin(r:any) {
+  uid(r);
+  if (r.auth?.token?.admin !== true) throw new HttpsError("permission-denied","لوحة الإدارة مخصصة لحساب الإدارة المعتمد فقط");
+  return r.auth.uid as string;
+}
+export const adminOverview = onCall(async r => {
+  requireAdmin(r);
+  const [captains,users,trips,settings] = await Promise.all([
+    db.collection("captains").limit(250).get(),
+    db.collection("users").limit(250).get(),
+    db.collection("trips").orderBy("requestedAt","desc").limit(250).get(),
+    db.collection("adminSettings").doc("main").get()
+  ]);
+  const clean=(s:any)=>s.docs.map((d:any)=>({id:d.id,...d.data()}));
+  return {captains:clean(captains),users:clean(users),trips:clean(trips),commissionPercent:settings.data()?.commissionPercent??0};
+});
+export const adminSetCaptainStatus = onCall(async r => {
+  const actor=requireAdmin(r), {captainId,status}=r.data??{};
+  if(typeof captainId!=="string"||!["verified","rejected","suspended","pending"].includes(status))
+    throw new HttpsError("invalid-argument","بيانات اعتماد الكابتن غير صحيحة");
+  const ref=db.collection("captains").doc(captainId);
+  await db.runTransaction(async tx=>{
+    const s=await tx.get(ref); if(!s.exists) throw new HttpsError("not-found","الكابتن غير موجود");
+    tx.update(ref,{verificationStatus:status,availability:"offline",adminUpdatedAt:FieldValue.serverTimestamp(),adminUpdatedBy:actor});
+    tx.create(db.collection("adminAudit").doc(),{actor,action:"captain_status",targetId:captainId,status,at:FieldValue.serverTimestamp()});
+  });
+  return {updated:true};
+});
+export const adminSetAccountBlocked = onCall(async r => {
+  const actor=requireAdmin(r), {accountId,accountType,blocked,reason}=r.data??{};
+  if(typeof accountId!=="string"||!["customer","captain"].includes(accountType)||typeof blocked!=="boolean")
+    throw new HttpsError("invalid-argument","بيانات الحظر غير صحيحة");
+  const col=accountType==="captain"?"captains":"users", ref=db.collection(col).doc(accountId);
+  await db.runTransaction(async tx=>{
+    const s=await tx.get(ref); if(!s.exists) throw new HttpsError("not-found","الحساب غير موجود");
+    tx.update(ref,{blocked,blockedReason:String(reason??"").slice(0,250),blockedAt:FieldValue.serverTimestamp(),adminUpdatedBy:actor,availability:accountType==="captain"?"offline":FieldValue.delete()});
+    tx.create(db.collection("adminAudit").doc(),{actor,action:"account_block",targetId:accountId,accountType,blocked,reason:String(reason??"").slice(0,250),at:FieldValue.serverTimestamp()});
+  });
+  return {updated:true};
+});
+export const adminSetCommission = onCall(async r => {
+  const actor=requireAdmin(r), value=r.data?.commissionPercent;
+  if(typeof value!=="number"||!Number.isFinite(value)||value<0||value>50)
+    throw new HttpsError("invalid-argument","العمولة يجب أن تكون بين 0 و50 بالمئة");
+  await db.collection("adminSettings").doc("main").set({commissionPercent:value,updatedAt:FieldValue.serverTimestamp(),updatedBy:actor},{merge:true});
+  await db.collection("adminAudit").add({actor,action:"commission_update",commissionPercent:value,at:FieldValue.serverTimestamp()});
+  return {commissionPercent:value};
+});
+export const adminConfirmWalletTopUp = onCall(async r => {
+  const actor=requireAdmin(r), {captainId,amount,paymentReference,requestId}=r.data??{};
+  if(typeof captainId!=="string"||typeof amount!=="number"||!Number.isFinite(amount)||amount<=0||amount>100000
+    ||typeof paymentReference!=="string"||paymentReference.trim().length<4||typeof requestId!=="string"||requestId.length<12)
+    throw new HttpsError("invalid-argument","أدخل مبلغًا ومرجع دفع ومعرّف عملية صحيحًا");
+  const captain=db.collection("captains").doc(captainId), wallet=db.collection("wallets").doc(captainId), ledger=db.collection("walletLedger").doc(requestId);
+  await db.runTransaction(async tx=>{
+    const [c,w,l]=await Promise.all([tx.get(captain),tx.get(wallet),tx.get(ledger)]);
+    if(!c.exists||c.data()?.role!=="captain") throw new HttpsError("not-found","الكابتن غير موجود");
+    if(l.exists) return;
+    const balance=Number(w.data()?.balance??0);
+    tx.set(wallet,{balance:Math.round((balance+amount)*100)/100,updatedAt:FieldValue.serverTimestamp()},{merge:true});
+    tx.create(ledger,{captainId,amount,type:"admin_topup",paymentReference:paymentReference.trim().slice(0,120),confirmedBy:actor,createdAt:FieldValue.serverTimestamp(),requestId});
+    tx.create(db.collection("adminAudit").doc(),{actor,action:"wallet_topup_confirmed",targetId:captainId,amount,paymentReference:paymentReference.trim().slice(0,120),at:FieldValue.serverTimestamp()});
+  });
+  return {confirmed:true};
+});
