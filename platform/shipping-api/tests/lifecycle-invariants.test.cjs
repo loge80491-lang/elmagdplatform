@@ -4,7 +4,13 @@ const assert = require('node:assert/strict');
 const {Client} = require('pg');
 
 async function expectPgFailure(client, sql, params, codes) {
-  await assert.rejects(client.query(sql, params), error => codes.includes(error.code));
+  await client.query('SAVEPOINT expected_failure');
+  try {
+    await assert.rejects(client.query(sql, params), error => codes.includes(error.code));
+  } finally {
+    await client.query('ROLLBACK TO SAVEPOINT expected_failure');
+    await client.query('RELEASE SAVEPOINT expected_failure');
+  }
 }
 
 async function main() {
