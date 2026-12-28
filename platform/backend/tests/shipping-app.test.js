@@ -35,3 +35,13 @@ test('shipping app keeps bearer token in memory and does not persist private API
   assert.match(worker,/url\.pathname\.startsWith\('\/v1\/'\)/);
   assert.match(worker,/if\(request\.method!=='GET'/);
 });
+
+test('courier dispatch profile controls are available and wired to the API',()=>{
+  assert.match(html,/id="courierProfile"/);
+  assert.match(html,/id="dispatchAvailable"/);
+  assert.match(html,/id="dispatchZones"/);
+  assert.match(html,/id="dispatchCapacity"/);
+  assert.match(app,/\/v1\/courier\/dispatch-profile/);
+  assert.match(app,/loadDispatchProfile/);
+  assert.match(server,/\/v1\/carrier\/couriers\/eligible/);
+});
