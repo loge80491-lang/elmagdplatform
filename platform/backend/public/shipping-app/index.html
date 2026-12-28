@@ -46,6 +46,14 @@
           <button class="primary">إرسال طلب الانضمام</button>
           <p id="signupMessage" class="message" role="status"></p>
         </form>
+        <form id="resumeApplicationForm" class="form-grid">
+          <h3>استكمال طلب سابق</h3>
+          <label>رقم طلب الانضمام<input id="resumeApplicationId" required autocomplete="off"></label>
+          <label>البريد أو الهاتف المستخدم في الطلب<input id="resumeApplicationIdentity" required autocomplete="username"></label>
+          <label>كلمة المرور<input id="resumeApplicationPassword" type="password" required autocomplete="current-password"></label>
+          <button class="secondary">استعادة رفع المستندات</button>
+          <p id="resumeApplicationMessage" class="message" role="status"></p>
+        </form>
         <section id="applicationDocuments" class="panel" hidden>
           <h3>استكمال مستندات التحقق</h3>
           <p class="note">ارفع ملفات PDF أو JPG أو PNG، بحد أقصى 4 ميجابايت للملف. تظل الملفات خاصة ولا يطلع عليها إلا فريق الإدارة. لا تغلق الصفحة قبل رفع المستندات.</p>
