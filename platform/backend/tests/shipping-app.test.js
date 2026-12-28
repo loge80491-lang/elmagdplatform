@@ -74,6 +74,14 @@ test('courier document upload requires valid licence expiry dates',()=>{
   assert.match(server,/expires_on<=CURRENT_DATE/);
 });
 
+test('shipping app refreshes shipment updates and notifications while foregrounded without overlapping requests',()=>{
+  assert.match(app,/refreshInFlight/);
+  assert.match(app,/setInterval\(\(\)=>\{if\(document\.visibilityState==='visible'&&navigator\.onLine\)refresh\(true\)\},30000\)/);
+  assert.match(app,/addEventListener\('online',\(\)=>refresh\(true\)\)/);
+  assert.match(app,/addEventListener\('visibilitychange'/);
+  assert.match(app,/notifications/);
+});
+
 test('pending partner document upload can be resumed securely after a page refresh',()=>{
   assert.match(html,/id="resumeApplicationForm"/);
   assert.match(html,/id="resumeApplicationId"/);
