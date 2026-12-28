@@ -44,6 +44,9 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceedsNamed("verified captain updates own availability", () => updateDoc(doc(verified,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(pending,"captains","captain-pending"),{availability:"online",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(stranger,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore(),"captains","captain-verified"),{availability:"online"});
+  });
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
   await assertSucceedsNamed("customer reads own trip", () => getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
