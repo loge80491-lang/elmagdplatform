@@ -1,0 +1,23 @@
+{
+  "id": "https://elmagdeg.com/rides/",
+  "name": "رحلات المجد",
+  "short_name": "رحلات المجد",
+  "description": "تطبيق رحلات المجد للنقل الذكي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "https://elmagdeg.com/rides/",
+  "scope": "https://elmagdeg.com/rides/",
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "portrait-primary",
+  "background_color": "#f3f5f8",
+  "theme_color": "#10213b",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMiIgZmlsbD0iIzEwMjEzYiIvPjxwYXRoIGQ9Ik05MiAzMjBoMzI4bC0zMCA1NEgxMjJ6IiBmaWxsPSIjZDRhZjM3Ii8+PHBhdGggZD0iTTEzNSAyOTRsNDAtMTA0aDE2Mmw0MCAxMDQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YzZjVmOCIgc3Ryb2tlLXdpZHRoPSIyNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMTc4IiBjeT0iMzQ0IiByPSIyOCIgZmlsbD0iI2YzZjVmOCIvPjxjaXJjbGUgY3g9IjMzNCIgY3k9IjM0NCIgcj0iMjgiIGZpbGw9IiNmM2Y1ZjgiLz48cGF0aCBkPSJNMjAyIDIyMGgxMDhsMjMgNjBIMTc5eiIgZmlsbD0iI2Q0YWYzNyIvPjwvc3ZnPg==",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
