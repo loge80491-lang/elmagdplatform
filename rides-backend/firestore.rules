@@ -43,7 +43,10 @@ service cloud.firestore {
         && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
         && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
         && request.resource.data.accuracy is number && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 10000
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt.toMillis() > request.time.toMillis()
+        && request.resource.data.expiresAt.toMillis() <= request.time.toMillis() + 90000000;
     }
     function validPhoneProfileUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'phoneUpdatedAt'])
