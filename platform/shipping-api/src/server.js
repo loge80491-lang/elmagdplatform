@@ -450,7 +450,8 @@ const server = http.createServer(async (req, res) => {
       if (!await rateLimit('customer-quote-ip',ip,5)) return json(res,429,{error:'rate_limited'});
       const body=await readBody(req);
       const objectFields=['sender','recipient','pickup','destination'];
-      if (objectFields.some(field=>!body[field] || typeof body[field]!=='object' || Array.isArray(body[field])) ||
+      if (!body || typeof body!=='object' || Array.isArray(body) ||
+          objectFields.some(field=>!body[field] || typeof body[field]!=='object' || Array.isArray(body[field])) ||
           typeof body.packageDescription!=='string' || body.packageDescription.trim().length<3 ||
           body.packageDescription.length>1000) {
         return json(res,400,{error:'invalid_quote_request'});
