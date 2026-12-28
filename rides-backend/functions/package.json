@@ -9,7 +9,7 @@
     "build": "tsc",
     "test": "npm run build && npm run test:unit && npm run test:staging-tools",
     "serve": "npm run build && firebase emulators:start --only functions,firestore,auth",
-    "test:unit": "node --test test/trip-state.test.cjs test/dispatch-geo.test.cjs test/dispatch-contract.test.cjs test/dispatch-eligibility.test.cjs test/dispatch-plan.test.cjs test/dispatch-zones.test.cjs",
+    "test:unit": "node --test test/trip-state.test.cjs test/dispatch-geo.test.cjs test/dispatch-contract.test.cjs test/dispatch-eligibility.test.cjs test/dispatch-plan.test.cjs test/dispatch-zones.test.cjs test/dispatch-inbox-eligibility.test.cjs",
     "test:emulator": "node --test test/firestore-rules.test.cjs test/admin-firestore-rules.test.cjs test/functions-integration.test.cjs",
     "dispatch:staging": "npm run build && node scripts/staging-dispatch-worker.mjs",
     "staging:client": "node scripts/prepare-staging-client.mjs",
