@@ -38,6 +38,7 @@ test("creates an allowlisted minimal captain inbox payload", () => {
 test("rejects assigned or non-requested trips", () => {
   assert.throws(() => buildMinimalDispatchPayload({...base,state:"accepted"},"captain-7"), /Only unassigned/);
   assert.throws(() => buildMinimalDispatchPayload({...base,captainId:"captain-2"},"captain-7"), /Only unassigned/);
+  assert.throws(() => buildMinimalDispatchPayload({...base,captainId:""},"captain-7"), /Only unassigned/);
 });
 
 test("rejects invalid coordinates, IDs, stale requests and invalid expiry", () => {
