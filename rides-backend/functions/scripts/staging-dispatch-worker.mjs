@@ -271,13 +271,18 @@ async function revokeUnavailableInbox(db, areas) {
               tripId,
               captainUid: ownerRef.id,
               expiresAtMs: data.expiresAtMs,
-              captainLocationUpdatedAtMs: invitationLocationMs,
+              // Revalidate against the latest GPS fix. The rule keeps the old
+              // invitation unreadable until this trusted refresh is committed.
+              captainLocationUpdatedAtMs: locationUpdatedAtMs,
             },
             areas,
             nowMs: Date.now(),
             radiusKm: DISPATCH_RADIUS_KM,
             inviteTtlMs: INVITE_TTL_MS,
           });
+          if (eligible && invitationLocationMs !== locationUpdatedAtMs) {
+            await item.ref.update({ captainLocationUpdatedAt: location.updatedAt });
+          }
         }
         if (!eligible) deletions.push(item.ref);
       }
