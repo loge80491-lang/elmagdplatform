@@ -35,26 +35,24 @@ It polls only recent requested trips in the explicitly named staging project, re
 
 ## Owner-only Firebase Console setup
 
-Do these steps in a **new Firebase project**, not `elmagd-dddd4`:
+Use the already designated project `elmaged-staging-30153` only. Do not create another project and do not open or change `elmagd-dddd4`:
 
-1. Open the existing Firebase project `elmaged-staging-30153` and confirm it remains on **Spark**. Do not create another project. The tools also retain support for the `elmagd-rides-staging-<unique-suffix>` namespace.
-2. Register a new Web App in Project settings. Copy the Web App values locally; do not post API keys or credentials in public GitHub comments.
-3. Authentication → Sign-in method → enable Email/Password.
-4. Create the Cloud Firestore database in the staging project. Choose its region carefully.
-5. Add no real customer or captain data. Register two test accounts from the staging client: one customer and one captain.
-6. In Firestore Console, manually approve the test captain profile:
+1. Confirm `elmaged-staging-30153` is still on **Spark**. The owner-provided Web App config is already present in `rides-frontend/firebase-config.staging.js`; do not register duplicate Web Apps unless the existing app is missing or invalid.
+2. Confirm Email/Password is enabled and Cloud Firestore already exists. If either is already configured, leave it unchanged; do not create a second database.
+3. Use only synthetic test accounts and data. Sign in/register one customer and one captain on the staging client. Do not use real customer information.
+4. In Firestore Console, manually approve only the dedicated test captain profile:
    - Collection/document: `captains/{captainUid}`
    - `verificationStatus: "verified"`
    - `availability: "offline"`
    - `serviceZoneIds: ["test-zone"]`
    - Preserve the other profile fields created by registration.
-7. Create `serviceAreas/test-zone` with:
+5. Create or verify `serviceAreas/test-zone` with:
    - `active: true`
    - `center: { lat: <test latitude>, lng: <test longitude> }`
    - `radiusKm: <a suitable test radius>`
    - `adjacentZoneIds: []`
    Use a test area near the two-device test location. Do not use a real person's home address.
-8. Do not enable Blaze, deploy Cloud Functions, enable billing, install extensions, or create scheduled services.
+6. Do not enable Blaze, deploy Cloud Functions, enable billing, install extensions, or create scheduled services.
 
 ## Apply rules and indexes to staging only
 
@@ -71,7 +69,7 @@ The guarded helper allows the exact owner-supplied project ID `elmaged-staging-3
 
 ## Prepare the local client
 
-From `rides-backend/functions/`, set the staging Web App values copied from Firebase Console:
+The tracked `rides-frontend/firebase-config.staging.js` already contains the Web App config supplied for `elmaged-staging-30153`. Keep that file as the source of truth; never copy production config into the generated client. From `rides-backend/functions/`, set the environment variables from that staging-only file (or from the same Web App entry in Firebase Console) without posting them in GitHub or chat:
 
 ```bash
 export STAGING_PROJECT_ID="elmaged-staging-30153"
@@ -117,10 +115,13 @@ npm run dispatch:staging -- --project "$STAGING_PROJECT_ID" --confirm-staging "$
 
 The process logs only dispatch/revocation counts. It does not log phone numbers, destination coordinates, passwords, tokens, or precise GPS. It polls every two seconds and sends invitations to at most the nearest 20 eligible captains, within 15 km, using fresh GPS/allowed zone fallback rules and a 60-second invite expiry.
 
-Open the temporary HTTPS URL on both phones:
-- Phone A: create/use the staging customer test account.
-- Phone B: create/use the staging captain test account; enable location permission and set availability online.
-- Submit a test trip from Phone A. Confirm the eligible captain sees the minimal inbox item on Phone B, submits a price, and the customer chooses the offer. Confirm losing offers close and the inbox entry is revoked.
+Open the temporary HTTPS URL on both phones with the exact query parameter `?firebase=staging` (the app header must show `بيئة الاختبار: elmaged-staging-30153`):
+- Phone A: sign in to the staging customer test account.
+- Phone B: sign in to the separately approved staging captain account; allow location permission and set availability online.
+- Phone A creates a synthetic trip with test pickup and destination points.
+- Phone B should receive only its own minimal inbox item; it must not be able to read the authoritative trip document or see destination/customer contact details before selection.
+- Phone B submits a price offer. Phone A sees the offer and explicitly chooses it. Confirm one winner only, the agreed price matches the chosen offer, losing offers close, and invitations are revoked.
+- Continue the UI flow through arrival, start, and finish if those controls are available; confirm GPS sharing stops after the final state.
 
 Stop the dispatcher with **Ctrl+C**, stop the temporary web server, and close the HTTPS tunnel immediately after the session.
 
@@ -155,3 +156,15 @@ Example: `https://<temporary-test-host>/...?firebase=staging`
 Only the exact value `firebase=staging` selects `firebase-config.staging.js`; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
 
 The staging Web App API key is public client configuration, not a service-account credential. Never place Admin SDK credentials, private keys, or ADC files in the frontend or Git.
+
+
+## Safe reset after a test
+
+1. Stop the local dispatcher, HTTP server, and temporary HTTPS tunnel first.
+2. Verify the Firebase Console project selector says exactly `elmaged-staging-30153` and remains on Spark.
+3. Record the synthetic `tripId` and test `captainUid` values. Delete only that test trip's child documents (`trips/{tripId}/offers/*`, `trips/{tripId}/messages/*`, and `tripEvents/{tripId}/events/*`), its `tripLocations/{tripId}/positions/*` children, then the matching `tripLocations/{tripId}`, `dispatchWorkerState/{tripId}`, and `trips/{tripId}` documents. Remove only the matching `captainDispatchInbox/{captainUid}/items/{tripId}` item(s).
+4. Do not delete Auth users, captain/customer profiles, service-area configuration, or any collection wholesale. If the trip ID or project is uncertain, do not delete anything.
+
+## What to send back after the test
+
+Send the outcome for each checkpoint: customer login, captain login/online, dispatch arrival, offer submission, customer selection, accepted state/agreed price, arrival/start/finish, GPS sharing stop, and offline/reconnect behavior. Screenshots should show the staging project banner and app state only; crop or cover email addresses, phone numbers, exact GPS coordinates, tokens, and other personal data. For errors, include the visible message and browser/phone model, but never passwords or authentication tokens.
