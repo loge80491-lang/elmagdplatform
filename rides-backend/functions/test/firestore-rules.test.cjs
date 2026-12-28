@@ -415,7 +415,7 @@ test("offer revision forces customer to refresh a stale offer list before choosi
  for(const item of finalOffers.docs) assert.equal(item.data().status,item.id===captainA?"accepted":"closed");
 });
  
-test("open trip reads require a fresh captain location", async()=>{
+test("open trip reads stay denied regardless of captain location freshness", async()=>{
  const captainId="fresh-location-captain", customerId="fresh-location-customer";
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
@@ -425,6 +425,8 @@ test("open trip reads require a fresh captain location", async()=>{
  });
  const db=env.authenticatedContext(captainId).firestore();
  await assertFails(getDoc(doc(db,"trips","fresh-location-trip")));
+ const openTrips=query(collection(db,"trips"),where("state","==","requested"));
+ await assertFails(getDocs(openTrips)); // A list query must not bypass the full-document privacy boundary.
 });
 test("verified captain can save only their own valid location for nearby-trip filtering", async()=>{
  const captainId="nearby-location-captain";
