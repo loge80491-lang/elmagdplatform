@@ -459,21 +459,30 @@ const server = http.createServer(async (req, res) => {
       if (!Number.isFinite(cod) || cod<0 || cod>999999999) return json(res,400,{error:'invalid_cod_amount'});
       const accessToken=crypto.randomBytes(32).toString('base64url');
       const accessHash=tokenDigest(accessToken);
-      const created=await pool.query(`
-        INSERT INTO shipping.quote_requests(
-          customer_subject,customer_issuer,customer_access_token_hash,
-          sender,recipient,pickup,destination,package_description,cod_amount
-        ) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9)
-        RETURNING id,status,expires_at,created_at
-      `,[
-        `guest:${crypto.randomUUID()}`,'shipping-customer-token',accessHash,
-        JSON.stringify(body.sender),JSON.stringify(body.recipient),JSON.stringify(body.pickup),
-        JSON.stringify(body.destination),body.packageDescription.trim(),cod
-      ]);
-      await pool.query(
-        "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.quote_request.created',$1::jsonb)",
-        [JSON.stringify({requestId:created.rows[0].id})]
-      );
+      const client=await pool.connect();
+      let created;
+      try {
+        await client.query('BEGIN');
+        created=await client.query(`
+          INSERT INTO shipping.quote_requests(
+            customer_subject,customer_issuer,customer_access_token_hash,
+            sender,recipient,pickup,destination,package_description,cod_amount
+          ) VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9)
+          RETURNING id,status,expires_at,created_at
+        `,[
+          `guest:${crypto.randomUUID()}`,'shipping-customer-token',accessHash,
+          JSON.stringify(body.sender),JSON.stringify(body.recipient),JSON.stringify(body.pickup),
+          JSON.stringify(body.destination),body.packageDescription.trim(),cod
+        ]);
+        await client.query(
+          "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.quote_request.created',$1::jsonb)",
+          [JSON.stringify({requestId:created.rows[0].id})]
+        );
+        await client.query('COMMIT');
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
       return json(res,201,{request:created.rows[0],customerAccessToken:accessToken,
         accessTokenNotice:'Save this token securely. It is shown once and is required to view and accept offers.'});
     }
