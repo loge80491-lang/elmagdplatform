@@ -218,6 +218,37 @@ test("customer can cancel only an eligible trip through paired event and cannot 
  assert.equal((await getDoc(ref)).data().agreedPrice,120);
 });
 
+
+test("live GPS is opt-in data restricted to active-trip participants and own identity", async()=>{
+ const customerId="gps-customer", captainId="gps-captain", strangerId="gps-stranger", tripId="gps-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId,state:"accepted",requestedAt:new Date()});
+ });
+ const customer=env.authenticatedContext(customerId).firestore();
+ const captain=env.authenticatedContext(captainId).firestore();
+ const stranger=env.authenticatedContext(strangerId).firestore();
+ const customerPos=doc(customer,"tripLocations",tripId,"positions",customerId);
+ const captainPos=doc(captain,"tripLocations",tripId,"positions",captainId);
+ const foreignPos=doc(customer,"tripLocations",tripId,"positions",captainId);
+ const point=(actorId,lat,lng)=>({actorId,lat,lng,accuracy:12,updatedAt:serverTimestamp()});
+ await assertSucceeds(setDoc(customerPos,point(customerId,30.01,31.2)));
+ await assertSucceeds(setDoc(captainPos,point(captainId,30.02,31.21)));
+ await assertSucceeds(getDoc(customerPos));
+ await assertSucceeds(getDoc(captainPos));
+ await assertFails(getDoc(doc(stranger,"tripLocations",tripId,"positions",customerId)));
+ await assertFails(setDoc(foreignPos,point(customerId,30,31)));
+ await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-fake"),point(customerId,30,31)));
+ await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-bad"),point(customerId,91,31)));
+ await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-bad-accuracy"),{...point(customerId,30,31),accuracy:10001}));
+ await assertSucceeds(setDoc(customerPos,point(customerId,30.011,31.201),{merge:true}));
+ await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),"trips",tripId),{state:"finished"});});
+ await assertFails(getDoc(customerPos));
+ await assertFails(setDoc(customerPos,point(customerId,30.012,31.202),{merge:true}));
+});
+
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
