@@ -1,6 +1,6 @@
 # Two-device Staging — local dispatcher runbook
 
-Status: **local staging tooling added; Firebase project provisioning and the real-device test are still pending owner action**.
+Status: **local staging tooling passed CI; the owner supplied the staging Web App config for `elmaged-staging-30153`; Auth/Firestore readiness and the real-device test are still unverified**.
 
 Branch: `experiment/firestore-direct-backend`  
 Production project (blocked): `elmagd-dddd4`  
@@ -35,7 +35,7 @@ It polls only recent requested trips in the explicitly named staging project, re
 
 Do these steps in a **new Firebase project**, not `elmagd-dddd4`:
 
-1. Create a dedicated Firebase project and keep it on **Spark**. The supplied staging project ID is `elmaged-staging-30153`; the tools also retain support for the `elmagd-rides-staging-<unique-suffix>` namespace.
+1. Open the existing Firebase project `elmaged-staging-30153` and confirm it remains on **Spark**. Do not create another project. The tools also retain support for the `elmagd-rides-staging-<unique-suffix>` namespace.
 2. Register a new Web App in Project settings. Copy the Web App values locally; do not post API keys or credentials in public GitHub comments.
 3. Authentication → Sign-in method → enable Email/Password.
 4. Create the Cloud Firestore database in the staging project. Choose its region carefully.
