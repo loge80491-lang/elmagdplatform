@@ -246,10 +246,14 @@ service cloud.firestore {
     match /adminSettings/{settingId} {
       allow read: if isAdmin();
       allow create, update: if isAdmin() && settingId == 'main'
-        && request.resource.data.keys().hasOnly(['commissionPercent','updatedAt','updatedBy'])
-        && request.resource.data.commissionPercent is number
-        && request.resource.data.commissionPercent >= 0
-        && request.resource.data.commissionPercent <= 50
+        && request.resource.data.keys().hasOnly(['commissionPercent','baseFare','perKm','perMinute','minimumFare','tariffEnabled','tariffVersion','updatedAt','updatedBy'])
+        && (!('commissionPercent' in request.resource.data) || (request.resource.data.commissionPercent is number && request.resource.data.commissionPercent >= 0 && request.resource.data.commissionPercent <= 50))
+        && (!('baseFare' in request.resource.data) || (request.resource.data.baseFare is number && request.resource.data.baseFare >= 0 && request.resource.data.baseFare <= 10000))
+        && (!('perKm' in request.resource.data) || (request.resource.data.perKm is number && request.resource.data.perKm >= 0 && request.resource.data.perKm <= 1000))
+        && (!('perMinute' in request.resource.data) || (request.resource.data.perMinute is number && request.resource.data.perMinute >= 0 && request.resource.data.perMinute <= 1000))
+        && (!('minimumFare' in request.resource.data) || (request.resource.data.minimumFare is number && request.resource.data.minimumFare >= 0 && request.resource.data.minimumFare <= 10000))
+        && (!('tariffEnabled' in request.resource.data) || request.resource.data.tariffEnabled is bool)
+        && (!('tariffVersion' in request.resource.data) || (request.resource.data.tariffVersion is string && request.resource.data.tariffVersion.size() <= 40))
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
       allow delete: if false;
