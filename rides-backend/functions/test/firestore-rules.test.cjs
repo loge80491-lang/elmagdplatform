@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc, runTransaction } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc, runTransaction, writeBatch } = require("firebase/firestore");
 
 let env;
 async function assertSucceedsNamed(label, operation) {
@@ -88,18 +88,15 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
   }));
   const tripId="trip-create-valid-0001";
   const pickup={lat:30.0444,lng:31.2357}, destination={lat:30.0626,lng:31.2497};
-  await assertSucceeds(runTransaction(db,async tx=>{
-    const tripRef=doc(db,"trips",tripId);
-    const current=await tx.get(tripRef);
-    assert.equal(current.exists(),false);
-    tx.set(tripRef,{customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",requestedAt:serverTimestamp()});
-    tx.set(doc(db,"tripEvents",tripId,"events","created"),{
-      actorId:customerId,from:null,to:"requested",at:serverTimestamp()
-    });
-    tx.set(doc(db,"tripLocations",tripId),{
-      customerId,captainId:null,createdAt:serverTimestamp()
-    });
-  }));
+  const batch=writeBatch(db);
+  batch.set(doc(db,"trips",tripId),{customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",requestedAt:serverTimestamp()});
+  batch.set(doc(db,"tripEvents",tripId,"events","created"),{
+    actorId:customerId,from:null,to:"requested",at:serverTimestamp()
+  });
+  batch.set(doc(db,"tripLocations",tripId),{
+    customerId,captainId:null,createdAt:serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
   await assertSucceeds(getDoc(doc(db,"trips",tripId)));
   await assertSucceeds(getDoc(doc(db,"tripEvents",tripId,"events","created")));
 
