@@ -239,12 +239,22 @@ test("live GPS is opt-in data restricted to active-trip participants and own ide
  const captainPos=doc(captain,"tripLocations",tripId,"positions",captainId);
  const foreignPos=doc(customer,"tripLocations",tripId,"positions",captainId);
  const point=(actorId,lat,lng)=>({actorId,lat,lng,accuracy:12,updatedAt:serverTimestamp(),expiresAt:Timestamp.fromDate(new Date(Date.now()+24*60*60*1000))});
+ const expiredPosRef=doc(env.authenticatedContext(customerId).firestore(),"tripLocations",tripId,"positions","expired-gps-user");
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(doc(ctx.firestore(),"tripLocations",tripId,"positions","expired-gps-user"),{
+   actorId:"expired-gps-user",lat:30.03,lng:31.22,accuracy:10,updatedAt:new Date(Date.now()-25*60*60*1000),
+   expiresAt:Timestamp.fromDate(new Date(Date.now()-60*1000))
+  });
+ });
  await assertSucceeds(setDoc(customerPos,point(customerId,30.01,31.2)));
  await assertSucceeds(setDoc(captainPos,point(captainId,30.02,31.21)));
  await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-no-expiry"),{actorId:customerId,lat:30,lng:31,accuracy:10,updatedAt:serverTimestamp()}));
  await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-past-expiry"),{...point(customerId,30,31),expiresAt:Timestamp.fromDate(new Date(Date.now()-60*1000))}));
  await assertSucceeds(getDoc(customerPos));
  await assertSucceeds(getDoc(captainPos));
+ // An expired location must be unreadable even if TTL cleanup has not deleted it.
+ await assertFails(getDoc(expiredPosRef));
+ await assertFails(getDoc(doc(captain,"tripLocations",tripId,"positions","expired-gps-user")));
  await assertFails(getDoc(doc(stranger,"tripLocations",tripId,"positions",customerId)));
  await assertFails(setDoc(foreignPos,point(customerId,30,31)));
  await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-fake"),point(customerId,30,31)));
