@@ -177,7 +177,9 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  const customerId="atomic-offer-customer", captainId="atomic-offer-captain", tripId="atomic-offer-trip";
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
-  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain",blocked:false});
+  await setDoc(doc(db,"captains","blocked-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Blocked Captain",blocked:true});
+  await setDoc(doc(db,"captains","offline-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"offline",displayName:"Offline Captain",blocked:false});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
@@ -193,6 +195,14 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
   tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
  assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
+ const blockedDb=env.authenticatedContext("blocked-offer-captain").firestore();
+ await assertFails(setDoc(doc(blockedDb,"trips","blocked-offer-trip","offers","blocked-offer-captain"),{
+  captainId:"blocked-offer-captain",captainName:"Blocked Captain",price:100,status:"pending",requestId:"blocked-offer-123",createdAt:serverTimestamp()
+ }));
+ const offlineDb=env.authenticatedContext("offline-offer-captain").firestore();
+ await assertFails(setDoc(doc(offlineDb,"trips","offline-offer-trip","offers","offline-offer-captain"),{
+  captainId:"offline-offer-captain",captainName:"Offline Captain",price:100,status:"pending",requestId:"offline-offer-123",createdAt:serverTimestamp()
+ }));
  const intruder=env.authenticatedContext("offer-intruder").firestore();
  await assertFails(updateDoc(doc(intruder,"trips",tripId),{captainId:"offer-intruder",state:"accepted",acceptedAt:serverTimestamp()}));
 });
