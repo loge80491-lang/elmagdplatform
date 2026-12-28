@@ -1,12 +1,13 @@
 name: Elmagd Rides CI
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "rides-backend/**"
       - "rides-frontend/**"
       - ".github/workflows/rides-ci.yml"
   push:
-    branches: ["main", "feat/elmagd-rides-firebase"]
+    branches: ["main", "feat/elmagd-rides-firebase", "fix/rides-admin-bootstrap-registry"]
     paths:
       - "rides-backend/**"
       - "rides-frontend/**"
