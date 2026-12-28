@@ -11,7 +11,7 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 }
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
-let user=null, profile=null, captainLocation=null, captainLocationUpdatedAt=0, captainWatchId=null, lastCaptainLocationAt=0, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, gpsShareRequested=false, gpsShareButton=null, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, captainLocation=null, captainLocationUpdatedAt=0, captainWatchId=null, captainRefreshTimer=null, lastCaptainLocationAt=0, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, gpsShareRequested=false, gpsShareButton=null, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -63,8 +63,20 @@ const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
 const distanceKm=(a,b)=>{const rad=x=>x*Math.PI/180,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng),v=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;return 6371*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));};
-function stopCaptainLocationUpdates(){if(captainWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(captainWatchId);captainWatchId=null;}
-function startCaptainLocationUpdates(){if(!navigator.geolocation||captainWatchId!==null)return;captainWatchId=navigator.geolocation.watchPosition(async pos=>{if(profile?.role!=="captain"||profile.availability!=="online"||!user)return;const now=Date.now();if(now-lastCaptainLocationAt<60000)return;const next=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(next))return;const movedKm=validPoint(captainLocation)?distanceKm(captainLocation,next):Infinity;captainLocation=next;lastCaptainLocationAt=now;try{await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...next,updatedAt:serverTimestamp()});captainLocationUpdatedAt=Date.now();if(movedKm>0.25)subscribeCaptainTrips();}catch(e){console.warn("Captain location refresh failed:",e.code||e.message);}},()=>{}, {enableHighAccuracy:false,maximumAge:60000,timeout:20000});}
+function stopCaptainLocationUpdates(){if(captainWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(captainWatchId);if(captainRefreshTimer!==null)clearInterval(captainRefreshTimer);captainWatchId=null;captainRefreshTimer=null;}
+function startCaptainLocationUpdates(){
+ if(!navigator.geolocation||captainRefreshTimer!==null)return;
+ captainRefreshTimer=setInterval(()=>{
+  if(profile?.role!=="captain"||profile.availability!=="online"||!user)return;
+  navigator.geolocation.getCurrentPosition(async pos=>{
+   const next=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(next))return;
+   const movedKm=validPoint(captainLocation)?distanceKm(captainLocation,next):Infinity;
+   captainLocation=next;lastCaptainLocationAt=Date.now();
+   try{await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...next,updatedAt:serverTimestamp()});captainLocationUpdatedAt=Date.now();if(movedKm>0.25)subscribeCaptainTrips();}
+   catch(e){console.warn("Captain location refresh failed:",e.code||e.message);}
+  },()=>{}, {enableHighAccuracy:false,maximumAge:30000,timeout:15000});
+ },60000);
+}
 function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;gpsShareRequested=false;gpsShareButton=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;liveMapHasFit=false;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){btn.disabled=busy;}
 function updateRequestRoute(){
