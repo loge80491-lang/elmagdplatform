@@ -25,11 +25,16 @@ platform database.
 | POST | `/v1/auth/register` | Register a carrier or courier; starts as pending |
 | POST | `/v1/auth/login` | Password login by E.164 phone or email |
 | GET | `/v1/auth/me` | Read the authenticated operator |
-| POST | `/v1/auth/logout` | Revoke the current session |\n| GET | `/v1/auth/sessions` | List active sessions for the authenticated operator |\n| POST | `/v1/auth/sessions/:uuid/revoke` | Revoke another active session owned by the authenticated operator |
+| POST | `/v1/auth/logout` | Revoke the current session |
+| GET | `/v1/auth/sessions` | List active sessions for the authenticated operator |
+| POST | `/v1/auth/sessions/:uuid/revoke` | Revoke another active session owned by the authenticated operator |
 | POST | `/v1/shipments` | Create a shipment as an approved carrier |
 | GET/PATCH | `/v1/courier/dispatch-profile` | Read/update courier availability, service zones, and capacity |
 | GET | `/v1/carrier/couriers/eligible` | Find approved available couriers matching pickup/destination zones and capacity |
-| POST | `/v1/customer/quote-requests` | Create a guest customer quote request and receive a one-time access token |\n| GET | `/v1/customer/quote-requests/:uuid/offers` | Retrieve offers using the private customer access token |\n| POST | `/v1/customer/quote-requests/:uuid/accept` | Atomically accept one offer and create its shipment |\n| GET | `/v1/carrier/shipping-quote-requests` | List open, unexpired quote requests not yet offered on by this carrier |
+| POST | `/v1/customer/quote-requests` | Create a guest customer quote request and receive a one-time access token |
+| GET | `/v1/customer/quote-requests/:uuid/offers` | Retrieve offers using the private customer access token |
+| POST | `/v1/customer/quote-requests/:uuid/accept` | Atomically accept one offer and create its shipment |
+| GET | `/v1/carrier/shipping-quote-requests` | List open, unexpired quote requests not yet offered on by this carrier |
 | GET | `/v1/carrier/shipping-quote-offers/mine` | List this carrier's submitted quote offers |
 | POST | `/v1/shipping/quote-requests/:uuid/offers` | Submit one quote offer per carrier/request |
 | POST | `/v1/shipments/:uuid/assign` | Atomically assign an available, approved courier as the owning carrier |
@@ -50,7 +55,9 @@ platform database.
 - Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
 - Courier assignment locks the shipment and dispatch profile, checks capacity/availability, and commits the assignment, event, and outbox record together.
 - Courier status updates are limited to the assigned courier; database transition rules and append-only event history protect the lifecycle.
-- Guest quote requests receive a random one-time access token; only its HMAC digest is stored. Customers must retain the token to view offers and accept one.\n- Accepting an offer locks the quote request, validates the approved carrier and offer, creates the shipment, records its event, awards the request, declines competing offers, and writes an outbox event in one transaction. Repeating the same acceptance returns the original shipment.\n- Tracking codes are generated server-side from cryptographic randomness.
+- Guest quote requests receive a random one-time access token; only its HMAC digest is stored. Customers must retain the token to view offers and accept one.
+- Accepting an offer locks the quote request, validates the approved carrier and offer, creates the shipment, records its event, awards the request, declines competing offers, and writes an outbox event in one transaction. Repeating the same acceptance returns the original shipment.
+- Tracking codes are generated server-side from cryptographic randomness.
 - The API does not expose marketplace, merchant, mobility, or engineering routes.
 - No OTP/SMS provider, document object-storage provider, push provider, courier live-location endpoint,
   settlement/payment processing, or production deployment is configured yet.
