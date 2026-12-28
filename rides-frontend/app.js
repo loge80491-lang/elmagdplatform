@@ -28,10 +28,14 @@ let user=null, profile=null, pickup=null, destination=null, selectedVehicleType=
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
-async function saveContactPhone(uid,rawPhone,role){
+function normalizeContactPhone(rawPhone){
  let phone=String(rawPhone).replace(/[^0-9]/g,"");
  if(phone.startsWith("0"))phone="20"+phone.slice(1);
  if(phone.length<10||phone.length>15)throw new Error("رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا.");
+ return phone;
+}
+async function saveContactPhone(uid,rawPhone,role){
+ const phone=normalizeContactPhone(rawPhone);
  const collectionName=role==="captain"?"captains":"users";
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
@@ -179,7 +183,7 @@ async function handleAuth(mode,btn){
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
-   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",phone:normalizeContactPhone(contactPhone),phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()});
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
@@ -187,7 +191,7 @@ async function handleAuth(mode,btn){
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
   if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
-  if(contactPhone){
+  if(contactPhone&&mode!=="register"){
    try{await saveContactPhone(u.uid,contactPhone,role);}
    catch(phoneError){
     phoneSaveWarning=true;
