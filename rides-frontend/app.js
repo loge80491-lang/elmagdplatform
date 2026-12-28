@@ -64,10 +64,9 @@ $("authForm").addEventListener("submit",async e=>{
   catch(err){if(err.code!=="auth/user-not-found")throw err;if(role==="captain")throw new Error("تسجيل حساب كابتن جديد يحتاج اعتمادًا إداريًا، وهو غير متاح حاليًا على إعداد Spark. تواصل مع إدارة المنصة.");if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
   const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef), captainSnap=await getDoc(doc(db,"captains",u.uid));
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن ولا يمكن تحويله إلى حساب عميل.");
-  if(!snap.exists()){
-   if(role==="captain")throw new Error("ملف الكابتن غير موجود أو لم يُعتمد بعد. لا يمكن إنشاء حساب كابتن ذاتيًا على إعداد Spark الحالي.");
-   else await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
-  } else if(snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
+  if(!snap.exists()&&!captainSnap.exists()&&role==="captain")throw new Error("ملف الكابتن غير موجود أو لم يُعتمد بعد. لا يمكن إنشاء حساب كابتن ذاتيًا على إعداد Spark الحالي.");
+  if(!snap.exists()&&!captainSnap.exists()&&role!=="captain")await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
+  else if(snap.exists()&&snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
   const contactPhone=$("contactPhone").value.trim();
   if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
   registrationInProgress=false;
