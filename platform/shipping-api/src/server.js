@@ -117,7 +117,61 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/v1/mobility/') || url.pathname.startsWith('/v1/marketplace/') ||
         url.pathname.startsWith('/v1/merchant/') || url.pathname.startsWith('/v1/engineering/') ||
         url.pathname.startsWith('/v1/admin/actors') || url.pathname.startsWith('/v1/admin/commission-')) {
-      return json(res,404,{error:'not_found'});
+      if (req.method==='GET' && url.pathname==='/v1/admin/partners') {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const status=url.searchParams.get('status') || 'pending';
+      if (!['pending','approved','suspended','inactive'].includes(status)) return json(res,400,{error:'invalid_status'});
+      const partners=await pool.query(`
+        SELECT o.id,o.role,o.display_name,o.phone_e164,o.email,o.status,o.created_at,
+          (SELECT count(*)::int FROM shipping.partner_documents d WHERE d.operator_id=o.id) AS document_count
+        FROM shipping.operators o
+        WHERE o.role IN ('carrier','courier') AND o.status=$1
+        ORDER BY o.created_at ASC LIMIT 100
+      `,[status]);
+      return json(res,200,{partners:partners.rows});
+    }
+
+    const reviewMatch=/^\\/v1\\/admin\\/partners\\/([0-9a-f-]{36})\\/review$/.exec(url.pathname);
+    if (req.method==='POST' && reviewMatch) {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const body=await readBody(req);
+      const decisions={approve:'approved',suspend:'suspended',deactivate:'inactive'};
+      const nextStatus=decisions[body.decision];
+      if (!nextStatus || reviewMatch[1]===admin.id) return json(res,400,{error:'invalid_review_decision'});
+      const note=String(body.note || '').slice(0,1000);
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const target=(await client.query(
+          "SELECT id,status FROM shipping.operators WHERE id=$1 AND role IN ('carrier','courier') FOR UPDATE",
+          [reviewMatch[1]]
+        )).rows[0];
+        if (!target) { await client.query('ROLLBACK'); return json(res,404,{error:'partner_not_found'}); }
+        if (body.decision==='approve' && target.status!=='pending') {
+          await client.query('ROLLBACK'); return json(res,409,{error:'partner_not_pending'});
+        }
+        await client.query('UPDATE shipping.operators SET status=$1,updated_at=now() WHERE id=$2',[nextStatus,target.id]);
+        await client.query(
+          'INSERT INTO shipping.partner_review_events(operator_id,reviewer_operator_id,decision,note) VALUES($1,$2,$3,$4)',
+          [target.id,admin.id,nextStatus,note]
+        );
+        await client.query(
+          'INSERT INTO shipping.integration_outbox(event_type,payload) VALUES($1,$2::jsonb)',
+          [`shipping.partner.${nextStatus}`,JSON.stringify({operatorId:target.id,reviewerId:admin.id})]
+        );
+        await client.query('COMMIT');
+        return json(res,200,{ok:true,operatorId:target.id,status:nextStatus});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
+    return json(res,404,{error:'not_found'});
     }
 
     if (req.method==='POST' && url.pathname==='/v1/auth/register') {
