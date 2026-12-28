@@ -336,6 +336,24 @@ test('carrier assignment and status changes roll back when audit-event insertion
       const result = await update.json();
       assert.ok(result.commission);
       assert.equal(Number(result.commission.commission_amount), 2);
+      const settlementCreate=await request('/v1/admin/shipping/settlements','POST',admin.token,{commission_ledger_id:result.commission.id});
+      assert.equal(settlementCreate.status,201);
+      const settlementData=await settlementCreate.json();
+      assert.equal(settlementData.payment_processed,false);
+      assert.equal(Number(settlementData.settlement.amount),18);
+      const duplicateSettlement=await request('/v1/admin/shipping/settlements','POST',admin.token,{commission_ledger_id:result.commission.id});
+      assert.equal(duplicateSettlement.status,409);
+      const settlementPaid=await request(`/v1/admin/shipping/settlements/${settlementData.settlement.id}/state`,'POST',admin.token,{status:'paid',payment_reference:'BANK-TEST-0001',note:'External transfer reference recorded'});
+      assert.equal(settlementPaid.status,200);
+      assert.equal((await settlementPaid.json()).payment_processed,false);
+      const settlementReport=await request('/v1/admin/shipping/settlements?status=paid','GET',admin.token);
+      assert.equal(settlementReport.status,200);
+      const savedSettlement=(await settlementReport.json()).settlements.find(x=>x.id===settlementData.settlement.id);
+      assert.equal(savedSettlement.status,'paid');
+      assert.equal(savedSettlement.payment_reference,'BANK-TEST-0001');
+      const settlementEvents=await pool.query('SELECT event_type,to_status FROM shipping_settlement_events WHERE settlement_id=$1 ORDER BY id',[settlementData.settlement.id]);
+      assert.deepEqual(settlementEvents.rows.map(x=>x.event_type),['prepared','marked_paid']);
+
     }
   }
 
