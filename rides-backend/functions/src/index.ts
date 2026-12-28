@@ -355,7 +355,7 @@ export const adminSetCaptainStatus = onCall(async r => {
   return {updated:true};
 });
 export const adminSetAccountBlocked = onCall(async r => {
-  const actor=requireAdmin(r), {accountId,accountType,blocked,reason}=r.data??{};
+  const actor=await requireAdmin(r), {accountId,accountType,blocked,reason}=r.data??{};
   if(typeof accountId!=="string"||!["customer","captain"].includes(accountType)||typeof blocked!=="boolean")
     throw new HttpsError("invalid-argument","بيانات الحظر غير صحيحة");
   const col=accountType==="captain"?"captains":"users", ref=db.collection(col).doc(accountId);
