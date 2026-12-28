@@ -388,6 +388,126 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
+    if (req.method==='GET' && url.pathname==='/v1/courier/dispatch-profile') {
+      const courier=await authenticate(req);
+      if (!courier) return json(res,401,{error:'unauthorized'});
+      if (courier.role!=='courier') return json(res,403,{error:'courier_only'});
+      const result=await pool.query(
+        'SELECT available,service_zones,max_active_shipments,updated_at FROM shipping.dispatch_profiles WHERE operator_id=$1',
+        [courier.id]
+      );
+      return json(res,200,{dispatch:result.rows[0] || {available:false,service_zones:[],max_active_shipments:5}});
+    }
+
+    if (req.method==='PATCH' && url.pathname==='/v1/courier/dispatch-profile') {
+      const courier=await authenticate(req);
+      if (!courier) return json(res,401,{error:'unauthorized'});
+      if (courier.role!=='courier' || courier.status!=='approved') return json(res,403,{error:'approved_courier_required'});
+      const body=await readBody(req);
+      const zones=Array.isArray(body.service_zones)?body.service_zones.map(x=>String(x).trim()).filter(Boolean):[];
+      if (zones.length>30 || zones.some(x=>x.length>100) ||
+          typeof body.available!=='boolean' ||
+          !Number.isInteger(body.max_active_shipments) || body.max_active_shipments<1 || body.max_active_shipments>20) {
+        return json(res,400,{error:'invalid_dispatch_profile'});
+      }
+      const result=await pool.query(`
+        INSERT INTO shipping.dispatch_profiles(operator_id,available,service_zones,max_active_shipments,updated_at)
+        VALUES($1,$2,$3,$4,now())
+        ON CONFLICT(operator_id) DO UPDATE SET available=EXCLUDED.available,
+          service_zones=EXCLUDED.service_zones,max_active_shipments=EXCLUDED.max_active_shipments,updated_at=now()
+        RETURNING available,service_zones,max_active_shipments,updated_at
+      `,[courier.id,body.available,zones,body.max_active_shipments]);
+      return json(res,200,{dispatch:result.rows[0]});
+    }
+
+    if (req.method==='GET' && url.pathname==='/v1/carrier/couriers/eligible') {
+      const carrier=await authenticate(req);
+      if (!carrier) return json(res,401,{error:'unauthorized'});
+      if (carrier.role!=='carrier' || carrier.status!=='approved') return json(res,403,{error:'approved_carrier_required'});
+      const pickup=String(url.searchParams.get('pickup_zone')||'').trim();
+      const destination=String(url.searchParams.get('destination_zone')||'').trim();
+      if (!pickup || !destination || pickup.length>100 || destination.length>100) return json(res,400,{error:'pickup_and_destination_required'});
+      const result=await pool.query(`
+        SELECT o.id,o.display_name,o.phone_e164,p.max_active_shipments,
+          count(s.id)::int AS active_shipments
+        FROM shipping.operators o
+        JOIN shipping.dispatch_profiles p ON p.operator_id=o.id AND p.available=true
+        LEFT JOIN shipping.shipments s ON s.courier_id=o.id AND s.state IN ('assigned','picked_up','in_transit')
+        WHERE o.role='courier' AND o.status='approved'
+          AND (cardinality(p.service_zones)=0 OR
+               (EXISTS(SELECT 1 FROM unnest(p.service_zones) z WHERE lower(z)=lower($1))
+                AND EXISTS(SELECT 1 FROM unnest(p.service_zones) z WHERE lower(z)=lower($2))))
+        GROUP BY o.id,o.display_name,o.phone_e164,p.max_active_shipments
+        HAVING count(s.id)<p.max_active_shipments
+        ORDER BY count(s.id),o.created_at
+        LIMIT 100
+      `,[pickup,destination]);
+      return json(res,200,{couriers:result.rows});
+    }
+
+    if (req.method==='GET' && url.pathname==='/v1/carrier/shipping-quote-requests') {
+      const carrier=await authenticate(req);
+      if (!carrier) return json(res,401,{error:'unauthorized'});
+      if (carrier.role!=='carrier' || carrier.status!=='approved') return json(res,403,{error:'approved_carrier_required'});
+      const result=await pool.query(`
+        SELECT r.id,r.pickup,r.destination,r.package_description,r.cod_amount,r.expires_at,r.created_at,
+          count(o.id)::int AS offer_count
+        FROM shipping.quote_requests r
+        LEFT JOIN shipping.quote_offers o ON o.request_id=r.id
+        WHERE r.status='open' AND r.expires_at>now()
+          AND NOT EXISTS(SELECT 1 FROM shipping.quote_offers own WHERE own.request_id=r.id AND own.carrier_id=$1)
+        GROUP BY r.id ORDER BY r.created_at DESC LIMIT 100
+      `,[carrier.id]);
+      return json(res,200,{requests:result.rows});
+    }
+
+    if (req.method==='GET' && url.pathname==='/v1/carrier/shipping-quote-offers/mine') {
+      const carrier=await authenticate(req);
+      if (!carrier) return json(res,401,{error:'unauthorized'});
+      if (carrier.role!=='carrier') return json(res,403,{error:'carrier_only'});
+      const result=await pool.query(`
+        SELECT o.id,o.request_id,o.amount,o.note,o.status,o.created_at,r.pickup,r.destination,r.expires_at
+        FROM shipping.quote_offers o JOIN shipping.quote_requests r ON r.id=o.request_id
+        WHERE o.carrier_id=$1 ORDER BY o.created_at DESC LIMIT 100
+      `,[carrier.id]);
+      return json(res,200,{offers:result.rows});
+    }
+
+    const quoteOfferMatch=/^\/v1\/shipping\/quote-requests\/([0-9a-f-]{36})\/offers$/.exec(url.pathname);
+    if (req.method==='POST' && quoteOfferMatch) {
+      const carrier=await authenticate(req);
+      if (!carrier) return json(res,401,{error:'unauthorized'});
+      if (carrier.role!=='carrier' || carrier.status!=='approved') return json(res,403,{error:'approved_carrier_required'});
+      const body=await readBody(req);
+      const amount=Number(body.amount);
+      const note=String(body.note||'').trim();
+      if (!Number.isFinite(amount) || amount<=0 || note.length>1000) return json(res,400,{error:'invalid_quote_offer'});
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const request=(await client.query(
+          "SELECT id FROM shipping.quote_requests WHERE id=$1 AND status='open' AND expires_at>now() FOR UPDATE",
+          [quoteOfferMatch[1]]
+        )).rows[0];
+        if (!request) { await client.query('ROLLBACK'); return json(res,404,{error:'open_quote_request_not_found'}); }
+        const inserted=await client.query(`
+          INSERT INTO shipping.quote_offers(request_id,carrier_id,amount,note)
+          VALUES($1,$2,$3,$4)
+          RETURNING id,request_id,amount,note,status,created_at
+        `,[request.id,carrier.id,amount,note]);
+        await client.query(
+          "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.quote_offer.created',$1::jsonb)",
+          [JSON.stringify({offerId:inserted.rows[0].id,requestId:request.id,carrierId:carrier.id})]
+        );
+        await client.query('COMMIT');
+        return json(res,201,{offer:inserted.rows[0]});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        if (error.code==='23505') return json(res,409,{error:'offer_already_submitted'});
+        throw error;
+      } finally { client.release(); }
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/shipments/mine') {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
