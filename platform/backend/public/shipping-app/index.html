@@ -79,6 +79,18 @@
           <button class="primary wide">إنشاء الشحنة وإصدار رقم التتبع</button>
         </form>
       </div>
+      <section id="shippingQuotes" class="panel" hidden>
+        <div class="panel-head"><div><p class="eyebrow">منافسة عروض الشحن</p><h2>طلبات تسعير متاحة</h2></div><span id="quoteRequestCount" class="count">0</span></div>
+        <form id="quoteOfferForm" class="form-grid">
+          <label class="wide">طلب الشحن<select id="quoteRequestId" required><option value="">اختر طلبًا مفتوحًا</option></select></label>
+          <label>قيمة عرض الشحن (جنيه)<input id="quoteOfferAmount" type="number" min="0.01" step="0.01" required></label>
+          <label class="wide">تفاصيل العرض / مدة التوصيل<input id="quoteOfferNote" maxlength="1000" placeholder="مثال: التوصيل خلال يوم عمل"></label>
+          <button class="primary">إرسال عرض السعر</button>
+        </form>
+        <div id="quoteRequestList" class="shipment-grid"><div class="empty">لا توجد طلبات تسعير.</div></div>
+        <h3>عروضي السابقة</h3>
+        <div id="myQuoteOffers" class="events-list">—</div>
+      </section>
       <div class="section-title"><div><p class="eyebrow">سجل التشغيل</p><h2>الشحنات</h2></div><span id="shipmentCount" class="count">0</span></div>
       <div id="shipments" class="shipment-grid"><div class="empty">لا توجد شحنات لعرضها.</div></div>
       <section id="ordersPanel" hidden>
