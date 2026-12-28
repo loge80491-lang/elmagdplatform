@@ -29,6 +29,22 @@ service cloud.firestore {
         || (d.captainId == request.auth.uid && !captainBlocked(request.auth.uid))
       );
     }
+    function canWriteTripPosition(tripId, uid) {
+      let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
+      return signedIn() && request.auth.uid == uid
+        && trip.state in ['accepted','arrived','started']
+        && ((trip.customerId == uid && !userBlocked(uid))
+          || (trip.captainId == uid && verifiedCaptain(uid) && !captainBlocked(uid)));
+    }
+    function validTripPosition() {
+      return request.resource.data.keys().hasAll(['actorId','lat','lng','accuracy','updatedAt'])
+        && request.resource.data.keys().hasOnly(['actorId','lat','lng','accuracy','updatedAt'])
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.accuracy is number && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 10000
+        && request.resource.data.updatedAt == request.time;
+    }
     function validPhoneProfileUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'phoneUpdatedAt'])
         && request.resource.data.diff(resource.data).affectedKeys().hasAll(['phone', 'phoneUpdatedAt'])
@@ -249,6 +265,15 @@ service cloud.firestore {
             && request.resource.data.captainId == request.auth.uid));
       allow delete: if false;
     }
+    match /tripLocations/{tripId}/positions/{uid} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
+        && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted','arrived','started'];
+      allow create, update: if canWriteTripPosition(tripId, uid) && validTripPosition();
+      allow delete: if false;
+    }
+
     match /tripEvents/{tripId}/events/{eventId} {
       allow read: if signedIn()
         && exists(/databases/$(database)/documents/trips/$(tripId))
