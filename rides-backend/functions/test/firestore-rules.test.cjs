@@ -350,6 +350,7 @@ test("customer offer selection closes every competing offer atomically and only 
   });
  }
  const results=await Promise.allSettled([choose(captainA),choose(captainB)]);
+ console.log("Offer selection race outcomes:",results.map(x=>x.status==="fulfilled"?"fulfilled":String(x.reason?.code||x.reason?.message||x.reason)));
  assert.equal(results.filter(x=>x.status==="fulfilled").length,1);
  assert.equal(results.filter(x=>x.status==="rejected").length,1);
  const trip=(await getDoc(doc(db,"trips",tripId))).data();
