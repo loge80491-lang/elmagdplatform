@@ -19,6 +19,12 @@
 <div class="toolbar"><div><h1 id="welcome">مرحبًا</h1><p id="accountState" class="muted"></p></div><button id="signOut" class="secondary">تسجيل الخروج</button></div>
 <section id="customerBox" class="panel hidden">
 <h2>طلب رحلة</h2><p class="muted">حدد موقع الانطلاق والوجهة. يلزم السماح بمشاركة الموقع أثناء الرحلة.</p>
+<h3 class="vehicle-heading">اختر نوع المركبة</h3>
+<div class="vehicle-options" role="group" aria-label="نوع المركبة">
+<button type="button" class="vehicle-card selected" data-vehicle="car" aria-pressed="true"><span class="vehicle-icon" aria-hidden="true">🚗</span><strong>سيارة</strong><small>رحلات فردية وعائلية</small></button>
+<button type="button" class="vehicle-card" data-vehicle="motorcycle" aria-pressed="false"><span class="vehicle-icon" aria-hidden="true">🏍️</span><strong>موتوسيكل</strong><small>تنقل فردي خفيف</small></button>
+<button type="button" class="vehicle-card" data-vehicle="large_car" aria-pressed="false"><span class="vehicle-icon" aria-hidden="true">🚐</span><strong>سيارة كبيرة</strong><small>مجموعة أو أمتعة أكثر</small></button>
+</div>
 <div class="actions"><button id="useMyLocation" class="secondary">استخدم موقعي كنقطة انطلاق</button><button id="pickPickup" class="secondary">اختيار نقطة الانطلاق على الخريطة</button><button id="pickDestination" class="secondary">اختيار الوجهة على الخريطة</button><span id="pickupStatus" class="muted">اضغط على الخريطة لتحديد نقطة الانطلاق.</span></div>
 <div id="requestMap" aria-label="خريطة اختيار الانطلاق والوجهة"></div><p id="selectionStatus" class="muted">الاختيار الحالي: نقطة الانطلاق</p>
 <div class="grid"><label>خط العرض للوجهة<input id="destLat" type="number" step="any" placeholder="يُملأ من الخريطة"></label><label>خط الطول للوجهة<input id="destLng" type="number" step="any" placeholder="يُملأ من الخريطة"></label></div>
