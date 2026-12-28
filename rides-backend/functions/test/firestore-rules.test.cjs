@@ -409,6 +409,17 @@ test("offer revision forces customer to refresh a stale offer list before choosi
  for(const item of finalOffers.docs) assert.equal(item.data().status,item.id===captainA?"accepted":"closed");
 });
  
+test("open trip reads require a fresh captain location", async()=>{
+ const captainId="fresh-location-captain", customerId="fresh-location-customer";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"captainLocations",captainId),{captainId,lat:30,lng:31,updatedAt:new Date(Date.now()-180000)});
+  await setDoc(doc(db,"trips","fresh-location-trip"),{customerId,captainId:null,state:"requested",pickup:{lat:30.001,lng:31.001},pickupLat:30.001,pickupLng:31.001,requestedAt:new Date()});
+ });
+ const db=env.authenticatedContext(captainId).firestore();
+ await assertFails(getDoc(doc(db,"trips","fresh-location-trip")));
+});
 test("verified captain can save only their own valid location for nearby-trip filtering", async()=>{
  const captainId="nearby-location-captain";
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"offline"});});
