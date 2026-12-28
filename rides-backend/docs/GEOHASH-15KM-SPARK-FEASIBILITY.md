@@ -80,3 +80,24 @@ Cloud Functions deployment on Firebase requires the Blaze billing plan; do not e
 - PR #10 must remain Draft and unmerged.
 - No Firebase rules/functions are deployed; no Blaze plan is enabled.
 - No WordPress `/rides/` page, production deployment, real ride, payment, wallet, or MEP file is changed.
+
+## Emulator evidence recorded (2026-12-28)
+
+The current rules test at `rides-backend/functions/test/firestore-rules.test.cjs` seeds:
+- one verified, online captain with a fresh `captainLocations/{uid}` record;
+- one requested trip inside the conservative coordinate bound;
+- one requested trip well outside it.
+
+The test then asserts:
+- a direct document read of the in-bound trip succeeds for the verified/online captain;
+- a direct document read of the out-of-bound trip fails;
+- a pending captain cannot read the in-bound trip;
+- a collection query constrained to a small pickup-coordinate rectangle still fails, because Firestore Rules cannot prove that every possible result is within the caller-specific radius.
+
+This is evidence for the current direct-read rule behavior in the emulator, **not** proof that a Geohash dispatch implementation works. No Geohash index or dispatch subscription has been implemented.
+
+CI for head commit `6cc138613cbe2f3c008bf4219a126a3a3c4a8fa2` was checked again:
+- Elmagd Rides CI run `52271271961`: completed / success.
+- Elmagd Platform R90 preflight run `52271272022`: completed / success.
+
+These are repository CI results only. They do not establish two-device GPS behavior, production Firebase rule deployment, or a secure 15 km list query.
