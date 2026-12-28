@@ -25,8 +25,8 @@ service cloud.firestore {
     }
     function tripMember(d) {
       return signedIn() && (
-        (d.customerId == request.auth.uid && !userBlocked(request.auth.uid))
-        || (d.captainId == request.auth.uid && !captainBlocked(request.auth.uid))
+        (d.get('customerId', null) == request.auth.uid && !userBlocked(request.auth.uid))
+        || (d.get('captainId', null) == request.auth.uid && !captainBlocked(request.auth.uid))
       );
     }
     function canWriteTripPosition(tripId, uid) {
@@ -171,8 +171,8 @@ service cloud.firestore {
     function validNearbyTrip(d) {
       let locationPath = /databases/$(database)/documents/captainLocations/$(request.auth.uid);
       return signedIn() && verifiedOnlineCaptain() && !captainBlocked(request.auth.uid)
-        && d.state == 'requested' && d.captainId == null
-        && d.pickupLat is number && d.pickupLng is number
+        && d.get('state', '') == 'requested' && d.get('captainId', 'missing') == null
+        && d.get('pickupLat', null) is number && d.get('pickupLng', null) is number
         && exists(locationPath)
         && captainLocationWithinRadius(d, locationPath);
     }
