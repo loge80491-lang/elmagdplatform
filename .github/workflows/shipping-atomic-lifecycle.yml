@@ -55,3 +55,10 @@ jobs:
       - name: Migration plan
         working-directory: platform/backend
         run: npm run migrate:plan
+
+      - name: Apply isolated Shipping schema foundation
+        working-directory: platform/backend
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../shipping-api/db/001_shipping_core.sql
+      - name: Verify Shipping schema has no cross-product foreign keys
+        working-directory: platform/backend
+        run: node ../shipping-api/tests/schema-isolation.test.cjs
