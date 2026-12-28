@@ -196,5 +196,6 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
   assert.ok(audit.docs.some(x => x.data().action === "captain_status" && x.data().targetId === captain.uid));
   assert.ok(audit.docs.some(x => x.data().action === "account_block" && x.data().targetId === customer.uid));
   assert.ok(audit.docs.some(x => x.data().action === "commission_update"));
-  assert.ok(audit.docs.some(x => x.data().action === "wallet_topup_confirmed" && x.data().targetId === captain.uid));
+  assert.equal(audit.docs.some(x => x.data().action === "wallet_topup_confirmed"), false,
+    "disabled wallet funding must not emit a successful top-up audit event");
 });
