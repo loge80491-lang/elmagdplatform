@@ -110,6 +110,10 @@ test('carrier assignment and status changes roll back when audit-event insertion
     { available, service_zones: zones, max_active_shipments: max }
   );
   assert.equal((await setDispatch(true, ['test'], 2)).status, 200);
+  const dispatchRead = await request('/v1/courier/dispatch-profile', 'GET', courier.session.token);
+  assert.equal(dispatchRead.status, 200);
+  assert.deepEqual((await dispatchRead.json()).dispatch.service_zones, ['test']);
+
 
   const commissionRate = await request('/v1/admin/commission-settings', 'POST', admin.token, {
     service_code: 'carrier_delivery', rate_percent: 10
