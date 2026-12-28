@@ -5,6 +5,7 @@ import { buildCaptainDispatchPlan } from "./dispatch-plan.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { canTransition, type TripState } from "./trip-state";
 import { canDispatchTripToCaptain } from "./dispatch-eligibility.js";
+import { getTripEligibleZoneIds, resolveCaptainDispatchLocation, type ServiceArea } from "./dispatch-zones.js";
 
 initializeApp();
 const db = getFirestore();
@@ -393,6 +394,18 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
     : initial.requestedAt instanceof Date ? initial.requestedAt.getTime() : NaN;
   if (!Number.isFinite(requestedAtMs) || !pointOk(initial.pickup)) return;
 
+  const areaSnapshot = await db.collection("serviceAreas").where("active", "==", true).get();
+  const serviceAreas: ServiceArea[] = areaSnapshot.docs.map(areaDoc => ({
+    id: areaDoc.id,
+    center: areaDoc.data().center,
+    radiusKm: areaDoc.data().radiusKm,
+    adjacentZoneIds: Array.isArray(areaDoc.data().adjacentZoneIds) ? areaDoc.data().adjacentZoneIds : [],
+    active: areaDoc.data().active === true
+  }));
+  const tripEligibleZoneIds = getTripEligibleZoneIds(initial.pickup, serviceAreas);
+  // No configured service zone covers this pickup; fail closed instead of broadcasting widely.
+  if (tripEligibleZoneIds.length === 0) return;
+
   const tripRef = db.collection("trips").doc(tripId);
   const onlineQuery = db.collection("captains")
     .where("availability", "==", "online")
@@ -419,14 +432,27 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
         const location = locationSnap.data();
         const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
           ? location.updatedAt.toMillis() : NaN;
+        const serviceZoneIds = Array.isArray(captain?.serviceZoneIds)
+          ? captain.serviceZoneIds.filter((zoneId: unknown): zoneId is string => typeof zoneId === "string")
+          : [];
+        const resolvedLocation = resolveCaptainDispatchLocation({
+          liveLocation: location ? { lat: location.lat, lng: location.lng } : null,
+          locationUpdatedAtMs: updatedAtMs,
+          nowMs: Date.now(),
+          selectedZoneIds: serviceZoneIds,
+          eligibleZoneIds: tripEligibleZoneIds,
+          areas: serviceAreas,
+          pickup: live.pickup
+        });
         return {
           uid: captainDoc.id,
+          serviceZoneIds,
           status: {
             verified: captain?.verificationStatus === "verified",
             online: captain?.availability === "online",
             blocked: captain?.blocked === true,
-            location: location ? { lat: location.lat, lng: location.lng } : null,
-            locationUpdatedAtMs: updatedAtMs
+            location: resolvedLocation?.location ?? null,
+            locationUpdatedAtMs: resolvedLocation?.locationUpdatedAtMs ?? NaN
           }
         };
       }));
@@ -438,8 +464,9 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
         captainId: live.captainId,
         pickup: live.pickup,
         requestedAtMs,
-        vehicleType: live.vehicleType
-      }, currentCandidates, nowMs, 60_000, 15);
+        vehicleType: live.vehicleType,
+        eligibleZoneIds: tripEligibleZoneIds
+      }, currentCandidates, nowMs, 60_000, 15, 20);
 
       for (const entry of entries) {
         const inboxRef = db.collection("captainDispatchInbox")
