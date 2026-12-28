@@ -31,7 +31,7 @@ The tracked production-bound `rides-backend/.firebaserc` and `rides-frontend/fir
 
 ## Owner actions still required
 
-- Create the new Firebase project on Spark, register a new Web App, enable Email/Password, and create Firestore.
+- Use the supplied Spark project `elmaged-staging-30153`, register its Web App, enable Email/Password, and create Firestore.
 - Apply staging Firestore rules/indexes using the explicit `--project "$STAGING_PROJECT_ID"` command in the runbook.
 - Create two test accounts, approve the test captain profile, and create one staging test service-area document.
 - Authenticate the local worker with staging-only Application Default Credentials.
