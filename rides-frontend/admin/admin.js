@@ -35,9 +35,7 @@ async function refresh(){
     const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
     const settingData=settings.exists()?settings.data():{};
     data={captains:rows(captains),users:rows(users),trips:rows(trips),commissionPercent:settingData.commissionPercent??0,
-      tariff:{baseFare:settingData.baseFare??0,perKm:settingData.perKm??0,perMinute:settingData.perMinute??0,
-        minimumFare:settingData.minimumFare??0,tariffEnabled:settingData.tariffEnabled===true,
-        tariffVersion:settingData.tariffVersion??"1"}};
+      tariff:{tariffEnabled:false}};
     render();$("status").textContent="تم تحديث البيانات من Firestore.";
   }catch(e){$("status").textContent="تعذر تحميل البيانات: "+e.message;}
 }
@@ -78,40 +76,11 @@ function renderTrips(){
   el.innerHTML="<h2>متابعة الرحلات</h2>"+(data.trips||[]).map(t=>`<div class="item"><b>رحلة ${esc(t.id)}</b><span class="pill">${esc(t.state)}</span><p>العميل: ${esc(t.customerId)} · الكابتن: ${esc(t.captainId||"لم يُعيّن")}</p><p>الأجرة: ${esc(t.fare?.status==="tariff_not_active"?"التعريفة غير مفعّلة":(t.fare?.total??t.agreedPrice??"غير محددة"))} ${t.fare?.total!=null||t.agreedPrice!=null?"جنيه":""}</p></div>`).join("")||"<p>لا توجد رحلات.</p>";
 }
 function renderFinance(){
-  const el=$("finance"),t=data.tariff;
-  el.innerHTML=`<h2>تعريفة الرحلات (جنيه مصري)</h2>
-    <p class="muted">التعريفة لا تُستخدم في حساب الرحلات إلا بعد تفعيلها. المسافة الحالية تقديرية بخط مستقيم وليست مسافة طريق.</p>
-    <div class="item"><label>فتح/إيقاف التعريفة <input id="tariffEnabled" type="checkbox" ${t.tariffEnabled?"checked":""}></label>
-    <label>سعر بداية الرحلة <input id="baseFare" type="number" min="0" max="10000" step="0.5" value="${esc(t.baseFare)}"></label>
-    <label>سعر الكيلومتر <input id="perKm" type="number" min="0" max="1000" step="0.1" value="${esc(t.perKm)}"></label>
-    <label>سعر الدقيقة <input id="perMinute" type="number" min="0" max="1000" step="0.1" value="${esc(t.perMinute)}"></label>
-    <label>الحد الأدنى للأجرة <input id="minimumFare" type="number" min="0" max="10000" step="0.5" value="${esc(t.minimumFare)}"></label>
-    <label>إصدار التعريفة <input id="tariffVersion" type="text" maxlength="40" value="${esc(t.tariffVersion)}"></label>
-    <button id="saveTariff">حفظ إعدادات التعريفة</button>
-    <p class="muted">الحالة الحالية: ${t.tariffEnabled?"مفعّلة":"متوقفة — لا تُحسب أجرة نهائية"}</p></div>
+  const el=$("finance");
+  el.innerHTML=`<h2>نظام تسعير الرحلات</h2>
+    <p class="muted">لا توجد تعريفة تلقائية. كل كابتن يرسل السعر الذي يحدده، والعميل يختار العرض المناسب. السعر المختار يُثبت في الرحلة.</p>
     <hr><h2>العمولة</h2><label>نسبة العمولة %<input id="commission" type="number" min="0" max="50" step="0.1" value="${esc(data.commissionPercent)}"></label><button id="saveCommission">حفظ النسبة</button>
     <hr><h2>المحافظ</h2><p class="muted">الشحن المالي وتعديل الأرصدة معطلان في هذه النسخة.</p>`;
-  el.querySelector("#saveTariff").onclick=async()=>{
-    const tariff={baseFare:Number($("baseFare").value),perKm:Number($("perKm").value),
-      perMinute:Number($("perMinute").value),minimumFare:Number($("minimumFare").value),
-      tariffEnabled:$("tariffEnabled").checked,tariffVersion:$("tariffVersion").value.trim()||"1"};
-    if(![tariff.baseFare,tariff.perKm,tariff.perMinute,tariff.minimumFare].every(Number.isFinite)
-      ||tariff.baseFare<0||tariff.baseFare>10000||tariff.perKm<0||tariff.perKm>1000
-      ||tariff.perMinute<0||tariff.perMinute>1000||tariff.minimumFare<0||tariff.minimumFare>10000){
-      alert("راجع القيم؛ يجب أن تكون موجبة وضمن الحدود الموضحة.");return;
-    }
-    if(tariff.tariffEnabled&&![tariff.baseFare,tariff.perKm,tariff.perMinute,tariff.minimumFare].some(v=>v>0)){
-      alert("أدخل قيمة واحدة على الأقل قبل تفعيل التعريفة.");return;
-    }
-    if(tariff.tariffEnabled&&!confirm("تفعيل هذه التعريفة سيؤثر على حساب أجور الرحلات الجديدة عند إنهائها. هل تؤكد؟"))return;
-    const actor=auth.currentUser.uid,ref=doc(db,"adminSettings","main"),audit=doc(collection(db,"adminAudit"));
-    try{await runTransaction(db,async tx=>{
-      tx.set(ref,{...tariff,updatedAt:serverTimestamp(),updatedBy:actor},{merge:true});
-      tx.set(audit,{actor,action:"fare_tariff_update",tariffEnabled:tariff.tariffEnabled,
-        tariffVersion:tariff.tariffVersion,at:serverTimestamp()});
-    });await refresh();}
-    catch(e){alert("تعذر حفظ التعريفة: "+e.message);}
-  };
   el.querySelector("#saveCommission").onclick=async()=>{
     const value=Number($("commission").value);if(!Number.isFinite(value)||value<0||value>50){alert("النسبة يجب أن تكون بين 0 و50.");return;}
     const actor=auth.currentUser.uid,ref=doc(db,"adminSettings","main"),audit=doc(collection(db,"adminAudit"));

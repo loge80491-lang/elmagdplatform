@@ -1,7 +1,11 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, FieldPath, Timestamp } from "firebase-admin/firestore";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { buildCaptainDispatchPlan } from "./dispatch-plan.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { canTransition, type TripState } from "./trip-state";
+import { canDispatchTripToCaptain } from "./dispatch-eligibility.js";
+import { getTripEligibleZoneIds, resolveCaptainDispatchLocation, type ServiceArea } from "./dispatch-zones.js";
 
 initializeApp();
 const db = getFirestore();
@@ -12,30 +16,6 @@ const uid = (r: any) => {
 };
 const pointOk = (p: any) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
   && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
-const km = (a: any,b: any) => {
-  const rad=(n:number)=>n*Math.PI/180, d1=rad(b.lat-a.lat), d2=rad(b.lng-a.lng);
-  const h=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;
-  return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
-};
-// Fare is calculated only from an explicitly enabled admin tariff.
-// Distance currently uses straight-line coordinates, not road-routing distance.
-const fare = (distance:number, minutes:number, tariff:any) => {
-  if(!tariff || tariff.tariffEnabled!==true) return {
-    currency:"EGP",status:"tariff_not_active",tariffVersion:"NONE",total:null
-  };
-  const base=Number(tariff.baseFare), perKm=Number(tariff.perKm);
-  const perMinute=Number(tariff.perMinute), minimum=Number(tariff.minimumFare);
-  if(![base,perKm,perMinute,minimum].every(Number.isFinite)
-    ||[base,perKm,perMinute,minimum].some(v=>v<0))
-    throw new HttpsError("failed-precondition","إعدادات التعريفة غير صالحة؛ راجع لوحة الإدارة");
-  const distanceCost=distance*perKm, timeCost=minutes*perMinute;
-  const total=Math.round(Math.max(minimum,base+distanceCost+timeCost)*100)/100;
-  return {currency:"EGP",status:"estimated",tariffVersion:String(tariff.tariffVersion??"1"),
-    calculationMethod:"straight_line_distance",distanceKm:Math.round(distance*100)/100,
-    durationMinutes:Math.round(minutes*100)/100,base,distance:Math.round(distanceCost*100)/100,
-    time:Math.round(timeCost*100)/100,minimum,total};
-};
-
 export const createTrip = onCall(async r => {
   const customerId=uid(r), {pickup,destination,requestId}=r.data ?? {};
   if (!pointOk(pickup)||!pointOk(destination)||typeof requestId!=="string"||requestId.length<12)
@@ -64,34 +44,10 @@ export const createTrip = onCall(async r => {
   return {tripId:requestId,state:"requested"};
 });
 
+/** Legacy direct captain acceptance is disabled: only customer offer selection assigns a trip. */
 export const acceptTrip = onCall(async r=>{
-  const captainId=uid(r), {tripId,requestId}=r.data??{};
-  if(typeof tripId!=="string"||typeof requestId!=="string"||requestId.length<8)
-    throw new HttpsError("invalid-argument","بيانات القبول غير صحيحة");
-  const trip=db.collection("trips").doc(tripId);
-  const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
-  const locations=db.collection("tripLocations").doc(tripId);
-  await db.runTransaction(async tx=>{
-    const [t,e,c]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId))]);
-    if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
-    if(e.exists) {
-      const d=t.data()!;
-      if(e.data()?.actorId===captainId && d.captainId===captainId && d.state!=="requested")
-        return;
-      throw new HttpsError("already-exists","معرّف طلب القبول مستخدم");
-    }
-    if(t.data()?.state!=="requested"||t.data()?.captainId)
-      throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
-      throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
-    tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
-    tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
-    // Bind the captain to the location document in the same transaction as acceptance.
-    tx.set(locations,{
-      customerId:t.data()!.customerId,captainId,updatedAt:FieldValue.serverTimestamp()
-    },{merge:true});
-  });
-  return {tripId,state:"accepted"};
+  uid(r);
+  throw new HttpsError("failed-precondition","تم إيقاف القبول المباشر؛ يجب على الكابتن تقديم عرض سعر ويختار العميل العرض بنفسه.");
 });
 
 export const advanceTrip = onCall(async r=>{
@@ -103,9 +59,7 @@ export const advanceTrip = onCall(async r=>{
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   let output:any;
   await db.runTransaction(async tx=>{
-    const [t,e,tariffSnap]=await Promise.all([
-      tx.get(trip),tx.get(event),tx.get(db.collection("adminSettings").doc("main"))
-    ]);
+    const [t,e]=await Promise.all([tx.get(trip),tx.get(event)]);
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=t.data()!, state=d.state as State;
     if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
@@ -120,16 +74,18 @@ export const advanceTrip = onCall(async r=>{
     if(nextState==="arrived") patch.arrivedAt=FieldValue.serverTimestamp();
     if(nextState==="started") patch.startedAt=FieldValue.serverTimestamp();
     if(nextState==="finished"){
+      if(typeof d.acceptedOfferId!=="string"||d.acceptedOfferId!==d.captainId
+        ||!Number.isFinite(d.agreedPrice)||d.agreedPrice<=0)
+        throw new HttpsError("failed-precondition","لا يمكن إنهاء الرحلة دون عرض سعر اختاره العميل");
+      const acceptedOffer=await tx.get(trip.collection("offers").doc(d.acceptedOfferId));
+      if(!acceptedOffer.exists||acceptedOffer.data()?.status!=="accepted"
+        ||acceptedOffer.data()?.captainId!==d.captainId
+        ||acceptedOffer.data()?.price!==d.agreedPrice)
+        throw new HttpsError("failed-precondition","العرض المعتمد لا يطابق السعر المتفق عليه");
+      const agreed=Math.round(Number(d.agreedPrice)*100)/100;
       patch.finishedAt=FieldValue.serverTimestamp();
-      const start=d.startedAt?.toMillis?.() ?? Date.now();
-      const elapsedMinutes=Math.max(0,(Date.now()-start)/60000);
-      const agreed=Number(d.agreedPrice);
-      // A customer-accepted captain offer is the agreed amount; do not overwrite it
-      // with an estimated admin tariff at trip completion.
-      patch.fare=Number.isFinite(agreed)&&agreed>=0
-        ? {currency:"EGP",status:"agreed_offer",calculationMethod:"accepted_captain_offer",
-            agreedPrice:Math.round(agreed*100)/100,total:Math.round(agreed*100)/100}
-        : fare(km(d.pickup,d.destination),elapsedMinutes,tariffSnap.data());
+      patch.fare={currency:"EGP",status:"agreed_offer",calculationMethod:"accepted_captain_offer",
+        agreedPrice:agreed,total:agreed};
     }
     if(nextState==="cancelled") patch.cancelledAt=FieldValue.serverTimestamp();
     tx.update(trip,patch);
@@ -237,23 +193,54 @@ export const offerPrice = onCall(async r => {
   const tripRef=db.collection("trips").doc(tripId);
   const captainRef=db.collection("captains").doc(captainId);
   const offerRef=tripRef.collection("offers").doc(captainId);
+  const inboxRef=db.collection("captainDispatchInbox").doc(captainId).collection("items").doc(tripId);
+  const locationRef=db.collection("captainLocations").doc(captainId);
   await db.runTransaction(async tx=>{
-    const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
+    const [trip,captain,old,inbox,location]=await Promise.all([
+      tx.get(tripRef),tx.get(captainRef),tx.get(offerRef),tx.get(inboxRef),tx.get(locationRef)
+    ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
-    if(trip.data()?.state!=="requested"||trip.data()?.captainId)
+    const tripData=trip.data()!;
+    if(tripData.state!=="requested"||tripData.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true
+      ||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
       throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
+    const inboxData=inbox.data();
+    if(!inbox.exists||inboxData?.captainUid!==captainId||inboxData?.tripId!==tripId
+      ||!Number.isFinite(inboxData?.expiresAtMs)||inboxData.expiresAtMs<=Date.now()
+      ||inboxData?.pickup?.lat!==tripData.pickup?.lat
+      ||inboxData?.pickup?.lng!==tripData.pickup?.lng)
+      throw new HttpsError("failed-precondition","طلب الرحلة غير موجود في صندوقك أو انتهت صلاحيته");
+    const locationData=location.data();
+    const locationUpdatedAtMs=typeof locationData?.updatedAt?.toMillis==="function"
+      ? locationData.updatedAt.toMillis()
+      : locationData?.updatedAt instanceof Date ? locationData.updatedAt.getTime() : NaN;
+    const eligible=canDispatchTripToCaptain({
+      trip:{state:tripData.state,captainId:tripData.captainId,pickup:tripData.pickup},
+      captain:{
+        verified:captain.data()?.verificationStatus==="verified",
+        online:captain.data()?.availability==="online",
+        blocked:captain.data()?.blocked===true,
+        location:locationData?{lat:locationData.lat,lng:locationData.lng}:null,
+        locationUpdatedAtMs
+      },
+      nowMs:Date.now(),
+      radiusKm:15
+    });
+    if(!eligible) throw new HttpsError("failed-precondition","موقعك غير حديث أو أصبحت خارج نطاق 15 كم من نقطة الانطلاق");
     if(old.exists) {
       if(old.data()?.requestId===requestId&&old.data()?.captainId===captainId) return;
       throw new HttpsError("already-exists","سبق إرسال عرض لهذه الرحلة من حسابك");
     }
-    tx.create(offerRef,{captainId,captainName:String(captain.data()?.displayName??"كابتن"),price:Math.round(price*100)/100,status:"pending",requestId,createdAt:FieldValue.serverTimestamp()});
+    const revision=Number(tripData.offersRevision??0);
+    if(!Number.isSafeInteger(revision)||revision<0) throw new HttpsError("failed-precondition","إصدار قائمة العروض غير صالح");
+    tx.update(tripRef,{offersRevision:revision+1});
+    tx.create(offerRef,{captainId,captainName:String(captain.data()?.displayName??"كابتن").slice(0,100),price:Math.round(price*100)/100,status:"pending",requestId,createdAt:FieldValue.serverTimestamp()});
   });
   return {tripId,status:"pending"};
 });
 
-/** Only the trip's customer may accept or reject a captain's offer. Acceptance is atomic. */
 export const respondToOffer = onCall(async r => {
   const customerId=uid(r), {tripId,captainId,decision,requestId}=r.data??{};
   if(typeof tripId!=="string"||typeof captainId!=="string"||typeof requestId!=="string"||requestId.length<8
@@ -284,11 +271,11 @@ export const respondToOffer = onCall(async r => {
     if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
       throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
     const price=offer.data()!.price;
-    tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
+    tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId,offersStatus:"closed"});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
     tx.set(locationRef,{customerId,captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
-    allOffers.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});});
+    allOffers.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"closed",respondedAt:FieldValue.serverTimestamp()});});
   });
   return {tripId,state:decision==="accept"?"accepted":"requested"};
 });
@@ -385,4 +372,179 @@ export const adminSetCommission = onCall(async r => {
 export const adminConfirmWalletTopUp = onCall(async r => {
   await requireAdmin(r);
   throw new HttpsError("failed-precondition","الشحن المالي الحقيقي معطل في هذه النسخة؛ لا يتم إنشاء أرصدة أو قيود مالية.");
+});
+
+
+/**
+ * Trusted pre-selection dispatch. Candidate pages are accumulated and ranked
+ * globally before the final transaction, so the cap is per trip (not per page).
+ * Only the nearest 20 currently eligible captains receive minimal inbox data.
+ */
+export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async event => {
+  const created = event.data;
+  const tripId = event.params.tripId;
+  if (!created || !tripId) return;
+  const initial = created.data();
+  if (initial.state !== "requested" || initial.captainId != null) return;
+
+  const requestedAtMs = typeof initial.requestedAt?.toMillis === "function"
+    ? initial.requestedAt.toMillis()
+    : initial.requestedAt instanceof Date ? initial.requestedAt.getTime() : NaN;
+  if (!Number.isFinite(requestedAtMs) || !pointOk(initial.pickup)) return;
+
+  const areaSnapshot = await db.collection("serviceAreas").where("active", "==", true).get();
+  const serviceAreas: ServiceArea[] = areaSnapshot.docs.map(areaDoc => ({
+    id: areaDoc.id,
+    center: areaDoc.data().center,
+    radiusKm: areaDoc.data().radiusKm,
+    adjacentZoneIds: Array.isArray(areaDoc.data().adjacentZoneIds) ? areaDoc.data().adjacentZoneIds : [],
+    active: areaDoc.data().active === true
+  }));
+  const tripEligibleZoneIds = getTripEligibleZoneIds(initial.pickup, serviceAreas);
+  if (tripEligibleZoneIds.length === 0) return;
+
+  const onlineQuery = db.collection("captains")
+    .where("availability", "==", "online")
+    .orderBy(FieldPath.documentId())
+    .limit(150);
+  const candidateIds: string[] = [];
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  while (true) {
+    const page = await (cursor ? onlineQuery.startAfter(cursor) : onlineQuery).get();
+    if (page.empty) break;
+    candidateIds.push(...page.docs.map(doc => doc.id));
+    cursor = page.docs[page.docs.length - 1];
+    if (page.size < 150) break;
+  }
+
+  // Build a global preliminary ranking from authoritative server-side reads.
+  const preliminary = await Promise.all(candidateIds.map(async captainUid => {
+    const [captainSnap, locationSnap] = await Promise.all([
+      db.collection("captains").doc(captainUid).get(),
+      db.collection("captainLocations").doc(captainUid).get()
+    ]);
+    const captain = captainSnap.data();
+    const location = locationSnap.data();
+    const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
+      ? location.updatedAt.toMillis() : NaN;
+    const serviceZoneIds = Array.isArray(captain?.serviceZoneIds)
+      ? captain.serviceZoneIds.filter((zoneId: unknown): zoneId is string => typeof zoneId === "string")
+      : [];
+    const resolvedLocation = resolveCaptainDispatchLocation({
+      liveLocation: location ? { lat: location.lat, lng: location.lng } : null,
+      locationUpdatedAtMs: updatedAtMs,
+      nowMs: Date.now(),
+      selectedZoneIds: serviceZoneIds,
+      eligibleZoneIds: tripEligibleZoneIds,
+      areas: serviceAreas,
+      pickup: initial.pickup
+    });
+    return {
+      uid: captainUid,
+      serviceZoneIds,
+      status: {
+        verified: captain?.verificationStatus === "verified",
+        online: captain?.availability === "online",
+        blocked: captain?.blocked === true,
+        location: resolvedLocation?.source === "live" ? resolvedLocation.location : null,
+        locationUpdatedAtMs: resolvedLocation?.source === "live" ? resolvedLocation.locationUpdatedAtMs : NaN
+      }
+    };
+  }));
+
+  const ranked = buildCaptainDispatchPlan({
+    tripId,
+    state: initial.state,
+    captainId: initial.captainId,
+    pickup: initial.pickup,
+    requestedAtMs,
+    vehicleType: initial.vehicleType,
+    eligibleZoneIds: tripEligibleZoneIds
+  }, preliminary, Date.now(), 60_000, 15, 20);
+  if (ranked.length === 0) return;
+
+  // Re-read the trip and only the globally selected 20 candidates atomically.
+  // This bounds transaction reads/writes and revalidates live eligibility.
+  const tripRef = db.collection("trips").doc(tripId);
+  await db.runTransaction(async tx => {
+    const liveTrip = await tx.get(tripRef);
+    if (!liveTrip.exists) return;
+    const live = liveTrip.data()!;
+    if (live.state !== "requested" || live.captainId != null) return;
+
+    const currentCandidates = await Promise.all(ranked.map(async entry => {
+      const captainRef = db.collection("captains").doc(entry.captainUid);
+      const locationRef = db.collection("captainLocations").doc(entry.captainUid);
+      const [captainSnap, locationSnap] = await Promise.all([tx.get(captainRef), tx.get(locationRef)]);
+      const captain = captainSnap.data();
+      const location = locationSnap.data();
+      const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
+        ? location.updatedAt.toMillis() : NaN;
+      const serviceZoneIds = Array.isArray(captain?.serviceZoneIds)
+        ? captain.serviceZoneIds.filter((zoneId: unknown): zoneId is string => typeof zoneId === "string")
+        : [];
+      const resolvedLocation = resolveCaptainDispatchLocation({
+        liveLocation: location ? { lat: location.lat, lng: location.lng } : null,
+        locationUpdatedAtMs: updatedAtMs,
+        nowMs: Date.now(),
+        selectedZoneIds: serviceZoneIds,
+        eligibleZoneIds: tripEligibleZoneIds,
+        areas: serviceAreas,
+        pickup: live.pickup
+      });
+      return {
+        uid: entry.captainUid,
+        serviceZoneIds,
+        status: {
+          verified: captain?.verificationStatus === "verified",
+          online: captain?.availability === "online",
+          blocked: captain?.blocked === true,
+          location: resolvedLocation?.source === "live" ? resolvedLocation.location : null,
+          locationUpdatedAtMs: resolvedLocation?.source === "live" ? resolvedLocation.locationUpdatedAtMs : NaN
+        }
+      };
+    }));
+
+    const entries = buildCaptainDispatchPlan({
+      tripId,
+      state: live.state,
+      captainId: live.captainId,
+      pickup: live.pickup,
+      requestedAtMs,
+      vehicleType: live.vehicleType,
+      eligibleZoneIds: tripEligibleZoneIds
+    }, currentCandidates, Date.now(), 60_000, 15, 20);
+
+    for (const entry of entries) {
+      const inboxRef = db.collection("captainDispatchInbox")
+        .doc(entry.captainUid).collection("items").doc(tripId);
+      const { captainLocationUpdatedAtMs, ...minimalPayload } = entry;
+      tx.set(inboxRef, {
+        ...minimalPayload,
+        captainLocationUpdatedAt: Timestamp.fromMillis(captainLocationUpdatedAtMs)
+      });
+    }
+  });
+});
+
+/** Remove all pre-selection inbox copies once the trip is assigned or closed. */
+export const revokeTripDispatchInbox = onDocumentUpdated("trips/{tripId}", async event => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  const tripId = event.params.tripId;
+  if (!before || !after || !tripId) return;
+  const becameUnavailable = after.state !== "requested" || after.captainId != null;
+  const wasAvailable = before.state === "requested" && before.captainId == null;
+  if (!becameUnavailable || !wasAvailable) return;
+
+  let query = db.collectionGroup("items").where("tripId", "==", tripId).limit(450);
+  while (true) {
+    const page = await query.get();
+    if (page.empty) break;
+    const batch = db.batch();
+    page.docs.forEach(item => batch.delete(item.ref));
+    await batch.commit();
+    if (page.size < 450) break;
+    query = query.startAfter(page.docs[page.docs.length - 1]);
+  }
 });

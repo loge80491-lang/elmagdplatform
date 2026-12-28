@@ -1,0 +1,38 @@
+name: Rides backend checks
+
+on:
+  push:
+    branches:
+      - experiment/firestore-direct-backend
+  pull_request:
+    paths:
+      - "rides-backend/**"
+      - ".github/workflows/rides-backend-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-unit-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rides-backend/functions
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Setup Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build and run unit tests
+        run: npm test
+      - name: Run Firestore Emulator security and integration tests
+        run: ./node_modules/.bin/firebase emulators:exec --config ../firebase.json --project demo-elmagd-rides --only firestore,auth,functions "npm run test:emulator"
