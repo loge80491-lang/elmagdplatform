@@ -46,6 +46,16 @@
           <button class="primary">إرسال طلب الانضمام</button>
           <p id="signupMessage" class="message" role="status"></p>
         </form>
+        <section id="applicationDocuments" class="panel" hidden>
+          <h3>استكمال مستندات التحقق</h3>
+          <p class="note">ارفع ملفات PDF أو JPG أو PNG، بحد أقصى 4 ميجابايت للملف. تظل الملفات خاصة ولا يطلع عليها إلا فريق الإدارة. لا تغلق الصفحة قبل رفع المستندات.</p>
+          <form id="applicationDocumentForm" class="form-grid">
+            <label>نوع المستند<select id="applicationDocumentType" required><option value="commercial_register">السجل التجاري</option><option value="tax_card">البطاقة الضريبية</option><option value="representative_id">هوية ممثل الشركة</option><option value="national_id">بطاقة الرقم القومي</option><option value="driving_license">رخصة القيادة</option><option value="vehicle_registration">ترخيص المركبة</option></select></label>
+            <label>الملف (PDF / JPG / PNG)<input id="applicationDocumentFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+            <button class="primary">رفع المستند الخاص</button>
+          </form>
+          <p id="applicationDocumentMessage" class="message" role="status"></p>
+        </section>
       </div>
     </section>
 
