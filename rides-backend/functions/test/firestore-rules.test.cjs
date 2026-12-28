@@ -237,7 +237,7 @@ test("live GPS is opt-in data restricted to active-trip participants and own ide
  await assertSucceeds(setDoc(customerPos,point(customerId,30.01,31.2)));
  await assertSucceeds(setDoc(captainPos,point(captainId,30.02,31.21)));
  await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-no-expiry"),{actorId:customerId,lat:30,lng:31,accuracy:10,updatedAt:serverTimestamp()}));
- await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-long-expiry"),{...point(customerId,30,31),expiresAt:Timestamp.fromDate(new Date(Date.now()+48*60*60*1000))}));
+ await assertFails(setDoc(doc(customer,"tripLocations",tripId,"positions",customerId+"-past-expiry"),{...point(customerId,30,31),expiresAt:Timestamp.fromDate(new Date(Date.now()-60*1000))}));
  await assertSucceeds(getDoc(customerPos));
  await assertSucceeds(getDoc(captainPos));
  await assertFails(getDoc(doc(stranger,"tripLocations",tripId,"positions",customerId)));
