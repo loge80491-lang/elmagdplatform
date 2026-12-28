@@ -2,7 +2,7 @@
 
 **Last verified:** 2026-12-28  
 **Branch:** `experiment/firestore-direct-backend`  
-**Verified head:** `85fc6a03ea8beb3f13c9b60def61b8335ca44f0c`  
+**Verified head:** `13f0beebaff2b09ee851cf58d206312bb52ad46d`  
 **PR:** [#10](https://github.com/loge80491-lang/elmagdplatform/pull/10) — Draft, open, unmerged.
 
 ## Current implementation status
@@ -52,4 +52,8 @@ This is emulator/CI evidence only. It does not prove physical GPS behavior, devi
 - The trip-position read rule now requires the stored `expiresAt` to be a timestamp strictly later than `request.time`, in addition to active-trip membership. An expired position is therefore denied at read time even if asynchronous Firestore TTL cleanup has not removed it.
 - The Firestore Rules emulator test now seeds an expired position and asserts that both trip participants are denied when reading it, while valid unexpired positions remain readable.
 - Commits: rules `ad62243bf1cb8d2c427ed32baae187f008e75955`; regression test `a1a4f3291d06ba2d1f29a4fd2ee6a35adbcf583b`.
-- **Verification pending:** no Actions run was returned for the latest test commit at the time of this note. Do not treat this hardening as CI-verified until the emulator workflow passes. No TTL policy or live Firebase setting was changed.
+- **CI verified:** all checks completed successfully for head `13f0beebaff2b09ee851cf58d206312bb52ad46d` on 2026-12-28:
+  - `Rides backend checks` run `52288413467` — build, unit tests, Firestore Rules and emulator integration job passed.
+  - `Elmagd Rides CI` run `52288413451` — verification job passed, including Firestore rules/callable integration tests and frontend/admin syntax checks.
+  - `Elmagd Platform R90 preflight` run `52288413515` — release preflight passed, including disposable PostgreSQL integration and API container build.
+- The GPS expiry read-hardening is therefore CI-verified. This does not replace the two-device field test or prove production GPS/runtime behavior. No TTL policy or live Firebase setting was changed.
