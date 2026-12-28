@@ -25,7 +25,7 @@ platform database.
 | POST | `/v1/auth/register` | Register a carrier or courier; starts as pending |
 | POST | `/v1/auth/login` | Password login by E.164 phone or email |
 | GET | `/v1/auth/me` | Read the authenticated operator |
-| POST | `/v1/auth/logout` | Revoke the current session |
+| POST | `/v1/auth/logout` | Revoke the current session |\n| GET | `/v1/auth/sessions` | List active sessions for the authenticated operator |\n| POST | `/v1/auth/sessions/:uuid/revoke` | Revoke another active session owned by the authenticated operator |
 | POST | `/v1/shipments` | Create a shipment as an approved carrier |
 | GET/PATCH | `/v1/courier/dispatch-profile` | Read/update courier availability, service zones, and capacity |
 | GET | `/v1/carrier/couriers/eligible` | Find approved available couriers matching pickup/destination zones and capacity |
@@ -44,7 +44,7 @@ platform database.
 
 - Passwords use Node.js scrypt with a per-password random salt.
 - Session tokens are random opaque values; only an HMAC digest is stored in PostgreSQL.
-- Sessions expire after 14 days and are revocable.
+- Sessions expire after 14 days and are revocable. Operators can list active sessions and revoke another session; the current session cannot be revoked through the remote-session route.
 - Authentication endpoints use database-backed per-minute rate counters.
 - New partners are pending and cannot create or dispatch shipments until separately reviewed. Review decisions are append-only audited.
 - Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
