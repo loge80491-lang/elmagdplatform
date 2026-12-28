@@ -37,6 +37,7 @@ platform database.
 | GET | `/v1/shipments/mine` | List the authenticated carrier's or courier's shipments |
 | GET | `/v1/admin/partners?status=pending` | List partner applications for an approved Shipping admin |
 | POST | `/v1/admin/partners/:uuid/review` | Approve, suspend, or deactivate a carrier/courier with an audit event |
+| GET | `/v1/tracking/:trackingCode` | Public status timeline without sender/recipient personal data |
 | GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |
 
 ## Security and lifecycle notes
