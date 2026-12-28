@@ -202,10 +202,12 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  }));
  assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
  const otherOfferRef=doc(customerDb,"trips",tripId,"offers","other-offer-captain");
- await assertSucceeds(updateDoc(otherOfferRef,{status:"rejected",respondedAt:serverTimestamp()}));
- await assertSucceeds(setDoc(doc(customerDb,"tripEvents",tripId,"events","offer_other-offer-captain_reject"),{
+ const rejectBatch=writeBatch(customerDb);
+ rejectBatch.update(otherOfferRef,{status:"rejected",respondedAt:serverTimestamp()});
+ rejectBatch.set(doc(customerDb,"tripEvents",tripId,"events","offer_other-offer-captain_reject"),{
   actorId:customerId,captainId:"other-offer-captain",from:"offer_pending",to:"offer_rejected",at:serverTimestamp()
- }));
+ });
+ await assertSucceeds(rejectBatch.commit());
  assert.equal((await getDoc(otherOfferRef)).data().status,"rejected");
  const blockedCustomerDb=env.authenticatedContext("blocked-offer-customer").firestore();
  await assertFails(runTransaction(blockedCustomerDb,async tx=>{
