@@ -1,11 +1,11 @@
 {
-  "id": "./?firebase=staging",
+  "id": "./?firebaseEnv=staging",
   "name": "المجد للرحلات — Staging",
   "short_name": "رحلات المجد اختبار",
   "description": "نسخة اختبار منفصلة من تطبيق رحلات المجد",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./?firebase=staging",
+  "start_url": "./?firebaseEnv=staging",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
