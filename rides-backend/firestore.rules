@@ -148,7 +148,7 @@ service cloud.firestore {
       allow create, delete: if false;
     }
     match /trips/{tripId} {
-      allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
+      allow get: if signedIn() && resource == null;
       allow read: if isAdmin() || tripMember(resource.data)
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
       allow create: if validTripCreate(tripId);
