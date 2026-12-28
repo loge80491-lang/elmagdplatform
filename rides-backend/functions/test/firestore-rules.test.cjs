@@ -141,6 +141,7 @@ test("Firestore rules allow only verified online captain to atomically accept an
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
   await setDoc(doc(db,"captains","unverified-accept"),{role:"captain",verificationStatus:"pending",availability:"online"});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"offers","other-offer-captain"),{captainId:"other-offer-captain",captainName:"Other Captain",price:160,status:"pending",requestId:"other-offer-123",createdAt:new Date()});
   await setDoc(doc(db,"trips","blocked-customer-offer-trip"),{customerId:"blocked-offer-customer",captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"trips","blocked-customer-offer-trip","offers",captainId),{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"blocked-customer-offer",createdAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
@@ -184,6 +185,7 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain",blocked:false});
   await setDoc(doc(db,"captains","blocked-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Blocked Captain",blocked:true});
   await setDoc(doc(db,"captains","offline-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"offline",displayName:"Offline Captain",blocked:false});
+  await setDoc(doc(db,"captains","other-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Other Captain",blocked:false});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
@@ -192,13 +194,17 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  await assertSucceeds(setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
  const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
  await assertSucceeds(runTransaction(customerDb,async tx=>{
-  await tx.get(tripRef); await tx.get(customerOffer);
+  const otherOffer=doc(customerDb,"trips",tripId,"offers","other-offer-captain");
+  await tx.get(tripRef); await tx.get(customerOffer); await tx.get(otherOffer);
   tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
   tx.update(customerOffer,{status:"accepted",respondedAt:serverTimestamp()});
   tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_"+captainId+"_accept"),{actorId:customerId,captainId,price:155,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.update(otherOffer,{status:"rejected",respondedAt:serverTimestamp()});
+  tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_other-offer-captain_reject"),{actorId:customerId,captainId:"other-offer-captain",from:"offer_pending",to:"offer_rejected",at:serverTimestamp()});
   tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
  assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
+ assert.equal((await getDoc(doc(customerDb,"trips",tripId,"offers","other-offer-captain"))).data().status,"rejected");
  const blockedCustomerDb=env.authenticatedContext("blocked-offer-customer").firestore();
  await assertFails(runTransaction(blockedCustomerDb,async tx=>{
   const blockedTrip=doc(blockedCustomerDb,"trips","blocked-customer-offer-trip");
