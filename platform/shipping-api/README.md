@@ -27,6 +27,11 @@ platform database.
 | GET | `/v1/auth/me` | Read the authenticated operator |
 | POST | `/v1/auth/logout` | Revoke the current session |
 | POST | `/v1/shipments` | Create a shipment as an approved carrier |
+| GET/PATCH | `/v1/courier/dispatch-profile` | Read/update courier availability, service zones, and capacity |
+| GET | `/v1/carrier/couriers/eligible` | Find approved available couriers matching pickup/destination zones and capacity |
+| GET | `/v1/carrier/shipping-quote-requests` | List open, unexpired quote requests not yet offered on by this carrier |
+| GET | `/v1/carrier/shipping-quote-offers/mine` | List this carrier's submitted quote offers |
+| POST | `/v1/shipping/quote-requests/:uuid/offers` | Submit one quote offer per carrier/request |
 | POST | `/v1/shipments/:uuid/assign` | Atomically assign an available, approved courier as the owning carrier |
 | POST | `/v1/shipments/:uuid/state` | Courier state transition with append-only event and outbox record |
 | GET | `/v1/shipments/mine` | List the authenticated carrier's or courier's shipments |
