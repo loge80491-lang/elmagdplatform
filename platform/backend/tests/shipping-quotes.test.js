@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'..');
+const server=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
+const migration=fs.readFileSync(path.join(root,'014_shipping_quote_competition.sql'),'utf8');
+const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
+const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+test('shipping quote requests are customer-owned and rate limited',()=>{
+  assert.match(server,/shipping_quote_request/);
+  assert.match(server,/shipping_quote_requests\(customer_id/);
+  assert.match(server,/WHERE r.customer_id=\$1/);
+});
+test('approved carriers can offer once per open request',()=>{
+  assert.match(server,/needAuth\(req,res,\['carrier'\]\)/);
+  assert.match(server,/carrier_already_offered/);
+  assert.match(migration,/UNIQUE\(request_id,carrier_id\)/);
+});
+test('customer acceptance creates a shipment and closes competing offers atomically',()=>{
+  assert.match(server,/shipping\.quote_accepted/);
+  assert.match(server,/shipping_quote_requests SET status='awarded'/);
+  assert.match(server,/CASE WHEN id=\$2 THEN 'accepted' ELSE 'declined' END/);
+  assert.match(server,/BEGIN/);
+  assert.match(server,/COMMIT/);
+});
+test('migration and customer/carrier portal actions are wired',()=>{
+  assert.match(runner,/014_shipping_quote_competition\.sql/);
+  assert.match(portal,/shipping-quote-request/);
+  assert.match(portal,/shipping-offer/);
+  assert.match(portal,/shipping-quote-requests\/mine/);
+  assert.match(portal,/shipping-quote-offer-accept/);
+});
