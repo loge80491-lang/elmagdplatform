@@ -15,4 +15,5 @@ test('shipping PWA reflects browser connectivity and handles reconnect events',(
   assert.ok(app.includes("window.addEventListener('offline',()=>{updateConnectionStatus();if(token)message('انقطع الاتصال بالإنترنت. ستعود مزامنة البيانات عند استعادة الاتصال.',true)})"));
   assert.ok(app.includes("refreshStale=true;updateConnectionStatus()"));
   assert.ok(app.includes("refreshStale=false;updateConnectionStatus()"));
+  assert.ok(app.includes("actor=d.actor;token=d.token;refreshStale=false;"));
 });
