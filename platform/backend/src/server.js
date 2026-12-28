@@ -61,6 +61,7 @@ async function route(req,res) {
     if(!actor.rowCount||actor.rows[0].state!=='pending'||!actor.rows[0].application_upload_token_hash)return json(res,404,{error:'pending_shipping_application_not_found'});
     const supplied=crypto.createHash('sha256').update(token).digest(),expected=Buffer.from(actor.rows[0].application_upload_token_hash,'hex');
     if(expected.length!==supplied.length||!crypto.timingSafeEqual(expected,supplied))return json(res,403,{error:'invalid_application_upload_token'});
+    const existingDocs=await pool.query(`SELECT count(*)::int AS count FROM partner_verification_documents WHERE actor_id=$1`,[actor.rows[0].id]);if(existingDocs.rows[0].count>=12)return json(res,429,{error:'application_document_count_limit'});
     const type=clean(b.document_type),allowed=['national_id','representative_id','driving_license','vehicle_registration','commercial_register','tax_card'];
     if(!allowed.includes(type))return json(res,400,{error:'invalid_document_type'});
     if(typeof b.file_base64!=='string'||b.file_base64.length>Math.ceil(4194304*4/3)+8)return json(res,400,{error:'document_size_limit'});
