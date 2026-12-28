@@ -19,6 +19,32 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
     }
+    function validPoint(p) {
+      return p is map && p.keys().hasAll(['lat','lng']) && p.keys().hasOnly(['lat','lng'])
+        && p.lat is number && p.lng is number
+        && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
+    }
+    function validTripCreate(tripId) {
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/created;
+      let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'customer'
+        && request.resource.data.keys().hasAll(['customerId','captainId','pickup','destination','state','requestedAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','state','requestedAt'])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.captainId == null
+        && request.resource.data.state == 'requested'
+        && validPoint(request.resource.data.pickup)
+        && validPoint(request.resource.data.destination)
+        && request.resource.data.requestedAt == request.time
+        && getAfter(eventPath).data.actorId == request.auth.uid
+        && getAfter(eventPath).data.from == null
+        && getAfter(eventPath).data.to == 'requested'
+        && getAfter(eventPath).data.at == request.time
+        && getAfter(locationPath).data.customerId == request.auth.uid
+        && getAfter(locationPath).data.captainId == null
+        && getAfter(locationPath).data.createdAt == request.time;
+    }
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
@@ -34,9 +60,11 @@ service cloud.firestore {
       allow create, delete: if false;
     }
     match /trips/{tripId} {
+      allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
       allow read: if tripMember(resource.data)
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
-      allow create, update, delete: if false;
+      allow create: if validTripCreate(tripId);
+      allow update, delete: if false;
     }
     match /trips/{tripId} {
       match /offers/{captainId} {
@@ -70,13 +98,31 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/trips/$(tripId))
         && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
         && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted', 'arrived', 'started'];
-      allow write: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['customerId','captainId','createdAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','createdAt'])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.captainId == null
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested';
+      allow update, delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
       allow read: if signedIn()
         && exists(/databases/$(database)/documents/trips/$(tripId))
         && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
-      allow write: if false;
+      allow create: if eventId == 'created'
+        && signedIn()
+        && request.resource.data.keys().hasAll(['actorId','from','to','at'])
+        && request.resource.data.keys().hasOnly(['actorId','from','to','at'])
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.from == null
+        && request.resource.data.to == 'requested'
+        && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested';
+      allow update, delete: if false;
     }
   }
 }
