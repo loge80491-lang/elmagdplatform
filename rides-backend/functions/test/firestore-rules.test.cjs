@@ -187,6 +187,7 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
   await setDoc(doc(db,"captains","offline-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"offline",displayName:"Offline Captain",blocked:false});
   await setDoc(doc(db,"captains","other-offer-captain"),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Other Captain",blocked:false});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+   await setDoc(doc(db,"trips",tripId,"offers","other-offer-captain"),{captainId:"other-offer-captain",captainName:"Other Captain",price:160,status:"pending",requestId:"other-offer-atomic-123",createdAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
  const captainDb=env.authenticatedContext(captainId).firestore();
