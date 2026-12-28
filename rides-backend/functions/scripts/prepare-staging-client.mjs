@@ -43,7 +43,7 @@ await cp(source, output, {
   filter: (entry) => !entry.endsWith("firebase-config.example.js"),
 });
 await writeFile(
-  path.join(output, "firebase-config.js"),
+  path.join(output, "firebase-config.staging.js"),
   `// Generated locally for the isolated staging client. Do not commit this file.\nexport const firebaseConfig = ${JSON.stringify(config, null, 2)};\n`,
   { mode: 0o600 },
 );
