@@ -78,6 +78,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const ownInboxRef = doc(verified,"captainDispatchInbox","captain-verified","items","inbox-own");
   await assertSucceeds(getDoc(ownInboxRef));
   const activeInboxQuery = query(collection(verified,"captainDispatchInbox","captain-verified","items"),
+    where("captainUid","==","captain-verified"),
     where("captainLocationUpdatedAt","==",inboxLocationAt),where("expiresAtMs",">",Date.now()));
   await assertSucceeds(getDocs(activeInboxQuery));
   await assertFails(getDoc(doc(verified,"captainDispatchInbox","captain-other","items","inbox-other")));
