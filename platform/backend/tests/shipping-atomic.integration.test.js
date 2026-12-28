@@ -114,11 +114,15 @@ test('carrier assignment and status changes roll back when audit-event insertion
   const customerLogin = await request('/v1/auth/login','POST',null,{identity:customerEmail,password:customerPassword});
   assert.equal(customerLogin.status,200);
   const customer = await customerLogin.json();
+  const quoteRequestKey = `shipping-quote-${crypto.randomUUID()}`;
   const quoteRequestResponse = await request('/v1/shipping/quote-requests','POST',customer.token,{
     sender:{name:'Quote Sender',phone:'01000000000'},recipient:{name:'Quote Recipient',phone:'01100000000'},
     pickup:{label:'Test Pickup'},destination:{label:'Test Destination'},package_description:'Small boxed item',cod_amount:15
-  });
+  },{'Idempotency-Key':quoteRequestKey});
   assert.equal(quoteRequestResponse.status,201);
+  const quoteRequestRetry = await request('/v1/shipping/quote-requests','POST',customer.token,{sender:{name:'Quote Sender',phone:'01000000000'},recipient:{name:'Quote Recipient',phone:'01100000000'},pickup:{label:'Test Pickup'},destination:{label:'Test Destination'},package_description:'Small boxed item',cod_amount:15},{'Idempotency-Key':quoteRequestKey});
+  assert.equal(quoteRequestRetry.status,201);
+  assert.equal((await quoteRequestRetry.json()).request.id,(await quoteRequestResponse.clone().json()).request.id);
   const quoteRequest = (await quoteRequestResponse.json()).request;
   const openRequests = await request('/v1/carrier/shipping-quote-requests','GET',carrier.session.token);
   assert.equal(openRequests.status,200);
