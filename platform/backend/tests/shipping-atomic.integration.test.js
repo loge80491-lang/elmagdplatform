@@ -146,6 +146,14 @@ test('carrier assignment and status changes roll back when audit-event insertion
   assert.equal(winningShipment.rows[0].state,'created');
   const offerStates = await pool.query('SELECT status FROM shipping_quote_offers WHERE request_id=$1 ORDER BY amount',[quoteRequest.id]);
   assert.deepEqual(offerStates.rows.map(x=>x.status),['accepted','declined']);
+  const adminQuoteReport = await request('/v1/admin/shipping/quote-requests?status=awarded','GET',admin.token);
+  assert.equal(adminQuoteReport.status,200);
+  const adminQuoteRow=(await adminQuoteReport.json()).requests.find(x=>x.id===quoteRequest.id);
+  assert.equal(adminQuoteRow.customer_name,'Shipping Quote Customer');
+  assert.equal(adminQuoteRow.accepted_carrier,'Shipping Carrier');
+  assert.equal(Number(adminQuoteRow.accepted_amount),85);
+  assert.equal(adminQuoteRow.tracking_code,awardData.shipment.tracking_code);
+
 
   const cancelRequestResponse = await request('/v1/shipping/quote-requests','POST',customer.token,{
     sender:{name:'Cancel Sender'},recipient:{name:'Cancel Recipient'},pickup:{label:'Test Pickup'},destination:{label:'Test Destination'},package_description:'Another small parcel',cod_amount:0
