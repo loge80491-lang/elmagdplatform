@@ -24,7 +24,8 @@ async function loadSessions(){if(!token)return;const result=await api('/v1/auth/
 $('refreshSessions').addEventListener('click',()=>loadSessions().catch(err=>message('تعذر تحميل الجلسات: '+err.message,true)));
 $('refresh').addEventListener('click',()=>refresh(false));
 setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine)refresh(true)},30000);
-window.addEventListener('online',()=>{updateConnectionStatus();refresh(true)});
+window.addEventListener('online',()=>refresh(true));
+window.addEventListener('online',updateConnectionStatus);
 window.addEventListener('offline',()=>{updateConnectionStatus();if(token)message('انقطع الاتصال بالإنترنت. ستعود مزامنة البيانات عند استعادة الاتصال.',true)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)refresh(true)});
 async function loadDispatchProfile(){const d=await api('/v1/courier/dispatch-profile');const p=d.dispatch||{};$('dispatchAvailable').checked=p.available===true;$('dispatchZones').value=(p.service_zones||[]).join('، ');$('dispatchCapacity').value=String(p.max_active_shipments||1)}
