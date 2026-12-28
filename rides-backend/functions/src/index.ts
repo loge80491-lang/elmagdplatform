@@ -1,5 +1,7 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, FieldPath } from "firebase-admin/firestore";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { buildCaptainDispatchPlan } from "./dispatch-plan.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { canTransition, type TripState } from "./trip-state";
 
@@ -385,4 +387,106 @@ export const adminSetCommission = onCall(async r => {
 export const adminConfirmWalletTopUp = onCall(async r => {
   await requireAdmin(r);
   throw new HttpsError("failed-precondition","الشحن المالي الحقيقي معطل في هذه النسخة؛ لا يتم إنشاء أرصدة أو قيود مالية.");
+});
+
+
+/**
+ * Trusted pre-selection dispatch. Only a minimal allowlisted payload is written
+ * to each eligible captain's private inbox. No destination, customer identity,
+ * phone, notes, or fare is included.
+ *
+ * This Firestore trigger requires a deployed Cloud Functions environment.
+ */
+export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async event => {
+  const created = event.data;
+  const tripId = event.params.tripId;
+  if (!created || !tripId) return;
+  const initial = created.data();
+  if (initial.state !== "requested" || initial.captainId != null) return;
+
+  const requestedAtMs = typeof initial.requestedAt?.toMillis === "function"
+    ? initial.requestedAt.toMillis()
+    : initial.requestedAt instanceof Date ? initial.requestedAt.getTime() : NaN;
+  if (!Number.isFinite(requestedAtMs) || !pointOk(initial.pickup)) return;
+
+  const tripRef = db.collection("trips").doc(tripId);
+  const onlineQuery = db.collection("captains")
+    .where("availability", "==", "online")
+    .orderBy(FieldPath.documentId())
+    .limit(150);
+
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  while (true) {
+    const pageQuery = cursor ? onlineQuery.startAfter(cursor) : onlineQuery;
+    const page = await pageQuery.get();
+    if (page.empty) break;
+
+    await db.runTransaction(async tx => {
+      const liveTrip = await tx.get(tripRef);
+      if (!liveTrip.exists) return;
+      const live = liveTrip.data()!;
+      if (live.state !== "requested" || live.captainId != null) return;
+
+      const currentCandidates = await Promise.all(page.docs.map(async captainDoc => {
+        const captainRef = db.collection("captains").doc(captainDoc.id);
+        const locationRef = db.collection("captainLocations").doc(captainDoc.id);
+        const [captainSnap, locationSnap] = await Promise.all([tx.get(captainRef), tx.get(locationRef)]);
+        const captain = captainSnap.data();
+        const location = locationSnap.data();
+        const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
+          ? location.updatedAt.toMillis() : NaN;
+        return {
+          uid: captainDoc.id,
+          status: {
+            verified: captain?.verificationStatus === "verified",
+            online: captain?.availability === "online",
+            blocked: captain?.blocked === true,
+            location: location ? { lat: location.lat, lng: location.lng } : null,
+            locationUpdatedAtMs: updatedAtMs
+          }
+        };
+      }));
+
+      const nowMs = Date.now();
+      const entries = buildCaptainDispatchPlan({
+        tripId,
+        state: live.state,
+        captainId: live.captainId,
+        pickup: live.pickup,
+        requestedAtMs,
+        vehicleType: live.vehicleType
+      }, currentCandidates, nowMs, 60_000, 15);
+
+      for (const entry of entries) {
+        const inboxRef = db.collection("captainDispatchInbox")
+          .doc(entry.captainUid).collection("items").doc(tripId);
+        tx.set(inboxRef, entry);
+      }
+    });
+
+    cursor = page.docs[page.docs.length - 1];
+    if (page.size < 150) break;
+  }
+});
+
+/** Remove all pre-selection inbox copies once the trip is assigned or closed. */
+export const revokeTripDispatchInbox = onDocumentUpdated("trips/{tripId}", async event => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  const tripId = event.params.tripId;
+  if (!before || !after || !tripId) return;
+  const becameUnavailable = after.state !== "requested" || after.captainId != null;
+  const wasAvailable = before.state === "requested" && before.captainId == null;
+  if (!becameUnavailable || !wasAvailable) return;
+
+  let query = db.collectionGroup("items").where("tripId", "==", tripId).limit(450);
+  while (true) {
+    const page = await query.get();
+    if (page.empty) break;
+    const batch = db.batch();
+    page.docs.forEach(item => batch.delete(item.ref));
+    await batch.commit();
+    if (page.size < 450) break;
+    query = query.startAfter(page.docs[page.docs.length - 1]);
+  }
 });
