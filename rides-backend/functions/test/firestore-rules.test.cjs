@@ -186,3 +186,36 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  const intruder=env.authenticatedContext("offer-intruder").firestore();
  await assertFails(updateDoc(doc(intruder,"trips",tripId),{captainId:"offer-intruder",state:"accepted",acceptedAt:serverTimestamp()}));
 });
+
+test("Firestore rules restrict live GPS updates to each trip participant and own location field", async()=>{
+ const customerId="gps-customer", captainId="gps-captain", tripId="gps-active";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",blocked:false});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId,state:"started"});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId,customer:{lat:30,lng:31,updatedAt:new Date()},captain:{lat:30.1,lng:31.1,updatedAt:new Date()}});
+  await setDoc(doc(db,"trips","gps-finished"),{customerId,captainId,state:"finished"});
+  await setDoc(doc(db,"tripLocations","gps-finished"),{customerId,captainId,customer:{lat:30,lng:31,updatedAt:new Date()}});
+ });
+ const customer=env.authenticatedContext(customerId).firestore();
+ const captain=env.authenticatedContext(captainId).firestore();
+ const stranger=env.authenticatedContext("gps-stranger").firestore();
+ await assertSucceeds(updateDoc(doc(customer,"tripLocations",tripId),{
+  customer:{lat:30.2,lng:31.2,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+ await assertSucceeds(updateDoc(doc(captain,"tripLocations",tripId),{
+  captain:{lat:30.3,lng:31.3,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+ await assertFails(updateDoc(doc(customer,"tripLocations",tripId),{
+  captain:{lat:30.4,lng:31.4,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+ await assertFails(updateDoc(doc(captain,"tripLocations",tripId),{
+  customer:{lat:30.4,lng:31.4,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+ await assertFails(updateDoc(doc(stranger,"tripLocations",tripId),{
+  customer:{lat:30.5,lng:31.5,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+ await assertFails(updateDoc(doc(customer,"tripLocations","gps-finished"),{
+  customer:{lat:30.5,lng:31.5,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+});
