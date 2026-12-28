@@ -242,8 +242,9 @@ export const respondToOffer = onCall(async r => {
   const eventRef=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locationRef=db.collection("tripLocations").doc(tripId);
   await db.runTransaction(async tx=>{
-    const [trip,offer,event,captain]=await Promise.all([
-      tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId))
+    const [trip,offer,event,captain,allOffers]=await Promise.all([
+      tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId)),
+      tx.get(tripRef.collection("offers"))
     ]);
     if(!trip.exists||trip.data()?.customerId!==customerId)
       throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة فقط");
@@ -265,8 +266,7 @@ export const respondToOffer = onCall(async r => {
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
     tx.set(locationRef,{customerId,captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
-    const others=await tx.get(tripRef.collection("offers"));
-    others.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});});
+    allOffers.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});});
   });
   return {tripId,state:decision==="accept"?"accepted":"requested"};
 });
