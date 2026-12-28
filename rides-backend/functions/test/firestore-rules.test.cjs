@@ -238,6 +238,7 @@ test("Firestore rules restrict live GPS updates to each trip participant and own
   const db=ctx.firestore();
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",blocked:false});
   await setDoc(doc(db,"captains","gps-blocked-captain"),{role:"captain",verificationStatus:"verified",availability:"online",blocked:true});
+  await setDoc(doc(db,"users","gps-blocked-customer"),{role:"customer",blocked:true});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId,state:"started"});
   await setDoc(doc(db,"trips","gps-blocked-active"),{customerId:"gps-blocked-customer",captainId:"gps-blocked-captain",state:"started"});
   await setDoc(doc(db,"tripLocations","gps-blocked-active"),{customerId:"gps-blocked-customer",captainId:"gps-blocked-captain",captain:{lat:30.1,lng:31.1,updatedAt:new Date()}});
@@ -265,6 +266,10 @@ test("Firestore rules restrict live GPS updates to each trip participant and own
  }));
  await assertFails(updateDoc(doc(customer,"tripLocations","gps-finished"),{
   customer:{lat:30.5,lng:31.5,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
+ }));
+ const blockedCustomer=env.authenticatedContext("gps-blocked-customer").firestore();
+ await assertFails(updateDoc(doc(blockedCustomer,"tripLocations","gps-blocked-active"),{
+  customer:{lat:30.6,lng:31.6,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
  }));
  const blockedCaptain=env.authenticatedContext("gps-blocked-captain").firestore();
  await assertFails(updateDoc(doc(blockedCaptain,"tripLocations","gps-blocked-active"),{
