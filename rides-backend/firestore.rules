@@ -139,7 +139,12 @@ service cloud.firestore {
         && request.resource.data.role == 'customer'
         && !exists(/databases/$(database)/documents/captains/$(uid))
         && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
-      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
+      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate())
+        || (signedIn() && request.auth.uid == uid && verifiedCaptain(uid) && !captainBlocked(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availability','updatedAt'])
+          && request.resource.data.availability in ['online','offline']
+          && request.resource.data.updatedAt == request.time)
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
       allow delete: if false;
     }
     match /captains/{uid} {
