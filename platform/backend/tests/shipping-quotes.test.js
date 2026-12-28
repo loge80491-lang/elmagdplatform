@@ -11,6 +11,7 @@ const disputeMigration=fs.readFileSync(path.join(root,'016_shipping_disputes.sql
 const settlementMigration=fs.readFileSync(path.join(root,'017_shipping_settlements.sql'),'utf8');
 const verificationMigration=fs.readFileSync(path.join(root,'018_partner_document_verification.sql'),'utf8');
 const quoteExpiryMigration=fs.readFileSync(path.join(root,'019_shipping_quote_expiry.sql'),'utf8');
+const documentExpiryMigration=fs.readFileSync(path.join(root,'020_partner_document_expiry.sql'),'utf8');
 
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
@@ -107,4 +108,13 @@ test('shipping quote requests expire after 24 hours and close late offers',()=>{
   assert.ok(quoteExpiryMigration.includes("interval '24 hours'"));
   assert.ok(runner.includes('019_shipping_quote_expiry.sql'));
   assert.ok(admin.includes("['expires_at','ينتهي في']"));
+});
+
+test('partner licence expiry is captured and expired courier documents cannot authorize dispatch',()=>{
+  assert.ok(server.includes('document_expiry_required'));
+  assert.ok(server.includes('required_verification_documents_not_accepted_or_expired'));
+  assert.ok(server.includes('vd.expires_on<=CURRENT_DATE'));
+  assert.ok(documentExpiryMigration.includes('ADD COLUMN IF NOT EXISTS expires_on date'));
+  assert.ok(runner.includes('020_partner_document_expiry.sql'));
+  assert.ok(admin.includes('doc.expires_on'));
 });
