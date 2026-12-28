@@ -303,14 +303,21 @@ export const getTripContacts = onCall(async r => {
 });
 
 
-/** Admin-only operations. Access is granted only by a Firebase custom claim set out-of-band. */
-function requireAdmin(r:any) {
-  uid(r);
-  if (r.auth?.token?.admin !== true) throw new HttpsError("permission-denied","لوحة الإدارة مخصصة لحساب الإدارة المعتمد فقط");
-  return r.auth.uid as string;
+/** One admin authority for the dashboard, Firestore rules, and callable functions. */
+async function requireAdmin(r:any): Promise<string> {
+  const actor=uid(r);
+  const email=r.auth?.token?.email;
+  if(typeof email!=="string"||!email.trim())
+    throw new HttpsError("permission-denied","بريد حساب الإدارة غير متاح في رمز الدخول");
+  const admin=await db.collection("adminUsers").doc(actor).get();
+  const d=admin.data();
+  if(!admin.exists||d?.role!=="admin"||d?.enabled!==true
+    ||typeof d?.email!=="string"||d.email.trim().toLowerCase()!==email.trim().toLowerCase())
+    throw new HttpsError("permission-denied","حساب الإدارة غير معتمد أو غير مفعّل");
+  return actor;
 }
 export const adminOverview = onCall(async r => {
-  requireAdmin(r);
+  await requireAdmin(r);
   const [captains,users,trips,settings] = await Promise.all([
     db.collection("captains").limit(250).get(),
     db.collection("users").limit(250).get(),
@@ -321,7 +328,7 @@ export const adminOverview = onCall(async r => {
   return {captains:clean(captains),users:clean(users),trips:clean(trips),commissionPercent:settings.data()?.commissionPercent??0};
 });
 export const adminSetCaptainStatus = onCall(async r => {
-  const actor=requireAdmin(r), {captainId,status}=r.data??{};
+  const actor=await requireAdmin(r), {captainId,status}=r.data??{};
   if(typeof captainId!=="string"||!["verified","rejected","suspended","pending"].includes(status))
     throw new HttpsError("invalid-argument","بيانات اعتماد الكابتن غير صحيحة");
   const ref=db.collection("captains").doc(captainId);
@@ -352,20 +359,8 @@ export const adminSetCommission = onCall(async r => {
   await db.collection("adminAudit").add({actor,action:"commission_update",commissionPercent:value,at:FieldValue.serverTimestamp()});
   return {commissionPercent:value};
 });
+/** Real wallet funding is intentionally disabled in this release. */
 export const adminConfirmWalletTopUp = onCall(async r => {
-  const actor=requireAdmin(r), {captainId,amount,paymentReference,requestId}=r.data??{};
-  if(typeof captainId!=="string"||typeof amount!=="number"||!Number.isFinite(amount)||amount<=0||amount>100000
-    ||typeof paymentReference!=="string"||paymentReference.trim().length<4||typeof requestId!=="string"||requestId.length<12)
-    throw new HttpsError("invalid-argument","أدخل مبلغًا ومرجع دفع ومعرّف عملية صحيحًا");
-  const captain=db.collection("captains").doc(captainId), wallet=db.collection("wallets").doc(captainId), ledger=db.collection("walletLedger").doc(requestId);
-  await db.runTransaction(async tx=>{
-    const [c,w,l]=await Promise.all([tx.get(captain),tx.get(wallet),tx.get(ledger)]);
-    if(!c.exists||c.data()?.role!=="captain") throw new HttpsError("not-found","الكابتن غير موجود");
-    if(l.exists) return;
-    const balance=Number(w.data()?.balance??0);
-    tx.set(wallet,{balance:Math.round((balance+amount)*100)/100,updatedAt:FieldValue.serverTimestamp()},{merge:true});
-    tx.create(ledger,{captainId,amount,type:"admin_topup",paymentReference:paymentReference.trim().slice(0,120),confirmedBy:actor,createdAt:FieldValue.serverTimestamp(),requestId});
-    tx.create(db.collection("adminAudit").doc(),{actor,action:"wallet_topup_confirmed",targetId:captainId,amount,paymentReference:paymentReference.trim().slice(0,120),at:FieldValue.serverTimestamp()});
-  });
-  return {confirmed:true};
+  await requireAdmin(r);
+  throw new HttpsError("failed-precondition","الشحن المالي الحقيقي معطل في هذه النسخة؛ لا يتم إنشاء أرصدة أو قيود مالية.");
 });
