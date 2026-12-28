@@ -70,8 +70,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceeds(getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),where("pickupLat",">=",30.04),where("pickupLat","<=",30.05),where("pickupLng",">=",31.23),where("pickupLng","<=",31.24));
-  const results=await assertSucceeds(getDocs(openQuery));
-  assert.ok(results.size>=2);
+  await assertFails(getDocs(openQuery)); // Firestore rules cannot prove a dynamic per-captain radius for a list query.
 });
 test("Firestore rules allow only atomic customer trip creation with matching event and location", async () => {
   const customerId="trip-create-customer";
@@ -281,7 +280,7 @@ test("Firestore rules deny offer creation by strangers and allow customer reject
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Captain"});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainId),{captainId,captainName:"Captain",price:90,status:"pending",requestId:"reject-offer-1",createdAt:new Date()});
  });
  const db=env.authenticatedContext(customerId).firestore(), offerRef=doc(db,"trips",tripId,"offers",captainId);
