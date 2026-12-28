@@ -331,7 +331,7 @@ test("customer offer selection closes every competing offer atomically and only 
   const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   for(const id of [captainA,captainB]) await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainA),{captainId:captainA,captainName:"A",price:120,status:"pending",requestId:"close-offer-a",createdAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainB),{captainId:captainB,captainName:"B",price:135,status:"pending",requestId:"close-offer-b",createdAt:new Date()});
@@ -371,8 +371,8 @@ test("offer revision forces customer to refresh a stale offer list before choosi
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
-  for(const id of [captainA,captainB,captainC]) await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,requestedAt:new Date()});
+  for(const id of [captainA,captainB,captainC]) { await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"}); await setDoc(doc(db,"captainLocations",id),{captainId:id,lat:30,lng:31,updatedAt:new Date()}); }
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
   for(const [id,price] of [[captainA,120],[captainB,130]]) await setDoc(doc(db,"trips",tripId,"offers",id),{captainId:id,captainName:id,price,status:"pending",requestId:"revision-seed-"+id,createdAt:new Date()});
  });
