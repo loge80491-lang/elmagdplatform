@@ -4,3 +4,5 @@ test('tracking page calls public tracking endpoint and renders timestamps',()=>{
 test('tracking response does not request private address or contact fields',()=>{const i=src.indexOf("if(method==='GET' && track)");const block=src.slice(i,i+500);assert.match(block,/SELECT tracking_code,state,created_at,updated_at,delivered_at/);assert.doesNotMatch(block,/sender|recipient|pickup|destination/);assert.match(html,/تتبع شحنتك/);});
 
 test('tracking codes use a 128-bit random token to resist enumeration',()=>{assert.match(src,/randomBytes\(16\)/);});
+
+test('public tracking is rate limited and responses are not cached',()=>{assert.match(src,/public_tracking',60,60\\*1000/);assert.match(src,/cache-control':'no-store'/);});
