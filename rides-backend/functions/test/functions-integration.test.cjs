@@ -109,6 +109,13 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
   assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainB.uid).get()).data().status,"accepted");
   assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data().status,"rejected");
+  await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"arrived",requestId:id("offer-arrived")});
+  await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"started",requestId:id("offer-started")});
+  await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"finished",requestId:id("offer-finished")});
+  const offerFinished=(await adminDb.collection("trips").doc(offerTrip).get()).data();
+  assert.equal(offerFinished.fare.status,"agreed_offer");
+  assert.equal(offerFinished.fare.calculationMethod,"accepted_captain_offer");
+  assert.equal(offerFinished.fare.total,175.5,"final fare must preserve the accepted captain offer");
 
   const cancelId=id("cancel-trip");
   await customer.call("createTrip",{pickup,destination,requestId:cancelId});
