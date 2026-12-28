@@ -376,11 +376,9 @@ export const adminConfirmWalletTopUp = onCall(async r => {
 
 
 /**
- * Trusted pre-selection dispatch. Only a minimal allowlisted payload is written
- * to each eligible captain's private inbox. No destination, customer identity,
- * phone, notes, or fare is included.
- *
- * This Firestore trigger requires a deployed Cloud Functions environment.
+ * Trusted pre-selection dispatch. Candidate pages are accumulated and ranked
+ * globally before the final transaction, so the cap is per trip (not per page).
+ * Only the nearest 20 currently eligible captains receive minimal inbox data.
  */
 export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async event => {
   const created = event.data;
@@ -403,81 +401,126 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
     active: areaDoc.data().active === true
   }));
   const tripEligibleZoneIds = getTripEligibleZoneIds(initial.pickup, serviceAreas);
-  // No configured service zone covers this pickup; fail closed instead of broadcasting widely.
   if (tripEligibleZoneIds.length === 0) return;
 
-  const tripRef = db.collection("trips").doc(tripId);
   const onlineQuery = db.collection("captains")
     .where("availability", "==", "online")
     .orderBy(FieldPath.documentId())
     .limit(150);
-
+  const candidateIds: string[] = [];
   let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
   while (true) {
-    const pageQuery = cursor ? onlineQuery.startAfter(cursor) : onlineQuery;
-    const page = await pageQuery.get();
+    const page = await (cursor ? onlineQuery.startAfter(cursor) : onlineQuery).get();
     if (page.empty) break;
-
-    await db.runTransaction(async tx => {
-      const liveTrip = await tx.get(tripRef);
-      if (!liveTrip.exists) return;
-      const live = liveTrip.data()!;
-      if (live.state !== "requested" || live.captainId != null) return;
-
-      const currentCandidates = await Promise.all(page.docs.map(async captainDoc => {
-        const captainRef = db.collection("captains").doc(captainDoc.id);
-        const locationRef = db.collection("captainLocations").doc(captainDoc.id);
-        const [captainSnap, locationSnap] = await Promise.all([tx.get(captainRef), tx.get(locationRef)]);
-        const captain = captainSnap.data();
-        const location = locationSnap.data();
-        const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
-          ? location.updatedAt.toMillis() : NaN;
-        const serviceZoneIds = Array.isArray(captain?.serviceZoneIds)
-          ? captain.serviceZoneIds.filter((zoneId: unknown): zoneId is string => typeof zoneId === "string")
-          : [];
-        const resolvedLocation = resolveCaptainDispatchLocation({
-          liveLocation: location ? { lat: location.lat, lng: location.lng } : null,
-          locationUpdatedAtMs: updatedAtMs,
-          nowMs: Date.now(),
-          selectedZoneIds: serviceZoneIds,
-          eligibleZoneIds: tripEligibleZoneIds,
-          areas: serviceAreas,
-          pickup: live.pickup
-        });
-        return {
-          uid: captainDoc.id,
-          serviceZoneIds,
-          status: {
-            verified: captain?.verificationStatus === "verified",
-            online: captain?.availability === "online",
-            blocked: captain?.blocked === true,
-            location: resolvedLocation?.location ?? null,
-            locationUpdatedAtMs: resolvedLocation?.locationUpdatedAtMs ?? NaN
-          }
-        };
-      }));
-
-      const nowMs = Date.now();
-      const entries = buildCaptainDispatchPlan({
-        tripId,
-        state: live.state,
-        captainId: live.captainId,
-        pickup: live.pickup,
-        requestedAtMs,
-        vehicleType: live.vehicleType,
-        eligibleZoneIds: tripEligibleZoneIds
-      }, currentCandidates, nowMs, 60_000, 15, 20);
-
-      for (const entry of entries) {
-        const inboxRef = db.collection("captainDispatchInbox")
-          .doc(entry.captainUid).collection("items").doc(tripId);
-        tx.set(inboxRef, entry);
-      }
-    });
-
+    candidateIds.push(...page.docs.map(doc => doc.id));
     cursor = page.docs[page.docs.length - 1];
     if (page.size < 150) break;
   }
+
+  // Build a global preliminary ranking from authoritative server-side reads.
+  const preliminary = await Promise.all(candidateIds.map(async captainUid => {
+    const [captainSnap, locationSnap] = await Promise.all([
+      db.collection("captains").doc(captainUid).get(),
+      db.collection("captainLocations").doc(captainUid).get()
+    ]);
+    const captain = captainSnap.data();
+    const location = locationSnap.data();
+    const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
+      ? location.updatedAt.toMillis() : NaN;
+    const serviceZoneIds = Array.isArray(captain?.serviceZoneIds)
+      ? captain.serviceZoneIds.filter((zoneId: unknown): zoneId is string => typeof zoneId === "string")
+      : [];
+    const resolvedLocation = resolveCaptainDispatchLocation({
+      liveLocation: location ? { lat: location.lat, lng: location.lng } : null,
+      locationUpdatedAtMs: updatedAtMs,
+      nowMs: Date.now(),
+      selectedZoneIds: serviceZoneIds,
+      eligibleZoneIds: tripEligibleZoneIds,
+      areas: serviceAreas,
+      pickup: initial.pickup
+    });
+    return {
+      uid: captainUid,
+      serviceZoneIds,
+      status: {
+        verified: captain?.verificationStatus === "verified",
+        online: captain?.availability === "online",
+        blocked: captain?.blocked === true,
+        location: resolvedLocation?.location ?? null,
+        locationUpdatedAtMs: resolvedLocation?.locationUpdatedAtMs ?? NaN
+      }
+    };
+  }));
+
+  const ranked = buildCaptainDispatchPlan({
+    tripId,
+    state: initial.state,
+    captainId: initial.captainId,
+    pickup: initial.pickup,
+    requestedAtMs,
+    vehicleType: initial.vehicleType,
+    eligibleZoneIds: tripEligibleZoneIds
+  }, preliminary, Date.now(), 60_000, 15, 20);
+  if (ranked.length === 0) return;
+
+  // Re-read the trip and only the globally selected 20 candidates atomically.
+  // This bounds transaction reads/writes and revalidates live eligibility.
+  const tripRef = db.collection("trips").doc(tripId);
+  await db.runTransaction(async tx => {
+    const liveTrip = await tx.get(tripRef);
+    if (!liveTrip.exists) return;
+    const live = liveTrip.data()!;
+    if (live.state !== "requested" || live.captainId != null) return;
+
+    const currentCandidates = await Promise.all(ranked.map(async entry => {
+      const captainRef = db.collection("captains").doc(entry.captainUid);
+      const locationRef = db.collection("captainLocations").doc(entry.captainUid);
+      const [captainSnap, locationSnap] = await Promise.all([tx.get(captainRef), tx.get(locationRef)]);
+      const captain = captainSnap.data();
+      const location = locationSnap.data();
+      const updatedAtMs = typeof location?.updatedAt?.toMillis === "function"
+        ? location.updatedAt.toMillis() : NaN;
+      const serviceZoneIds = Array.isArray(captain?.serviceZoneIds)
+        ? captain.serviceZoneIds.filter((zoneId: unknown): zoneId is string => typeof zoneId === "string")
+        : [];
+      const resolvedLocation = resolveCaptainDispatchLocation({
+        liveLocation: location ? { lat: location.lat, lng: location.lng } : null,
+        locationUpdatedAtMs: updatedAtMs,
+        nowMs: Date.now(),
+        selectedZoneIds: serviceZoneIds,
+        eligibleZoneIds: tripEligibleZoneIds,
+        areas: serviceAreas,
+        pickup: live.pickup
+      });
+      return {
+        uid: entry.captainUid,
+        serviceZoneIds,
+        status: {
+          verified: captain?.verificationStatus === "verified",
+          online: captain?.availability === "online",
+          blocked: captain?.blocked === true,
+          location: resolvedLocation?.location ?? null,
+          locationUpdatedAtMs: resolvedLocation?.locationUpdatedAtMs ?? NaN
+        }
+      };
+    }));
+
+    const entries = buildCaptainDispatchPlan({
+      tripId,
+      state: live.state,
+      captainId: live.captainId,
+      pickup: live.pickup,
+      requestedAtMs,
+      vehicleType: live.vehicleType,
+      eligibleZoneIds: tripEligibleZoneIds
+    }, currentCandidates, Date.now(), 60_000, 15, 20);
+
+    for (const entry of entries) {
+      const inboxRef = db.collection("captainDispatchInbox")
+        .doc(entry.captainUid).collection("items").doc(tripId);
+      tx.set(inboxRef, entry);
+    }
+  });
 });
 
 /** Remove all pre-selection inbox copies once the trip is assigned or closed. */
