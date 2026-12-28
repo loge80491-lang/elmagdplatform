@@ -278,7 +278,7 @@ service cloud.firestore {
                   && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))))
             || (eventId.matches('state_(arrived|started|finished|cancelled)')
               && request.resource.data.keys().hasOnly(['actorId','from','to','at'])
-              && request.resource.data.to == eventId.replace('state_', '')
+              && ((eventId == 'state_arrived' && request.resource.data.to == 'arrived') || (eventId == 'state_started' && request.resource.data.to == 'started') || (eventId == 'state_finished' && request.resource.data.to == 'finished') || (eventId == 'state_cancelled' && request.resource.data.to == 'cancelled'))
               && get(/databases/$(database)/documents/trips/$(tripId)).data.state == request.resource.data.from
               && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == request.resource.data.to
               && ((request.resource.data.to == 'cancelled'
