@@ -488,7 +488,7 @@ const server = http.createServer(async (req, res) => {
         accessTokenNotice:'Save this token securely. It is shown once and is required to view and accept offers.'});
     }
 
-    const customerQuoteMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f-]{36})\/offers$/.exec(url.pathname);
+    const customerQuoteMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/offers$/.exec(url.pathname);
     if (req.method==='GET' && customerQuoteMatch) {
       const token=String(req.headers['x-customer-access-token']||'');
       if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json(res,401,{error:'customer_access_required'});
@@ -507,7 +507,7 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{request:request.rows[0],offers:offers.rows});
     }
 
-    const customerAcceptMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f-]{36})\/accept$/.exec(url.pathname);
+    const customerAcceptMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/accept$/.exec(url.pathname);
     if (req.method==='POST' && customerAcceptMatch) {
       const token=String(req.headers['x-customer-access-token']||'');
       if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json(res,401,{error:'customer_access_required'});
