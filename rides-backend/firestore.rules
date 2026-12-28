@@ -2,6 +2,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+
+    // Admin authority is bootstrapped manually in Firebase Console.
+    // Clients cannot create, update, or delete adminUsers documents.
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.enabled == true
+        && get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.email == request.auth.token.email;
+    }
+
     function userBlocked(uid) {
       return exists(/databases/$(database)/documents/users/$(uid))
         && get(/databases/$(database)/documents/users/$(uid)).data.get('blocked', false) == true;
@@ -121,22 +133,22 @@ service cloud.firestore {
         && getAfter(locationPath).data.createdAt == request.time;
     }
     match /users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'customer'
         && !exists(/databases/$(database)/documents/captains/$(uid))
         && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
-      allow update: if signedIn() && request.auth.uid == uid && validPhoneProfileUpdate();
+      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
       allow delete: if false;
     }
     match /captains/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow update: if signedIn() && request.auth.uid == uid && validPhoneProfileUpdate();
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationStatus','availability','adminUpdatedAt','adminUpdatedBy']) && request.resource.data.verificationStatus in ['pending','verified','rejected','suspended'] && request.resource.data.availability == 'offline' && request.resource.data.adminUpdatedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
       allow create, delete: if false;
     }
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
-      allow read: if tripMember(resource.data)
+      allow read: if isAdmin() || tripMember(resource.data)
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
       allow create: if validTripCreate(tripId);
       allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
@@ -223,6 +235,41 @@ service cloud.firestore {
                 || (request.resource.data.to == 'offer_rejected'
                   && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))));
       allow update, delete: if false;
+    }
+
+    // Admin bootstrap records are provisioned only in Firebase Console.
+    match /adminUsers/{uid} {
+      allow read: if isAdmin() && request.auth.uid == uid;
+      allow create, update, delete: if false;
+    }
+    match /adminSettings/{settingId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && settingId == 'main'
+        && request.resource.data.keys().hasOnly(['commissionPercent','updatedAt','updatedBy'])
+        && request.resource.data.commissionPercent is number
+        && request.resource.data.commissionPercent >= 0
+        && request.resource.data.commissionPercent <= 50
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+    match /adminAudit/{auditId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actor == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.action is string
+        && request.resource.data.action.size() <= 80;
+      allow update, delete: if false;
+    }
+    match /wallets/{captainId} {
+      allow read: if isAdmin();
+      // Wallet crediting is intentionally disabled in the no-Blaze phase.
+      allow create, update, delete: if false;
+    }
+    match /walletLedger/{entryId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
     }
   }
 }
