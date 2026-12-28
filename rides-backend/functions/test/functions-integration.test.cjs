@@ -100,6 +100,58 @@ test("Firestore create trigger dispatches a minimal inbox item only to eligible 
   }
 });
 
+test("dispatcher caps globally at the nearest twenty across multiple captain pages", async () => {
+  const customer=await makeActor("dispatch-scale-customer");
+  await adminDb.collection("users").doc(customer.uid).set({
+    displayName:"Dispatch Scale Customer",role:"customer"
+  });
+  const pickup=point(30.0444,31.2357);
+  const zoneId="dispatch-scale-area";
+  await adminDb.collection("serviceAreas").doc(zoneId).set({
+    center:pickup,radiusKm:10,adjacentZoneIds:[],active:true
+  });
+
+  const expected=[];
+  const batchSize=400;
+  let batch=adminDb.batch(), writes=0;
+  for(let i=0;i<175;i++){
+    const captainId=`scale-captain-${String(i).padStart(3,"0")}`;
+    const captainRef=adminDb.collection("captains").doc(captainId);
+    const locationRef=adminDb.collection("captainLocations").doc(captainId);
+    batch.set(captainRef,{
+      displayName:`Scale Captain ${i}`,role:"captain",verificationStatus:"verified",
+      availability:"online",blocked:false,serviceZoneIds:[zoneId]
+    });
+    const near=i<30;
+    const lat=near?pickup.lat+(i*0.0001):pickup.lat+0.25+(i*0.00001);
+    batch.set(locationRef,{
+      captainId,lat,lng:pickup.lng,updatedAt:new Date()
+    });
+    if(near&&i<20) expected.push(captainId);
+    writes+=2;
+    if(writes>=batchSize){await batch.commit();batch=adminDb.batch();writes=0;}
+  }
+  if(writes) await batch.commit();
+
+  const tripId=id("dispatch-scale-trip");
+  await customer.call("createTrip",{
+    pickup,destination:point(30.2,31.4),requestId:tripId
+  });
+  const deadline=Date.now()+15_000;
+  let inbox=[];
+  while(Date.now()<deadline){
+    const snapshot=await adminDb.collectionGroup("items")
+      .where("tripId","==",tripId).get();
+    inbox=snapshot.docs.map(doc=>({captainId:doc.ref.parent.parent.id,...doc.data()}));
+    if(inbox.length>=20)break;
+    await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  assert.equal(inbox.length,20,"one trip must create no more than twenty inbox entries globally");
+  assert.deepEqual(inbox.map(item=>item.captainId).sort(),expected.sort(),
+    "the global twenty must be the twenty nearest captains, not twenty per page");
+  assert.ok(inbox.every(item=>item.distanceKm<=15));
+});
+
 test("callable integration: registration, atomic acceptance, GPS, lifecycle, fare and cancellation", async () => {
   const customer = await makeActor("customer");
   const captainA = await makeActor("captain");
