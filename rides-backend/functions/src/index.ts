@@ -275,7 +275,8 @@ export const respondToOffer = onCall(async r => {
 export const saveContactPhone = onCall(async r => {
   const actor=uid(r), raw=r.data?.phone;
   if(typeof raw!=="string") throw new HttpsError("invalid-argument","رقم واتساب مطلوب");
-  const phone=raw.replace(/[^0-9]/g,"");
+  let phone=raw.replace(/[^0-9]/g,"");
+  if(phone.startsWith("0")) phone="20"+phone.slice(1);
   if(phone.length<10||phone.length>15) throw new HttpsError("invalid-argument","رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا مع كود الدولة");
   const userRef=db.collection("users").doc(actor), captainRef=db.collection("captains").doc(actor);
   await db.runTransaction(async tx=>{
