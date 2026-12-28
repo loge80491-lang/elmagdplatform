@@ -10,7 +10,7 @@
 
 | Capability | Current implementation |
 |---|---|
-| Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |
+| Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |\n| Device sessions | Login/registration issue per-device JWT sessions backed by `actor_sessions`; API requests require an active, unexpired, non-revoked session. Users can list sessions, revoke a selected device, or log out the current device. Password changes revoke all old sessions and issue a replacement session. |
 | Shipment lifecycle | Shipment creation, assignment and status/event writes are transactional; failures roll back the state update. |
 | Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; verified couriers with expired or unreviewed driving/vehicle licences are excluded. |
 | Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. Requests expire after 24 hours; late offers/acceptance are rejected and outstanding offers are closed. |
@@ -23,7 +23,7 @@
 | PWA | Arabic RTL shipping PWA for carrier and courier workflows, including new-partner private document upload; customer portal exposes quote acceptance, tracking/location view and dispute entry. Static shell only is cached; private API data and bearer tokens are not persisted by the service worker. |
 
 ## Database and verification scope
-- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `020`.
+- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `022`.
 - Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql`, `018_partner_document_verification.sql`, `019_shipping_quote_expiry.sql` and `020_partner_document_expiry.sql` add dispute, settlement, private partner verification, quote expiry and partner document expiry records.
 - Integration tests cover role ownership, quote competition and expiry, consent-based location, dispute review/resolution, settlement preparation, private document upload/review/approval, invalid/expired document rejection and dispatch exclusion for expired licences.
 - CI must pass syntax checks, all migrations on a disposable PostgreSQL database, unit/contract tests, integration tests and migration-plan output before the branch is considered verified.
@@ -77,3 +77,12 @@
 - Added unit tests for digest handling, missing provider rejection, request validation, malformed-code rejection and atomic single-use verification.
 - Important boundary: this is a tested service foundation only; it is not yet wired into `/v1/auth/login`, registration, password recovery or the PWA. Existing password login remains unchanged. No OTP channel is active and no message is sent by the application today.
 - Next: connect the service to explicit OTP endpoints and a selected provider only after the provider contract/configuration is approved; then add account recovery and session/device revocation workflows. Verify the full suite on the updated branch before claiming CI success.
+
+
+## Device-session implementation progress (2026-12-28)
+- Added migration `022_actor_sessions.sql` with actor-owned sessions, bounded device labels, user-agent hashes, expiry and revocation timestamps.
+- JWTs now include a validated session ID; authenticated API requests join the actor's active session and reject expired or revoked devices.
+- Customer registration and password login create a stored one-hour device session. The API exposes `GET /v1/auth/sessions`, `POST /v1/auth/sessions/:id/revoke`, and `POST /v1/auth/logout`.
+- Password changes increment the actor token version, revoke every prior session and issue a replacement session for the current device.
+- This is backend/API groundwork; the PWA device-management screen and physical-device UX are still pending. Existing clients need to log in again after the session enforcement update because older JWTs have no session ID.
+- Added contract tests for migration order, session schema, JWT session binding, active-session enforcement, revocation and password-change behavior. CI result is pending until the updated branch run completes.
