@@ -49,7 +49,7 @@ jobs:
         run: npm run migrate
       - name: Unit and PostgreSQL integration tests
         working-directory: platform/backend
-        run: node --test tests/shipping-atomic.integration.test.js tests/r13-carrier.test.js tests/r24-tracking.test.js tests/r53-integration-coverage.test.js
+        run: node --test tests/shipping-atomic.integration.test.js tests/r13-carrier.test.js tests/r24-tracking.test.js tests/r53-integration-coverage.test.js tests/shipping-app.test.js
       - name: Migration plan
         working-directory: platform/backend
         run: npm run migrate:plan
