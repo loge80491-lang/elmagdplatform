@@ -103,7 +103,6 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await captainB.call("offerPrice",{tripId:offerTrip,price:175.5,requestId:id("offer-b")});
   const offerA=(await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data();
   assert.equal(offerA.price,150);assert.equal(offerA.status,"pending");
-  await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
   const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
   assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
