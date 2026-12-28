@@ -65,18 +65,44 @@ service cloud.firestore {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online'
+        && !captainBlocked(request.auth.uid);
+    }
+    function validCaptainDispatchInboxRead(captainUid) {
+      let captainPath = /databases/$(database)/documents/captains/$(captainUid);
+      let locationPath = /databases/$(database)/documents/captainLocations/$(captainUid);
+      return signedIn() && request.auth.uid == captainUid
+        && exists(captainPath)
+        && get(captainPath).data.role == 'captain'
+        && get(captainPath).data.verificationStatus == 'verified'
+        && get(captainPath).data.availability == 'online'
+        && get(captainPath).data.get('blocked', false) != true
+        && exists(locationPath)
+        && get(locationPath).data.updatedAt is timestamp
+        && get(locationPath).data.updatedAt > request.time - duration.value(2, 'm')
+        && resource.data.captainUid == captainUid
+        && resource.data.tripId is string
+        && resource.data.captainLocationUpdatedAt is timestamp
+        && get(locationPath).data.updatedAt == resource.data.captainLocationUpdatedAt
+        && resource.data.expiresAtMs is number
+        && resource.data.expiresAtMs > request.time.toMillis();
     }
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
       let afterTrip = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
       let inboxPath = /databases/$(database)/documents/captainDispatchInbox/$(captainId)/items/$(tripId);
+      let locationPath = /databases/$(database)/documents/captainLocations/$(captainId);
       return signedIn() && request.auth.uid == captainId && verifiedOnlineCaptain()
         && exists(inboxPath)
         && get(inboxPath).data.captainUid == captainId
         && get(inboxPath).data.tripId == tripId
         && get(inboxPath).data.expiresAtMs is number
         && get(inboxPath).data.expiresAtMs > request.time.toMillis()
+        && get(inboxPath).data.captainLocationUpdatedAt is timestamp
+        && exists(locationPath)
+        && get(locationPath).data.updatedAt is timestamp
+        && get(locationPath).data.updatedAt > request.time - duration.value(2, 'm')
+        && get(locationPath).data.updatedAt == get(inboxPath).data.captainLocationUpdatedAt
         && trip.state == 'requested' && trip.captainId == null
         && afterTrip.state == 'requested' && afterTrip.captainId == null
         && afterTrip.offersRevision == trip.get('offersRevision', 0) + 1
@@ -267,7 +293,7 @@ service cloud.firestore {
     // Per-captain dispatch inbox: the owner may read only their own minimal items.
     // Client writes are denied; only a trusted server identity may provision these documents.
     match /captainDispatchInbox/{captainUid}/items/{tripId} {
-      allow read: if signedIn() && request.auth.uid == captainUid;
+      allow read: if validCaptainDispatchInboxRead(captainUid);
       allow create, update, delete: if false;
     }
     match /trips/{tripId}/messages/{messageId} {
