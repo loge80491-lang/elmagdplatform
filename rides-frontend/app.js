@@ -363,13 +363,37 @@ function subscribeCustomerOffers(t){
  },err=>{const p=document.createElement("p");p.textContent="تعذر تحميل العروض: "+err.message;host.append(p);});
 }
 
+function validDispatchInboxItem(value,expectedCaptainUid,nowMs=Date.now()){
+ if(!value||typeof value!=="object"||value.captainUid!==expectedCaptainUid||typeof value.tripId!=="string"||!value.tripId.trim())return false;
+ const p=value.pickup, keys=p&&typeof p==="object"?Object.keys(p):[];
+ if(!p||keys.length!==2||!keys.includes("lat")||!keys.includes("lng")||!validPoint(p))return false;
+ if(!Number.isFinite(value.requestedAtMs)||!Number.isFinite(value.expiresAtMs)||value.requestedAtMs>nowMs||nowMs-value.requestedAtMs>300000||value.expiresAtMs<=nowMs||value.expiresAtMs-nowMs>300000||value.expiresAtMs<=value.requestedAtMs)return false;
+ if(value.vehicleType!==undefined&&(typeof value.vehicleType!=="string"||!value.vehicleType.trim()||value.vehicleType.length>40))return false;
+ return Object.keys(value).every(k=>["tripId","captainUid","pickup","requestedAtMs","expiresAtMs","vehicleType"].includes(k));
+}
 function subscribeCaptainTrips(){
-  if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
-  // Fail closed: direct full-trip queries are forbidden before customer selection.
-  // Secure inbox delivery will replace this placeholder when a trusted dispatcher is available.
-  const el=$("availableTrips");
-  if(el)el.textContent="استقبال الرحلات متوقف مؤقتًا لحماية بيانات العملاء. سيعود بعد ربط صندوق الطلبات الآمن.";
-  msg("captainStatus","حالة الكابتن متصل، لكن توزيع الرحلات لم يُفعّل بعد؛ لن تظهر طلبات حتى اكتمال الربط الآمن.");
+ if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
+ const el=$("availableTrips");if(!el)return;
+ el.textContent="جاري انتظار الطلبات الآمنة…";
+ const inbox=collection(db,"captainDispatchInbox",user.uid,"items");
+ stopAvailableTrips=onSnapshot(inbox,snapshot=>{
+  el.replaceChildren();
+  const now=Date.now(),items=snapshot.docs.map(d=>({id:d.id,data:d.data()}))
+   .filter(x=>validDispatchInboxItem(x.data,user.uid,now)&&x.id===x.data.tripId)
+   .sort((a,b)=>b.data.requestedAtMs-a.data.requestedAtMs);
+  if(!items.length){el.textContent="لا توجد طلبات قريبة متاحة حاليًا.";return;}
+  items.forEach(({id,data})=>{
+   const row=document.createElement("article");row.className="trip";
+   const title=document.createElement("strong");title.textContent="طلب رحلة قريب";
+   const pickupText=document.createElement("p");pickupText.textContent="نقطة الاستلام متاحة بعد اختيارك للعرض: "+data.pickup.lat.toFixed(5)+", "+data.pickup.lng.toFixed(5);
+   const vehicle=document.createElement("p");vehicle.className="muted";vehicle.textContent="نوع المركبة: "+(data.vehicleType||"غير محدد");
+   const expiry=document.createElement("p");expiry.className="muted";expiry.textContent="ينتهي الطلب خلال "+Math.max(0,Math.ceil((data.expiresAtMs-Date.now())/1000))+" ثانية";
+   const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";
+   const offer=document.createElement("button");offer.textContent="إرسال عرض السعر";
+   offer.onclick=async()=>{const amount=Number(price.value);if(!Number.isFinite(amount)||amount<=0||amount>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(id,amount);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(error){offer.disabled=false;alert(error.message||"تعذر إرسال العرض.");}};
+   row.append(title,pickupText,vehicle,expiry,price,offer);el.append(row);
+  });
+ },error=>{el.textContent="تعذر تحميل صندوق الطلبات الآمن: "+(error.message||"خطأ غير معروف");});
 }
 async function hydrateUser(u){
  user=u;if(!u){stopCaptainLocationUpdates();stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
