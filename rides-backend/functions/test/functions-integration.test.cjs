@@ -81,8 +81,11 @@ test("Firestore create trigger dispatches a minimal inbox item only to eligible 
 
   const item=await waitForInboxItem(eligibleCaptain,tripId);
   assert.deepEqual(Object.keys(item).sort(),[
-    "captainUid","distanceKm","expiresAtMs","pickup","requestedAtMs","tripId"
+    "captainLocationUpdatedAt","captainUid","distanceKm","expiresAtMs","pickup","requestedAtMs","tripId"
   ]);
+  assert.equal(typeof item.captainLocationUpdatedAt?.toMillis, "function");
+  assert.ok(item.captainLocationUpdatedAt.toMillis() <= Date.now());
+  assert.ok(Date.now() - item.captainLocationUpdatedAt.toMillis() <= 120_000);
   assert.equal(item.tripId,tripId);
   assert.equal(item.captainUid,eligibleCaptain);
   assert.deepEqual(item.pickup,pickup);
