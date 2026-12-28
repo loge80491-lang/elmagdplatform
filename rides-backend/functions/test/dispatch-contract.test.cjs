@@ -58,3 +58,13 @@ test("validates inbox ownership, expiry and strict field allowlist", () => {
   assert.equal(isValidCaptainDispatchInboxPayload({...payload,customerPhone:"01000000000"}, "captain-7", 1_010_000), false);
   assert.equal(isValidCaptainDispatchInboxPayload({...payload,pickup:{lat:91,lng:31}}, "captain-7", 1_010_000), false);
 });
+
+test("rejects stale, future-dated and malformed inbox timestamps at read time", () => {
+  const payload = buildMinimalDispatchPayload(base, "captain-7");
+  assert.equal(isValidCaptainDispatchInboxPayload(payload, "captain-7", 1_300_001), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,requestedAtMs:1_020_000}, "captain-7", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,expiresAtMs:payload.requestedAtMs}, "captain-7", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload(payload, " ", 1_010_000), false);
+  assert.equal(isValidCaptainDispatchInboxPayload(payload, "captain-7", Number.NaN), false);
+  assert.equal(isValidCaptainDispatchInboxPayload({...payload,vehicleType:"   "}, "captain-7", 1_010_000), false);
+});
