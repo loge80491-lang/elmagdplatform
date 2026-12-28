@@ -307,12 +307,15 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
   await setDoc(doc(db,"captainLocations",captainId),{captainId,lat:30,lng:31,updatedAt:new Date()});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+  await setDoc(doc(db,"captainDispatchInbox",captainId,"items",tripId),{
+   tripId,captainUid:captainId,pickup:{lat:30,lng:31},requestedAtMs:Date.now(),expiresAtMs:Date.now()+60000
+  });
  });
  const captainDb=env.authenticatedContext(captainId).firestore();
  const offerRef=doc(captainDb,"trips",tripId,"offers",captainId);
  await assertSucceeds(runTransaction(captainDb,async tx=>{
-  const tripRef=doc(captainDb,"trips",tripId),trip=await tx.get(tripRef);
-  tx.update(tripRef,{offersRevision:Number(trip.data().offersRevision||0)+1});
+  const tripRef=doc(captainDb,"trips",tripId);
+  tx.update(tripRef,{offersRevision:1});
   tx.set(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()});
  }));
  const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
