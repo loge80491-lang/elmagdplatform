@@ -109,6 +109,13 @@ async function main() {
     assert.equal(replayResponse.status,200);
     assert.equal(replayBody.replayed,true);
     assert.equal(replayBody.shipment.id,createdBody.shipment.id);
+    const changedPayload={...payload,packageDescription:'Different parcel payload'};
+    const keyConflict=await fetch(base+'/v1/shipments',{
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':idempotencyKey},
+      body:JSON.stringify(changedPayload)
+    });
+    assert.equal(keyConflict.status,409);
     const mine=await request('/v1/shipments/mine','GET',undefined,login.body.session.token);
     assert.equal(mine.status,200);
     assert.ok(mine.body.shipments.some(item=>item.id===createdBody.shipment.id));
@@ -118,6 +125,10 @@ async function main() {
     },login.body.session.token);
     assert.equal(assigned.status,200);
     assert.equal(assigned.body.state,'assigned');
+    const duplicateAssignment=await request(`/v1/shipments/${createdBody.shipment.id}/assign`,'POST',{
+      courierId:courierRegistration.body.operator.id
+    },login.body.session.token);
+    assert.equal(duplicateAssignment.status,409);
     const courierMine=await request('/v1/shipments/mine','GET',undefined,courierLogin.body.session.token);
     assert.ok(courierMine.body.shipments.some(item=>item.id===createdBody.shipment.id));
     for (const state of ['picked_up','in_transit','delivered']) {
