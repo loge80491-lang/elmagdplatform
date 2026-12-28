@@ -1,6 +1,6 @@
 # Two-device Staging — local dispatcher runbook
 
-Status: **local staging tooling passed CI; the owner supplied the staging Web App config for `elmaged-staging-30153`; Auth/Firestore readiness and the real-device test are still unverified**.
+Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete; automated checks passed. The real two-device ride test remains the final verification.**.
 
 Branch: `experiment/firestore-direct-backend`  
 Production project (blocked): `elmagd-dddd4`  
@@ -16,13 +16,15 @@ PR #10 remains Draft and must not be merged for this test.
 
 ### Important Firebase limitation
 
-A Firestore `onDocumentCreated` Cloud Function trigger in the Functions Emulator receives Firestore events from the **Firestore Emulator**, not from a real remote Spark Firestore database. Pointing the app at remote Spark Firestore while expecting the local Functions Emulator to receive those remote document-created events will not work.
+Firebase Spark supports Authentication and Firestore, but does **not** support deploying Cloud Functions. This repository contains callable functions and Firestore triggers under `rides-backend/functions/src/index.ts`; those deployed endpoints/triggers are not available on the Spark staging project. The current rides frontend does not call Firebase callable functions: its tested trip creation, offers, offer selection, and state transitions use direct Firestore transactions governed by Firestore rules. Dispatch is handled during this Spark test by the standalone local worker below. This validates the Spark/direct-Firestore test path, not deployment or runtime behavior of the Cloud Functions backend.
+
+A Functions Emulator also cannot receive remote Firestore trigger events from the real Spark database: it receives events from the Firestore Emulator. Do not expect a local Functions Emulator to subscribe to remote Spark Firestore.
 
 For this topology, the dispatch trigger is therefore replaced during the session by the standalone local worker at:
 
 `rides-backend/functions/scripts/staging-dispatch-worker.mjs`
 
-It polls only recent requested trips in the explicitly named staging project, reuses the production trigger's pure planner and zone logic, writes the same allowlisted per-captain inbox records, and removes inbox entries after assignment/closure/expiry. It does not deploy a Function, create a permanent service, or use the Firestore Emulator. The app's current customer/captain actions use Firestore directly under the deployed staging rules; callable functions are not required for this two-device dispatch path.
+It polls only recent requested trips in the explicitly named staging project, reuses the production trigger's pure planner and zone logic, writes the same allowlisted per-captain inbox records, and removes inbox entries after assignment/closure/expiry. It does not deploy a Function, create a permanent service, or use the Firestore Emulator. The two-device Spark path uses the frontend's direct Firestore operations plus the local dispatch worker. Any feature switched back to a callable endpoint or deployed Firestore trigger will require a supported Functions project (Blaze) or a separately implemented local substitute; do not silently enable billing.
 
 ## Tooling added in this branch
 
@@ -59,7 +61,7 @@ Do these steps in a **new Firebase project**, not `elmagd-dddd4`:
 From `rides-backend/`, after the project exists and the Firebase CLI is authenticated:
 
 ```bash
-export STAGING_PROJECT_ID="elmagd-rides-staging-your-suffix"
+export STAGING_PROJECT_ID="elmaged-staging-30153"
 export CONFIRM_STAGING_PROJECT_ID="$STAGING_PROJECT_ID"
 firebase projects:list
 node scripts/deploy-staging-firestore.mjs
@@ -72,9 +74,9 @@ The guarded helper allows the exact owner-supplied project ID `elmaged-staging-3
 From `rides-backend/functions/`, set the staging Web App values copied from Firebase Console:
 
 ```bash
-export STAGING_PROJECT_ID="your-new-staging-project-id"
+export STAGING_PROJECT_ID="elmaged-staging-30153"
 export STAGING_API_KEY="staging-web-api-key"
-export STAGING_AUTH_DOMAIN="your-new-staging-project-id.firebaseapp.com"
+export STAGING_AUTH_DOMAIN="elmaged-staging-30153.firebaseapp.com"
 export STAGING_APP_ID="1:...:web:..."
 export STAGING_STORAGE_BUCKET="your-staging-storage-bucket"
 export STAGING_MESSAGING_SENDER_ID="..."
@@ -108,7 +110,7 @@ Terminal 2 — start the dispatcher:
 
 ```bash
 cd rides-backend/functions
-export STAGING_PROJECT_ID="your-new-staging-project-id"
+export STAGING_PROJECT_ID="elmaged-staging-30153"
 npm install
 npm run dispatch:staging -- --project "$STAGING_PROJECT_ID" --confirm-staging "$STAGING_PROJECT_ID"
 ```
@@ -138,3 +140,18 @@ Stop the dispatcher with **Ctrl+C**, stop the temporary web server, and close th
 2. Delete only the staging test accounts and test records if a reset is needed; verify the Firebase Console project ID before any deletion.
 3. Revoke the local operator's staging Firestore role or remove the temporary local credential after testing.
 4. Keep the staging Firebase project on Spark. Do not merge PR #10 or publish the app to production.
+
+
+## Select the environment from the URL
+
+The tracked frontend now defaults to production. To explicitly open the separate staging project, append:
+
+```text
+?firebase=staging
+```
+
+Example: `https://<temporary-test-host>/...?firebase=staging`
+
+Only the exact value `firebase=staging` selects `firebase-config.staging.js`; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
+
+The staging Web App API key is public client configuration, not a service-account credential. Never place Admin SDK credentials, private keys, or ADC files in the frontend or Git.
