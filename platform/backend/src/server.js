@@ -215,7 +215,7 @@ async function route(req,res) {
     const a=await needAuth(req,res,['customer']); if(!a)return; const q=await pool.query(`SELECT id,order_number,store_id,items,total_amount,state,created_at,updated_at FROM marketplace_orders WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100`,[a.sub]); return json(res,200,{orders:q.rows});
   }
   if(method==='GET' && path==='/v1/carrier/shipments/mine'){
-    const a=await needAuth(req,res,['carrier']); if(!a)return; const q=await pool.query(`SELECT id,tracking_code,courier_id,state,created_at,updated_at,delivered_at FROM carrier_shipments WHERE carrier_id=$1 ORDER BY created_at DESC LIMIT 100`,[a.sub]); return json(res,200,{shipments:q.rows});
+    const a=await needAuth(req,res,['carrier']); if(!a)return; const q=await pool.query(`SELECT s.id,s.tracking_code,s.courier_id,c.display_name AS courier_name,s.pickup,s.destination,s.delivery_fee,s.cod_amount,s.state,s.created_at,s.updated_at,s.delivered_at FROM carrier_shipments s LEFT JOIN actors c ON c.id=s.courier_id WHERE s.carrier_id=$1 ORDER BY s.created_at DESC LIMIT 100`,[a.sub]); return json(res,200,{shipments:q.rows});
   }
   const track=path.match(/^\/v1\/track\/([A-Za-z0-9-]{8,80})$/);
   if(method==='GET' && track){const q=await pool.query(`SELECT tracking_code,state,created_at,updated_at,delivered_at FROM carrier_shipments WHERE tracking_code=$1`,[track[1]]); if(!q.rowCount)return json(res,404,{error:'tracking_not_found'});return json(res,200,{tracking:q.rows[0]});}
