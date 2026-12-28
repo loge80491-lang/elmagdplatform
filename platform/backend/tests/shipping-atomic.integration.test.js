@@ -142,6 +142,20 @@ test('carrier assignment and status changes roll back when audit-event insertion
   assert.equal(winningShipment.rows[0].state,'created');
   const offerStates = await pool.query('SELECT status FROM shipping_quote_offers WHERE request_id=$1 ORDER BY amount',[quoteRequest.id]);
   assert.deepEqual(offerStates.rows.map(x=>x.status),['accepted','declined']);
+
+  const cancelRequestResponse = await request('/v1/shipping/quote-requests','POST',customer.token,{
+    sender:{name:'Cancel Sender'},recipient:{name:'Cancel Recipient'},pickup:{label:'Test Pickup'},destination:{label:'Test Destination'},package_description:'Another small parcel',cod_amount:0
+  });
+  assert.equal(cancelRequestResponse.status,201);
+  const cancelRequest = (await cancelRequestResponse.json()).request;
+  const pendingCancelOffer = await request(`/v1/shipping/quote-requests/${cancelRequest.id}/offers`,'POST',secondCarrier.session.token,{amount:70,note:'Offer to be cancelled'});
+  assert.equal(pendingCancelOffer.status,201);
+  const cancelled = await request(`/v1/shipping/quote-requests/${cancelRequest.id}/cancel`,'POST',customer.token,{});
+  assert.equal(cancelled.status,200);
+  const cancelledOfferState = await pool.query('SELECT status FROM shipping_quote_offers WHERE request_id=$1',[cancelRequest.id]);
+  assert.equal(cancelledOfferState.rows[0].status,'declined');
+  const cancelledOfferAgain = await request(`/v1/shipping/quote-requests/${cancelRequest.id}/offers`,'POST',carrier.session.token,{amount:75,note:'Too late'});
+  assert.equal(cancelledOfferAgain.status,409);
   const secondAward = await request(`/v1/shipping/quote-requests/${quoteRequest.id}/offers/${(await offerTwo.json()).offer.id}/accept`,'POST',customer.token,{});
   assert.equal(secondAward.status,409);
 
