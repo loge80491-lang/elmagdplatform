@@ -243,6 +243,97 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
+    const assignMatch=/^\\/v1\\/shipments\\/([0-9a-f-]{36})\\/assign$/.exec(url.pathname);
+    if (req.method==='POST' && assignMatch) {
+      const carrier=await authenticate(req);
+      if (!carrier) return json(res,401,{error:'unauthorized'});
+      if (carrier.role!=='carrier' || carrier.status!=='approved') return json(res,403,{error:'approved_carrier_required'});
+      const body=await readBody(req);
+      if (typeof body.courierId!=='string') return json(res,400,{error:'courier_id_required'});
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const shipment=(await client.query(
+          'SELECT id,state,courier_id FROM shipping.shipments WHERE id=$1 AND carrier_id=$2 FOR UPDATE',
+          [assignMatch[1],carrier.id]
+        )).rows[0];
+        if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'not_found'}); }
+        if (shipment.state!=='created' || shipment.courier_id) {
+          await client.query('ROLLBACK'); return json(res,409,{error:'shipment_not_assignable'});
+        }
+        const courier=(await client.query(
+          "SELECT id FROM shipping.operators WHERE id=$1 AND role='courier' AND status='approved'",
+          [body.courierId]
+        )).rows[0];
+        if (!courier) { await client.query('ROLLBACK'); return json(res,404,{error:'eligible_courier_not_found'}); }
+        const profile=(await client.query(
+          'SELECT available,max_active_shipments FROM shipping.dispatch_profiles WHERE operator_id=$1 FOR UPDATE',
+          [courier.id]
+        )).rows[0];
+        if (!profile || !profile.available) {
+          await client.query('ROLLBACK'); return json(res,409,{error:'courier_unavailable'});
+        }
+        const active=(await client.query(
+          "SELECT count(*)::int AS count FROM shipping.shipments WHERE courier_id=$1 AND state IN ('assigned','picked_up','in_transit')",
+          [courier.id]
+        )).rows[0].count;
+        if (active>=profile.max_active_shipments) {
+          await client.query('ROLLBACK'); return json(res,409,{error:'courier_capacity_reached'});
+        }
+        await client.query(
+          "UPDATE shipping.shipments SET courier_id=$1,state='assigned',updated_at=now() WHERE id=$2",
+          [courier.id,shipment.id]
+        );
+        await client.query(
+          "INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,from_state,to_state,payload) VALUES($1,$2,'shipment.courier_assigned','created','assigned',$3::jsonb)",
+          [shipment.id,carrier.id,JSON.stringify({courierId:courier.id})]
+        );
+        await client.query(
+          "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.shipment.assigned',$1::jsonb)",
+          [JSON.stringify({shipmentId:shipment.id,courierId:courier.id,carrierId:carrier.id})]
+        );
+        await client.query('COMMIT');
+        return json(res,200,{ok:true,shipmentId:shipment.id,courierId:courier.id,state:'assigned'});
+      } catch (error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
+    const stateMatch=/^\\/v1\\/shipments\\/([0-9a-f-]{36})\\/state$/.exec(url.pathname);
+    if (req.method==='POST' && stateMatch) {
+      const courier=await authenticate(req);
+      if (!courier) return json(res,401,{error:'unauthorized'});
+      if (courier.role!=='courier' || courier.status!=='approved') return json(res,403,{error:'approved_courier_required'});
+      const body=await readBody(req);
+      const allowed=['picked_up','in_transit','delivered','failed','returned'];
+      if (!allowed.includes(body.state)) return json(res,400,{error:'invalid_state'});
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const shipment=(await client.query(
+          'SELECT id,state FROM shipping.shipments WHERE id=$1 AND courier_id=$2 FOR UPDATE',
+          [stateMatch[1],courier.id]
+        )).rows[0];
+        if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'not_found'}); }
+        await client.query('UPDATE shipping.shipments SET state=$1,updated_at=now() WHERE id=$2',[body.state,shipment.id]);
+        await client.query(
+          'INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,from_state,to_state,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+          [shipment.id,courier.id,`shipment.state.${body.state}`,shipment.state,body.state,JSON.stringify({source:'courier-app'})]
+        );
+        await client.query(
+          'INSERT INTO shipping.integration_outbox(event_type,payload) VALUES($1,$2::jsonb)',
+          [`shipping.shipment.${body.state}`,JSON.stringify({shipmentId:shipment.id,courierId:courier.id,state:body.state})]
+        );
+        await client.query('COMMIT');
+        return json(res,200,{ok:true,shipmentId:shipment.id,fromState:shipment.state,state:body.state});
+      } catch (error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        if (error.code==='23514') return json(res,409,{error:'invalid_state_transition'});
+        throw error;
+      } finally { client.release(); }
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/shipments/mine') {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
