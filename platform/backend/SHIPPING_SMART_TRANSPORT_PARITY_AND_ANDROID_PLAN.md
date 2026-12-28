@@ -1,52 +1,64 @@
 # Shipping parity with Smart Transport + Android application
 
-## Decision and isolation
+## Product isolation and release controls
 - Product: Elmagdeg Shipping (المجد للشحن), a standalone shipping/logistics product.
-- Smart Transport (رحلات المجد) is a separate product. Reuse proven product behavior and test patterns only; do not share users, trip/shipment records, secrets, databases, deployment targets, or release artifacts.
-- MEP is out of scope.
-- This work remains on the shipping branch and is not deployed or merged automatically.
+- Smart Transport (رحلات المجد) is separate. Reuse proven product behavior and test patterns only; never share users, shipment/trip records, secrets, databases, deployment targets, or release artifacts.
+- MEP is out of scope and must not be inspected or modified.
+- Work stays on `work/shipping-atomic-lifecycle-r1` and Draft PR #23. No merge, WordPress changes, production deployment, paid hosting, or payment execution without explicit approval.
 
-## Capability parity matrix
+## Current implemented capabilities
 
-| Capability learned from Smart Transport | Shipping adaptation | Current evidence / gap |
-|---|---|---|
-| Separate customer and provider roles | Customer, carrier company, courier, merchant, admin | API has actor kinds; carrier/courier onboarding exists |
-| Provider identity and document review | Carrier/courier verification, document checklist, approval/rejection, expiry/re-review | Current partner application is pending approval; document workflow needs implementation |
-| Customer signup and sign-in | Customer account, carrier/courier accounts, recovery and session management | Password login/register exists; OTP and recovery need implementation |
-| Eligibility-aware dispatch | Assign only active, approved, available couriers with matching service/coverage/capacity | Approved-courier list exists; availability, service zone and capacity gates need implementation |
-| Live location and privacy | Courier location updates while on an active job; customer sees only the assigned shipment's permitted location; retention and consent controls | No live GPS tracking yet |
-| Request lifecycle | Created → quoted/accepted → assigned → picked up → in transit → delivered/failed/returned/cancelled | Basic shipment states exist; quote/accept and policy-complete transitions need implementation |
-| Offers and competing bids | Carrier/courier offers with deadlines; customer/company acceptance atomically closes competing offers | No complete offer/bid lifecycle yet |
-| Notifications | In-app and push notifications for assignment, offer, status, exceptions and support | Notification read endpoint exists; delivery channels and push registration need implementation |
-| Audit and support | Immutable event timeline, dispute/evidence attachments, support escalation and admin audit | Event writes exist for selected actions; full coverage needed |
-| Payments and settlement | Configurable COD, delivery fees, commissions, carrier/courier settlements, reconciliation and refunds | Delivery fee/COD and optional commission hooks exist; end-to-end settlement is not complete |
-| Admin operations | Approve providers, manage service zones, rates, assignments, disputes, roles and operational dashboards | Admin backend exists in part; shipping-specific controls require parity review |
-| Quality gates | End-to-end role journeys, authorization matrix, concurrency/idempotency, notification and location privacy tests | 14 targeted tests pass on the current draft; this is not full product parity |
+| Capability | Current implementation |
+|---|---|
+| Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |
+| Shipment lifecycle | Shipment creation, assignment and status/event writes are transactional; failures roll back the state update. |
+| Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; carrier UI lists eligible couriers per shipment. |
+| Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. |
+| Tracking | Random 128-bit tracking code, public lookup rate limit and no-store response; private location is not exposed through public tracking. |
+| Live location | Courier explicitly starts browser location sharing for an assigned active shipment; customer/awarding customer and assigned carrier can view it; courier can stop; stale coordinates are cleared after two minutes and terminal states clear them. |
+| Disputes | Customer/carrier/courier can open a shipment dispute if they are linked to that shipment. Admin can move it to review, resolve or reject it. Dispute history is append-only. |
+| Commission | Existing immutable commission ledger snapshots are created after completed delivery only when an explicit commission rate exists. No assumed rate is applied. |
+| Carrier settlement register | Admin can prepare a carrier settlement record from a delivered shipment's commission ledger provider-net amount, then record an external payment reference or void the prepared record. Settlement history is append-only. This is an accounting record only: the API does not transfer money, collect COD, or pay a courier. |
+| Admin review | Admin dashboard shows quote requests, disputes and manual carrier settlement records. |
+| PWA | Arabic RTL shipping PWA for carrier and courier workflows; customer portal exposes quote acceptance, tracking/location view and dispute entry. Static shell only is cached; private API data and bearer tokens are not persisted by the service worker. |
 
-## Android application
-- Deliver a dedicated Android app package (APK for controlled installation; AAB only if/when Play Store distribution is requested).
-- Reuse the shipping API and the shipping UI/domain layer; never embed server secrets in the APK.
-- Support Arabic RTL, secure session storage, role-specific carrier/courier screens, notifications, camera/document upload, and location permission only during an active delivery and with clear user consent.
-- Add Android build/signing through CI. Keep signing keys and passwords out of the repository; release signing requires a separately controlled secret setup.
-- The existing /shipping-app/ is a PWA only. It is not an Android APK and does not satisfy this deliverable.
+## Database and verification scope
+- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `017`.
+- Migrations `016_shipping_disputes.sql` and `017_shipping_settlements.sql` add dispute and settlement history.
+- Integration tests cover role ownership, quote competition, consent-based location, dispute review/resolution, settlement preparation and external payment-reference recording.
+- CI must pass syntax checks, all migrations on a disposable PostgreSQL database, unit/contract tests, integration tests and migration-plan output before the branch is considered verified.
+- Passing CI does not mean a live database has been migrated or a real payment has been made.
 
-## Implementation sequence
-1. Audit every shipping endpoint and role permission; add a capability/authorization matrix.
-2. Complete carrier/courier onboarding, document verification, approval and account recovery.
-3. Complete eligible dispatch, availability/service zones/capacity and atomic assignment.
-4. Complete quote/offer competition and shipment state machine with audit events.
-5. Add consent-based active-job location, privacy/retention rules and push notifications.
-6. Complete admin operations, COD/fees/commission/settlement and exception/dispute workflows.
-7. Build Android app, notification/location integrations and CI APK artifact.
-8. Run end-to-end tests across customer, carrier, courier, merchant and admin roles; test Android installation on a physical device.
-9. Only after explicit approval: merge, configure hosting, connect the WordPress entry points, and deploy.
+## Remaining product work
+1. Carrier/courier document upload, review, expiry and re-verification; secure storage and retention policy.
+2. OTP verification, account recovery and device/session management.
+3. Server-triggered in-app and push notifications for quote offers, assignment, status changes, disputes and exceptions.
+4. Expand dispatch matching beyond current availability/zones/capacity: pickup/destination service polygons, workload fairness, acceptance windows, reassignment and exception handling.
+5. Define and approve the commercial policy before implementing courier compensation, COD remittance, carrier payout cycles, fees, refunds, chargebacks or reconciliation. Do not infer a courier share from the carrier commission ledger.
+6. Dispute evidence upload with private access controls, escalation deadlines and full customer/partner dispute views.
+7. Quote expiry, withdrawal/edit rules and operational pricing/rate cards.
+8. Android: the current dedicated APK is a debug Capacitor/WebView shell pointed at the shipping PWA. Native push, secure native storage, camera/document capture, offline/network recovery, signing and physical-device acceptance testing remain. Do not call it a production-ready native app.
+9. Full end-to-end acceptance across customer, carrier, courier and admin roles, including concurrency, stale sessions, access-control matrix and real device/network testing.
 
-## Acceptance criteria
-- Every role can complete its permitted journey and cannot access another role's records.
-- Only approved, eligible and available couriers receive assignments.
-- Accepting an offer closes all competing offers atomically.
-- Every state change, assignment, offer decision and settlement adjustment has an auditable event.
-- Location is disclosed only for an active authorized shipment, with consent and defined retention.
-- Push notifications are tied to server-side events and do not expose private shipment data.
-- Android APK installs and passes login, carrier/courier journeys, offline/network recovery, notification permission and location-permission tests.
-- CI runs database migrations and end-to-end shipping tests without touching Smart Transport or MEP.
+## Android application boundary
+- Dedicated application ID: `com.elmagdeg.shipping`.
+- Never embed server credentials in the APK.
+- Current debug APK is a staging artifact only. It requires an isolated shipping API deployment and validated base URL before any operational use.
+- Release signing secrets must remain outside the repository. AAB/Play Store work is deferred until explicitly requested.
+
+## Next implementation order
+1. Finish and verify dispute + settlement CI on the shipping branch.
+2. Implement document verification and account recovery.
+3. Implement notification delivery and event-to-recipient routing.
+4. Finalize approved financial policy, then build courier compensation/COD reconciliation without mixing it with Smart Transport.
+5. Complete native Android features and physical-device acceptance.
+6. Only after explicit approval: select hosting, provision isolated shipping API/database, validate endpoint URLs, merge, connect WordPress entry points and deploy.
+
+## Safety and acceptance
+- Every role can only view or act on its own permitted records.
+- Only approved and eligible couriers can receive assignments.
+- Exactly one offer can win; competitors close atomically.
+- Every material state transition has an auditable event.
+- Location is opt-in, shipment-scoped, time-limited and absent from public tracking.
+- Settlement records are auditable and do not claim money moved without an externally supplied reference.
+- CI and disposable PostgreSQL tests must pass without touching Smart Transport or MEP.
