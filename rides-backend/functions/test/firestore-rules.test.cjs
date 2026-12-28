@@ -280,7 +280,7 @@ test("Firestore rules deny offer creation by strangers and allow customer reject
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Captain"});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,pickup:{lat:30,lng:31},pickupLat:30,pickupLng:31,destination:{lat:30.1,lng:31.1},requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainId),{captainId,captainName:"Captain",price:90,status:"pending",requestId:"reject-offer-1",createdAt:new Date()});
  });
  const db=env.authenticatedContext(customerId).firestore(), offerRef=doc(db,"trips",tripId,"offers",captainId);
