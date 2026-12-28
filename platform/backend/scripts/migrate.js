@@ -25,7 +25,8 @@ const files = [
   '017_shipping_settlements.sql',
   '018_partner_document_verification.sql',
   '019_shipping_quote_expiry.sql',
-  '020_partner_document_expiry.sql'
+  '020_partner_document_expiry.sql',
+  '021_auth_verification_challenges.sql'
 ];
 
 function migrationPlan() {
