@@ -90,26 +90,30 @@ function initRequestMap(){
  requestMap=L.map("requestMap").setView([30.0444,31.2357],11);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(requestMap);
  requestMap.on("click",e=>{
-  destination=point(e.latlng.lat,e.latlng.lng);
-  msg("pickupStatus","تم تحديد الوجهة على الخريطة.");
-  msg("selectionStatus","تم اختيار الوجهة. اضغط مرة أخرى لتعديلها.");
+  const selected=point(e.latlng.lat,e.latlng.lng);
+  if(selectionMode==="pickup"){pickup=selected;msg("pickupStatus","تم تحديد نقطة الانطلاق من الخريطة.");}
+  else{destination=selected;msg("pickupStatus","تم تحديد الوجهة من الخريطة.");}
+  msg("selectionStatus",selectionMode==="pickup"?"تم حفظ نقطة الانطلاق. يمكنك الآن اختيار الوجهة.":"تم حفظ الوجهة. يمكنك تعديلها بالضغط على الخريطة.");
   updateRequestRoute();
  });
 }
-async function searchDestination(){
- const address=$("destinationAddress").value.trim();
+async function searchLocation(kind){
+ const input=$(kind==="pickup"?"pickupAddress":"destinationAddress");
+ const button=$(kind==="pickup"?"searchPickup":"searchDestination");
+ const address=input.value.trim();
  if(address.length<3){msg("pickupStatus","اكتب اسم مكان أو شارع أو منطقة للبحث.");return;}
- const button=$("searchDestination");button.disabled=true;msg("pickupStatus","جاري البحث عن العنوان…");
+ button.disabled=true;msg("pickupStatus","جاري البحث عن "+(kind==="pickup"?"نقطة الانطلاق":"الوجهة")+"…");
  try{
   const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=eg&q="+encodeURIComponent(address);
   const response=await fetch(url,{headers:{Accept:"application/json"}});
   if(!response.ok)throw new Error("تعذر الاتصال بخدمة البحث.");
   const results=await response.json();
-  if(!results.length)throw new Error("لم نعثر على العنوان. جرّب اسم شارع أو منطقة أو اختر النقطة من الخريطة.");
-  const found=results[0];destination=point(found.lat,found.lon);
+  if(!results.length)throw new Error("لم نعثر على العنوان. جرّب اسمًا أوضح أو اختر النقطة من الخريطة.");
+  const found=results[0], selected=point(found.lat,found.lon);
+  if(kind==="pickup")pickup=selected;else destination=selected;
   msg("pickupStatus","تم العثور على: "+found.display_name);
-  requestMap.setView([destination.lat,destination.lng],16);updateRequestRoute();
- }catch(error){msg("pickupStatus",error.message||"تعذر البحث عن الوجهة.");}
+  requestMap.setView([selected.lat,selected.lng],16);updateRequestRoute();
+ }catch(error){msg("pickupStatus",error.message||"تعذر البحث عن العنوان.");}
  finally{button.disabled=false;}
 }
 document.querySelectorAll(".vehicle-card").forEach(card=>card.addEventListener("click",()=>{
@@ -118,9 +122,12 @@ document.querySelectorAll(".vehicle-card").forEach(card=>card.addEventListener("
   const selected=item===card;item.classList.toggle("selected",selected);item.setAttribute("aria-pressed",String(selected));
  });
 }));
-$("pickDestination").onclick=()=>{msg("selectionStatus","اضغط على الخريطة لتحديد الوجهة.");};
-$("searchDestination").onclick=searchDestination;
-$("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchDestination();}});
+$("pickPickup").onclick=()=>{selectionMode="pickup";msg("selectionStatus","وضع اختيار نقطة الانطلاق: اضغط على المكان المطلوب في الخريطة.");};
+$("pickDestination").onclick=()=>{selectionMode="destination";msg("selectionStatus","وضع اختيار الوجهة: اضغط على المكان المطلوب في الخريطة.");};
+$("searchPickup").onclick=()=>searchLocation("pickup");
+$("searchDestination").onclick=()=>searchLocation("destination");
+$("pickupAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("pickup");}});
+$("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("destination");}});
 
 $("authForm").addEventListener("submit",async e=>{
  e.preventDefault(); const btn=e.submitter; const mode=btn?.value==="register"?"register":"login"; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
