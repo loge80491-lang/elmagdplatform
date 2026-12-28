@@ -149,8 +149,17 @@ $("searchDestination").onclick=()=>searchLocation("destination");
 $("pickupAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("pickup");}});
 $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("destination");}});
 
+let requestedAuthMode="login";
+$("authForm").querySelectorAll('button[type="submit"][name="authMode"]').forEach(button=>{
+ button.addEventListener("click",()=>{requestedAuthMode=button.value;});
+});
 $("authForm").addEventListener("submit",async e=>{
- e.preventDefault(); const btn=e.submitter; const mode=btn?.value==="register"?"register":"login"; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
+ e.preventDefault();
+ const mode=e.submitter?.value||requestedAuthMode||"login";
+ const btn=e.submitter||$("authForm").querySelector('button[type="submit"][value="'+mode+'"]');
+ requestedAuthMode="login";
+ if(btn)setBusy(btn,true);
+ msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
@@ -178,7 +187,7 @@ $("authForm").addEventListener("submit",async e=>{
   registrationInProgress=false;
   const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
   msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
- }finally{setBusy(btn,false);}
+ }finally{if(btn)setBusy(btn,false);}
 });
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{if(next==="online"){if(!navigator.geolocation)throw new Error("يلزم السماح بتحديد موقعك لعرض الرحلات القريبة.");const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));captainLocation=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(captainLocation))throw new Error("تعذر قراءة موقع صالح.");await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...captainLocation,updatedAt:serverTimestamp()});

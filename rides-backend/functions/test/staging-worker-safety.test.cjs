@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
+const fs = require("node:fs");
 
 const worker = path.resolve(__dirname, "../scripts/staging-dispatch-worker.mjs");
 const validTestId = "elmaged-staging-30153";
@@ -33,4 +34,10 @@ test("local dispatcher refuses project IDs outside the staging namespace", () =>
   const result = runWorker("some-other-project-123");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /رفض التشغيل/);
+});
+
+test("local dispatcher requires the captain role in both candidate reads", () => {
+  const source = fs.readFileSync(worker, "utf8");
+  const roleGuard = 'verified: captain?.role === "captain" && captain?.verificationStatus === "verified",';
+  assert.equal(source.split(roleGuard).length - 1, 2);
 });

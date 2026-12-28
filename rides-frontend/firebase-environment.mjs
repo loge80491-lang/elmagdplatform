@@ -1,4 +1,9 @@
 export function resolveFirebaseEnvironment(search = "") {
   const params = new URLSearchParams(search);
-  return params.get("firebase") === "staging" ? "staging" : "production";
+  // firebaseEnv is the explicit preview-link parameter; keep firebase as a
+  // backwards-compatible alias for existing local test links.
+  const selected = params.has("firebaseEnv")
+    ? params.get("firebaseEnv")
+    : params.get("firebase");
+  return selected === "staging" ? "staging" : "production";
 }

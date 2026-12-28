@@ -1,6 +1,6 @@
 # Two-device Staging — local dispatcher runbook
 
-Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. Automated checks for the current documentation commit are pending; the real two-device ride test remains outstanding.**.
+Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. Both GitHub Actions workflows passed on the latest code revision: build/unit tests, Firestore Emulator rules/integration tests, frontend/admin syntax checks, exact production and Staging Web App project bindings, and Firebase configuration validation. The real Firebase Staging execution and two-device ride test remain outstanding.**
 
 Branch: `experiment/firestore-direct-backend`  
 Production project (blocked): `elmagd-dddd4`  
@@ -115,7 +115,7 @@ npm run dispatch:staging -- --project "$STAGING_PROJECT_ID" --confirm-staging "$
 
 The process logs only dispatch/revocation counts. It does not log phone numbers, destination coordinates, passwords, tokens, or precise GPS. It polls every two seconds and sends invitations to at most the nearest 20 eligible captains, within 15 km, using a fresh live GPS fix only (zone-center fallback is disabled for invitations) and a 60-second invite expiry. The worker revalidates exact 15 km distance, active zone, account status, trip state, GPS freshness, and the invitation's GPS snapshot every two seconds; it refreshes the snapshot only while still eligible, otherwise it removes the invitation.
 
-Open the temporary HTTPS URL on both phones with the exact query parameter `?firebase=staging` (the app header must show `بيئة الاختبار: elmaged-staging-30153`):
+Open the temporary HTTPS URL on both phones with the exact query parameter `?firebaseEnv=staging` (the app header must show `بيئة الاختبار: elmaged-staging-30153`):
 - Phone A: sign in to the staging customer test account.
 - Phone B: sign in to the separately approved staging captain account; allow location permission and set availability online.
 - Phone A creates a synthetic trip with test pickup and destination points.
@@ -149,12 +149,12 @@ Stop the dispatcher with **Ctrl+C**, stop the temporary web server, and close th
 The tracked frontend now defaults to production. To explicitly open the separate staging project, append:
 
 ```text
-?firebase=staging
+?firebaseEnv=staging
 ```
 
-Example: `https://<temporary-test-host>/...?firebase=staging`
+Example: `https://<temporary-test-host>/...?firebaseEnv=staging`
 
-Only the exact value `firebase=staging` selects `firebase-config.staging.js`; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
+The exact value `firebaseEnv=staging` selects `firebase-config.staging.js`. The legacy alias `firebase=staging` remains supported only when `firebaseEnv` is absent; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
 
 The staging Web App API key is public client configuration, not a service-account credential. Never place Admin SDK credentials, private keys, or ADC files in the frontend or Git.
 

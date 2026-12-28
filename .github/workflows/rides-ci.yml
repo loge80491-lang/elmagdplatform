@@ -40,6 +40,8 @@ jobs:
         run: node --input-type=module --check < rides-frontend/admin/admin.js
       - name: Verify exact Firebase Web App project binding
         run: node --input-type=module -e 'import {firebaseConfig} from "./rides-frontend/firebase-config.js"; if(firebaseConfig.projectId!=="elmagd-dddd4" || firebaseConfig.appId!=="1:723405039369:web:c7501bd4cb394f92b295d8") process.exit(1);'
+      - name: Verify exact Firebase Staging Web App project binding
+        run: node --input-type=module -e 'import {firebaseConfig} from "./rides-frontend/firebase-config.staging.js"; if(firebaseConfig.projectId!=="elmaged-staging-30153" || firebaseConfig.appId!=="1:1054278795742:web:0e93719b8e3e81d90a9d4f") process.exit(1);'
       - name: Validate Firebase configuration JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('rides-backend/firebase.json','utf8'))"
