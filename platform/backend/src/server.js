@@ -101,7 +101,7 @@ async function route(req,res) {
   }
   if(method==='GET' && path==='/v1/shipping/quote-requests/mine'){
     const a=await needAuth(req,res,['customer']);if(!a)return;
-    const q=await pool.query(`SELECT r.id,r.pickup,r.destination,r.package_description,r.cod_amount,r.status,r.created_at,r.shipment_id,o.id AS offer_id,o.amount,o.note,o.status AS offer_status,o.created_at AS offer_created,c.display_name AS carrier_name FROM shipping_quote_requests r LEFT JOIN shipping_quote_offers o ON o.request_id=r.id LEFT JOIN actors c ON c.id=o.carrier_id WHERE r.customer_id=$1 ORDER BY r.created_at DESC,o.created_at ASC LIMIT 300`,[a.sub]);
+    const q=await pool.query(`SELECT r.id,r.pickup->>'label' AS pickup,r.destination->>'label' AS destination,r.package_description,r.cod_amount,r.status,r.created_at,r.shipment_id,o.id AS offer_id,o.amount,o.note,o.status AS offer_status,o.created_at AS offer_created,c.display_name AS carrier_name FROM shipping_quote_requests r LEFT JOIN shipping_quote_offers o ON o.request_id=r.id LEFT JOIN actors c ON c.id=o.carrier_id WHERE r.customer_id=$1 ORDER BY r.created_at DESC,o.created_at ASC LIMIT 300`,[a.sub]);
     const grouped=new Map();for(const row of q.rows){if(!grouped.has(row.id)){const {offer_id,amount,note,offer_status,offer_created,carrier_name,...request}=row;grouped.set(row.id,{...request,offers:[]});}if(row.offer_id)grouped.get(row.id).offers.push({id:row.offer_id,amount:row.amount,note:row.note,status:row.offer_status,created_at:row.offer_created,carrier_name:row.carrier_name});}
     return json(res,200,{requests:[...grouped.values()]});
   }
