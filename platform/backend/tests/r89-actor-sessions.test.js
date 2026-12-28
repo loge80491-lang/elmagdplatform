@@ -47,3 +47,14 @@ test('shipping PWA displays sessions and revokes selected devices through the AP
   assert.match(app,/api\('\/v1\/auth\/logout'/);
   assert.match(html,/id="sessionPanel"/);
 });
+
+test('legacy mobility/customer tokens without a device session remain verifiable',()=>{
+  const crypto=require('node:crypto');
+  const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+  const now=Math.floor(Date.now()/1000);
+  const input=b64({alg:'HS256',typ:'JWT'})+'.'+b64({iss:'elmagd-platform',aud:'elmagd-api',sub:'legacy-captain',kind:'captain',ver:0,iat:now,exp:now+300});
+  const secret='shipping-session-test-secret-at-least-32';
+  const signature=crypto.createHmac('sha256',secret).update(input).digest('base64url');
+  const {verifyToken}=require('../src/security');
+  assert.equal(verifyToken(input+'.'+signature,secret).sub,'legacy-captain');
+});
