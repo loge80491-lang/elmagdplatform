@@ -12,25 +12,25 @@
 |---|---|
 | Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |
 | Shipment lifecycle | Shipment creation, assignment and status/event writes are transactional; failures roll back the state update. |
-| Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; carrier UI lists eligible couriers per shipment. |
+| Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; verified couriers with expired or unreviewed driving/vehicle licences are excluded. |
 | Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. Requests expire after 24 hours; late offers/acceptance are rejected and outstanding offers are closed. |
 | Tracking | Random 128-bit tracking code, public lookup rate limit and no-store response; private location is not exposed through public tracking. |
 | Live location | Courier explicitly starts browser location sharing for an assigned active shipment; customer/awarding customer and assigned carrier can view it; courier can stop; stale coordinates are cleared after two minutes and terminal states clear them. |
 | Disputes | Customer/carrier/courier can open a shipment dispute if they are linked to that shipment. Admin can move it to review, resolve or reject it. Dispute history is append-only. |
 | Commission | Existing immutable commission ledger snapshots are created after completed delivery only when an explicit commission rate exists. No assumed rate is applied. |
 | Carrier settlement register | Admin can prepare a carrier settlement record from a delivered shipment's commission ledger provider-net amount, then record an external payment reference or void the prepared record. Settlement history is append-only. This is an accounting record only: the API does not transfer money, collect COD, or pay a courier. |
-| Admin review | Admin dashboard shows quote requests, disputes, manual carrier settlement records and private carrier/courier document review. |
-| PWA | Arabic RTL shipping PWA for carrier and courier workflows; customer portal exposes quote acceptance, tracking/location view and dispute entry. Static shell only is cached; private API data and bearer tokens are not persisted by the service worker. |
+| Admin review | Admin dashboard shows quote requests, disputes, manual carrier settlement records and private carrier/courier document review. |\n| Partner document verification | Pending carrier/courier applications receive a one-time 48-hour upload token. The Arabic PWA accepts PDF/JPEG/PNG files up to 4 MiB each, with a 12-file cap. Files use generated names, restrictive permissions and private storage outside the public root. Admin-only no-store downloads and append-only review events are provided. Carrier approval requires accepted commercial register, tax card and representative ID; courier approval requires accepted national ID, driving licence and vehicle registration. Driving/vehicle licence expiry dates are mandatory, expired files are rejected, and expired verified licences remove couriers from dispatch eligibility. The eventual isolated host must set persistent `PRIVATE_DOCUMENTS_DIR`. |
+| PWA | Arabic RTL shipping PWA for carrier and courier workflows, including new-partner private document upload; customer portal exposes quote acceptance, tracking/location view and dispute entry. Static shell only is cached; private API data and bearer tokens are not persisted by the service worker. |
 
 ## Database and verification scope
-- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `019`.
+- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `020`.
 - Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql`, `018_partner_document_verification.sql`, `019_shipping_quote_expiry.sql` and `020_partner_document_expiry.sql` add dispute, settlement, private partner verification, quote expiry and partner document expiry records.
-- Integration tests cover role ownership, quote competition, consent-based location, dispute review/resolution, settlement preparation and external payment-reference recording.
+- Integration tests cover role ownership, quote competition and expiry, consent-based location, dispute review/resolution, settlement preparation, private document upload/review/approval, invalid/expired document rejection and dispatch exclusion for expired licences.
 - CI must pass syntax checks, all migrations on a disposable PostgreSQL database, unit/contract tests, integration tests and migration-plan output before the branch is considered verified.
 - Passing CI does not mean a live database has been migrated or a real payment has been made.
 
 ## Remaining product work
-1. Carrier/courier document upload, review, expiry and re-verification; secure storage and retention policy.
+1. Automated document-expiry reminders, periodic re-verification, retention/deletion policy and document expiry dates for additional company records.
 2. OTP verification, account recovery and device/session management.
 3. Server-triggered in-app and push notifications for quote offers, assignment, status changes, disputes and exceptions.
 4. Expand dispatch matching beyond current availability/zones/capacity: pickup/destination service polygons, workload fairness, acceptance windows, reassignment and exception handling.
@@ -47,7 +47,7 @@
 - Release signing secrets must remain outside the repository. AAB/Play Store work is deferred until explicitly requested.
 
 ## Next implementation order
-1. Verify private partner document upload/review/approval end-to-end on CI, then add expiry/re-verification.
+1. Add automated document-expiry reminders, periodic re-verification and evidence retention policy.
 2. Implement OTP verification, account recovery and session/device management.
 3. Implement push notification delivery and event-to-recipient routing.
 4. Finalize approved financial policy, then build courier compensation/COD reconciliation without mixing it with Smart Transport.
