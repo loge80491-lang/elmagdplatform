@@ -31,6 +31,7 @@ jobs:
       MIGRATION_CONFIRM_HOST: localhost
       MIGRATION_CONFIRM_PORT: "5432"
       MIGRATION_CONFIRM_DATABASE: elmagd_shipping_test
+      SHIPPING_DATABASE_URL: postgresql://elmagd:ci-only-password@localhost:5432/elmagd_shipping_isolated
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
