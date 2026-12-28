@@ -114,6 +114,10 @@ async function route(req,res) {
     const q=await pool.query(`SELECT r.id,r.pickup,r.destination,r.package_description,r.cod_amount,r.created_at,(SELECT count(*)::int FROM shipping_quote_offers o WHERE o.request_id=r.id) AS offer_count FROM shipping_quote_requests r WHERE r.status='open' AND NOT EXISTS(SELECT 1 FROM shipping_quote_offers mine WHERE mine.request_id=r.id AND mine.carrier_id=$1) ORDER BY r.created_at ASC LIMIT 100`,[a.sub]);
     return json(res,200,{requests:q.rows});
   }
+  const cancelShippingQuote=path.match(/^\/v1\/shipping\/quote-requests\/([0-9a-f-]+)\/cancel$/i);
+  if(method==='POST'&&cancelShippingQuote){
+    const a=await needAuth(req,res,['customer']);if(!a)return;const c=await pool.connect();try{await c.query('BEGIN');const request=await c.query(\`SELECT id,status FROM shipping_quote_requests WHERE id=$1 AND customer_id=$2 FOR UPDATE\`,[cancelShippingQuote[1],a.sub]);if(!request.rowCount){await c.query('ROLLBACK');return json(res,404,{error:'shipping_quote_request_not_found'});}if(request.rows[0].status!=='open'){await c.query('ROLLBACK');return json(res,409,{error:'shipping_quote_request_closed'});}await c.query(\`UPDATE shipping_quote_requests SET status='cancelled',updated_at=now() WHERE id=$1\`,[cancelShippingQuote[1]]);await c.query(\`UPDATE shipping_quote_offers SET status='declined',responded_at=now() WHERE request_id=$1 AND status='offered'\`,[cancelShippingQuote[1]]);await c.query(\`INSERT INTO service_events(service_code,record_id,actor_id,event_type) VALUES('carrier_delivery',$1,$2,'shipping.quote_cancelled')\`,[cancelShippingQuote[1],a.sub]);await c.query('COMMIT');return json(res,200,{request:{id:cancelShippingQuote[1],status:'cancelled'}});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  }
   const shippingOffer=path.match(/^\/v1\/shipping\/quote-requests\/([0-9a-f-]+)\/offers$/i);
   if(method==='POST'&&shippingOffer){
     const a=await needAuth(req,res,['carrier']);if(!a)return;const b=await body(req),amount=Number(b.amount),note=clean(b.note);
