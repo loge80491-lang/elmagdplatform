@@ -47,14 +47,14 @@ jobs:
               raise SystemExit("Unexpected base application ID; refusing to build.")
           config["appId"] = "com.elmagdeg.rides.staging"
           config["appName"] = "رحلات المجد - تجريبي"
-          p.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\\n")
+          p.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
           PY
           npx cap add android
           python3 - <<'PY'
           from pathlib import Path
           import re
           gradle = Path("android/app/build.gradle").read_text()
-          if not re.search(r'applicationId\\s+["\\']com\\.elmagdeg\\.rides\\.staging["\\']', gradle):
+          if not re.search(r'applicationId\\s+["\\x27]com\\.elmagdeg\\.rides\\.staging["\\x27]', gradle):
               raise SystemExit("Staging applicationId verification failed.")
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
@@ -64,7 +64,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
           '''
           if "ACCESS_FINE_LOCATION" not in s:
-              s = s.replace(marker, marker + "\\n    " + permissions)
+              s = s.replace(marker, marker + "\n    " + permissions)
           p.write_text(s)
           PY
           npx cap sync android
