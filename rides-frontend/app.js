@@ -23,7 +23,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -263,19 +263,47 @@ function addAction(el,label,nextState){
  catch(e){btn.disabled=false;alert(e.message||"تعذر تحديث حالة الرحلة.");}};
  el.append(btn);
 }
+function beginTripGpsSharing(tripId){
+ if(!navigator.geolocation){msg("liveStatus","هذا الجهاز أو المتصفح لا يدعم تحديد الموقع.");return;}
+ if(watchId!==null&&watchTripId===tripId){msg("liveStatus","مشاركة موقعك مفعّلة لهذه الرحلة.");return;}
+ if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+ watchTripId=tripId;lastGpsAt=0;
+ msg("liveStatus","بانتظار إذن الموقع وتحديد أول نقطة...");
+ watchId=navigator.geolocation.watchPosition(async pos=>{
+  if(!activeTrip||activeTrip.id!==tripId||!["accepted","arrived","started"].includes(activeTrip.state))return;
+  const now=Date.now();if(now-lastGpsAt<5000||gpsWritePending)return;
+  const lat=pos.coords.latitude,lng=pos.coords.longitude,accuracy=Number(pos.coords.accuracy||0);
+  if(!validPoint({lat,lng})||accuracy>10000)return;
+  gpsWritePending=true;lastGpsAt=now;
+  try{
+   await setDoc(doc(db,"tripLocations",tripId,"positions",user.uid),{
+    actorId:user.uid,lat,lng,accuracy,updatedAt:serverTimestamp()
+   },{merge:true});
+   msg("liveStatus","مشاركة موقعك المباشر مفعّلة للطرف الآخر في الرحلة.");
+  }catch(e){msg("liveStatus","تعذر إرسال الموقع: "+(e.message||"تحقق من الاتصال وصلاحية الرحلة."));}
+  finally{gpsWritePending=false;}
+ },err=>{
+  const reason=err.code===1?"لم تسمح بإذن الموقع.":err.code===2?"تعذر تحديد موقع الجهاز.":"انتهت مهلة تحديد الموقع.";
+  msg("liveStatus",reason+" يمكنك مراجعة إذن الموقع من إعدادات المتصفح.");
+ },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
  if(stopLocations)stopLocations();
- stopLocations=onSnapshot(doc(db,"tripLocations",activeTrip.id),snap=>{
-  const d=snap.exists()?snap.data():null;
-  if(!d){msg("liveStatus","مشاركة الموقع المباشر متوقفة في النسخة التجريبية دون Cloud Functions.");return;}
-  msg("liveStatus","بيانات الموقع السابقة متاحة للطرفين؛ تحديث GPS المباشر غير مفعّل في هذه النسخة.");
-  const el=$("locations");el.replaceChildren();
-  for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){
-   const row=document.createElement("p");row.className="muted";row.textContent=label+" — آخر موقع مسجل";
-   const link=document.createElement("a");link.href="https://www.openstreetmap.org/?mlat="+encodeURIComponent(d[key].lat)+"&mlon="+encodeURIComponent(d[key].lng)+"#map=16/"+encodeURIComponent(d[key].lat)+"/"+encodeURIComponent(d[key].lng);link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح الخريطة";row.append(" ",link);el.append(row);
-  }
- });
+ const el=$("locations");el.replaceChildren();
+ const share=document.createElement("button");share.type="button";share.textContent=watchId!==null&&watchTripId===activeTrip.id?"مشاركة موقعي مفعّلة":"مشاركة موقعي المباشر";share.disabled=watchId!==null&&watchTripId===activeTrip.id;
+ share.onclick=()=>{share.disabled=true;beginTripGpsSharing(activeTrip.id);share.textContent="مشاركة موقعي مفعّلة";};
+ const note=document.createElement("p");note.className="muted";note.textContent="لا يبدأ إرسال موقعك إلا بعد ضغط الزر والسماح للموقع من المتصفح. يراه العميل والكابتن المرتبطان بهذه الرحلة فقط، أثناء الرحلة النشطة.";
+ el.append(share,note);
+ stopLocations=onSnapshot(collection(db,"tripLocations",activeTrip.id,"positions"),snap=>{
+  for(const old of el.querySelectorAll("[data-position-row]"))old.remove();
+  snap.forEach(item=>{
+   const d=item.data(),isCaptain=item.id===activeTrip.captainId,label=isCaptain?"موقع الكابتن":"موقع العميل";
+   const row=document.createElement("p");row.className="muted";row.dataset.positionRow="1";
+   row.textContent=label+" — دقة تقريبية "+Math.round(Number(d.accuracy||0))+" متر ";
+   const link=document.createElement("a");link.href="https://www.openstreetmap.org/?mlat="+encodeURIComponent(d.lat)+"&mlon="+encodeURIComponent(d.lng)+"#map=16/"+encodeURIComponent(d.lat)+"/"+encodeURIComponent(d.lng);link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح الخريطة";row.append(link);el.append(row);
+  });
+ },err=>msg("liveStatus","تعذر تحميل مواقع الرحلة: "+err.message));
 }
 function subscribeCustomerOffers(t){
  if(stopOffers)stopOffers();
