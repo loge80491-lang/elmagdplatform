@@ -51,6 +51,8 @@ $("authForm").addEventListener("submit",async e=>{
    if(role==="captain"){await call("requestCaptainAccess")({displayName:name});}
    else await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
   } else if(snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
+  const contactPhone=$("contactPhone").value.trim();
+  if(contactPhone)await call("saveContactPhone")({phone:contactPhone});
   registrationInProgress=false;
   await hydrateUser(u);
  }catch(err){registrationInProgress=false;msg("authMessage",err.message||"تعذر إتمام الدخول.");}finally{setBusy(btn,false);}
@@ -74,8 +76,22 @@ function renderTrip(){
  if(!customer&&t.state==="arrived")addAction(el,"بدء الرحلة","started");
  if(!customer&&t.state==="started")addAction(el,"إنهاء الرحلة","finished");
  if(customer&&t.state==="requested")subscribeCustomerOffers(t);else if(stopOffers){stopOffers();stopOffers=null;}
+ if(["accepted","arrived","started"].includes(t.state))showTripContacts(el,t);
  renderTripChat(el,t);
  startLocationTracking();
+}
+
+async function showTripContacts(el,t){
+ const section=document.createElement("section");section.className="trip-contacts";
+ const heading=document.createElement("h3");heading.textContent="التواصل عبر واتساب";section.append(heading);el.append(section);
+ try{
+  const result=await call("getTripContacts")({tripId:t.id});
+  const other=profile?.role==="customer"?result.data.captain:result.data.customer;
+  const label=profile?.role==="customer"?"الكابتن":"العميل";
+  const name=document.createElement("p");name.textContent=label+": "+(other.name||"غير مسجل");section.append(name);
+  if(other.phone){const link=document.createElement("a");link.href="https://wa.me/"+other.phone;link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح محادثة واتساب";section.append(link);}
+  else {const note=document.createElement("p");note.className="muted";note.textContent="لم يسجل الطرف الآخر رقم واتساب بعد. أضف رقمك في خانة رقم واتساب أعلى الصفحة عند تسجيل الدخول.";section.append(note);}
+ }catch(e){const note=document.createElement("p");note.className="muted";note.textContent="تعذر تحميل بيانات التواصل: "+(e.message||"");section.append(note);}
 }
 
 function renderTripChat(el,t){
