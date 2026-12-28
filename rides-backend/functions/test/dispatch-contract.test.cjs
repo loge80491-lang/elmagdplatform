@@ -22,12 +22,13 @@ const base = {
 test("creates an allowlisted minimal captain inbox payload", () => {
   const payload = buildMinimalDispatchPayload(base, "captain-7");
   assert.deepEqual(Object.keys(payload).sort(), [
-    "captainUid","expiresAtMs","pickup","requestedAtMs","tripId","vehicleType"
+    "captainLocationUpdatedAtMs","captainUid","expiresAtMs","pickup","requestedAtMs","tripId","vehicleType"
   ]);
   assert.equal(payload.tripId, "trip-1");
   assert.equal(payload.captainUid, "captain-7");
   assert.deepEqual(payload.pickup, base.pickup);
   assert.equal(payload.expiresAtMs, 1_060_000);
+  assert.equal(payload.captainLocationUpdatedAtMs, base.nowMs);
   assert.equal("destination" in payload, false);
   assert.equal("customerPhone" in payload, false);
   assert.equal("customerName" in payload, false);
