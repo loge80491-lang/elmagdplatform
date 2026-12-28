@@ -374,7 +374,7 @@ export const adminSetAccountBlocked = onCall(async r => {
   return {updated:true};
 });
 export const adminSetCommission = onCall(async r => {
-  const actor=requireAdmin(r), value=r.data?.commissionPercent;
+  const actor=await requireAdmin(r), value=r.data?.commissionPercent;
   if(typeof value!=="number"||!Number.isFinite(value)||value<0||value>50)
     throw new HttpsError("invalid-argument","العمولة يجب أن تكون بين 0 و50 بالمئة");
   await db.collection("adminSettings").doc("main").set({commissionPercent:value,updatedAt:FieldValue.serverTimestamp(),updatedBy:actor},{merge:true});
