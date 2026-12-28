@@ -113,7 +113,7 @@ npm install
 npm run dispatch:staging -- --project "$STAGING_PROJECT_ID" --confirm-staging "$STAGING_PROJECT_ID"
 ```
 
-The process logs only dispatch/revocation counts. It does not log phone numbers, destination coordinates, passwords, tokens, or precise GPS. It polls every two seconds and sends invitations to at most the nearest 20 eligible captains, within 15 km, using fresh GPS/allowed zone fallback rules and a 60-second invite expiry.
+The process logs only dispatch/revocation counts. It does not log phone numbers, destination coordinates, passwords, tokens, or precise GPS. It polls every two seconds and sends invitations to at most the nearest 20 eligible captains, within 15 km, using a fresh live GPS fix only (zone-center fallback is disabled for invitations) and a 60-second invite expiry. The worker revalidates exact 15 km distance, active zone, account status, trip state, GPS freshness, and the invitation's GPS snapshot every two seconds; it refreshes the snapshot only while still eligible, otherwise it removes the invitation.
 
 Open the temporary HTTPS URL on both phones with the exact query parameter `?firebase=staging` (the app header must show `بيئة الاختبار: elmaged-staging-30153`):
 - Phone A: sign in to the staging customer test account.
@@ -131,6 +131,7 @@ Stop the dispatcher with **Ctrl+C**, stop the temporary web server, and close th
 - The captain must not be able to read the full pre-selection trip document; only the captain's own minimal inbox item is readable.
 - The customer chooses the offer; there is no automatic first-captain assignment.
 - At most 20 nearest eligible captains receive an invite; exact eligibility radius is 15 km; invite expiry is 60 seconds.
+- Direct inbox gets and offer writes require the current fresh GPS timestamp to equal the invitation snapshot. The list query is owner-scoped for this Spark staging experiment; the local worker revokes stale/offline/blocked/out-of-zone items every two seconds. This list path is not a production trusted API.
 - A local worker is an operator-run test process, not a permanent dispatch service. If the operator's computer sleeps, disconnects, or the process stops, dispatch pauses.
 - No real ride, real payment, phone contact reveal, or production data is part of this test.
 - This branch tooling has **not yet been executed against the owner's staging project**. Do not describe the two-device field test as passed until the owner completes it and returns the results.
