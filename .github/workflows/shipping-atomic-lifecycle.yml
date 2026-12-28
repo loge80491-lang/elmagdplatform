@@ -57,13 +57,22 @@ jobs:
         working-directory: platform/backend
         run: npm run migrate:plan
 
-      - name: Apply isolated Shipping schema foundation
-        working-directory: platform/backend
-        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../shipping-api/db/001_shipping_core.sql
-      - name: Verify Shipping schema has no cross-product foreign keys
-        working-directory: platform/backend
-        run: NODE_PATH="$PWD/node_modules" node ../shipping-api/tests/schema-isolation.test.cjs
-
-      - name: Check isolated Shipping API syntax
-        working-directory: platform
-        run: node --check shipping-api/src/server.js
+      - name: Create separate disposable Shipping database
+        run: PGPASSWORD=ci-only-password createdb -h localhost -U elmagd elmagd_shipping_isolated
+      - name: Install isolated Shipping API dependencies
+        working-directory: platform/shipping-api
+        run: npm install --no-audit --no-fund
+      - name: Check isolated Shipping API and migration runner
+        working-directory: platform/shipping-api
+        run: npm run check
+      - name: Apply Shipping-only migrations to isolated database
+        working-directory: platform/shipping-api
+        env:
+          DATABASE_URL: ${{ env.SHIPPING_DATABASE_URL }}
+          MIGRATION_CONFIRM_DATABASE: elmagd_shipping_isolated
+        run: npm run migrate
+      - name: Verify Shipping schema isolation in separate database
+        working-directory: platform/shipping-api
+        env:
+          TEST_DATABASE_URL: ${{ env.SHIPPING_DATABASE_URL }}
+        run: npm run test:schema
