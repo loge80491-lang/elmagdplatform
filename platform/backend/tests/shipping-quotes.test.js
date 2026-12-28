@@ -117,4 +117,7 @@ test('partner licence expiry is captured and expired courier documents cannot au
   assert.ok(documentExpiryMigration.includes('ADD COLUMN IF NOT EXISTS expires_on date'));
   assert.ok(runner.includes('020_partner_document_expiry.sql'));
   assert.ok(admin.includes('doc.expires_on'));
+  assert.ok(server.includes('expiring_documents'));
+  assert.ok(server.includes('expired_documents'));
+  assert.ok(admin.includes('p.expiring_documents'));
 });
