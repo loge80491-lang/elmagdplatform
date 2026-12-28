@@ -24,6 +24,7 @@ test("fans out one minimal inbox payload to each eligible captain inside 15km",(
   for(const item of entries){
     assert.equal(item.tripId,"plan-trip-1");
     assert.equal(item.expiresAtMs,1_060_000);
+    assert.equal(item.captainLocationUpdatedAtMs,990_000);
     assert.equal("destination" in item,false);
     assert.equal("customerPhone" in item,false);
   }
