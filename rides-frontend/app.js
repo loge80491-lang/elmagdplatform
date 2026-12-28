@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, addDoc, serverTimestamp, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
@@ -17,6 +17,13 @@ let user=null, profile=null, pickup=null, destination=null, selectionMode="picku
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
+async function saveContactPhone(uid,rawPhone,role){
+ let phone=String(rawPhone).replace(/[^0-9]/g,"");
+ if(phone.startsWith("0"))phone="20"+phone.slice(1);
+ if(phone.length<10||phone.length>15)throw new Error("رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا.");
+ const collectionName=role==="captain"?"captains":"users";
+ await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
+}
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
@@ -44,15 +51,15 @@ $("authForm").addEventListener("submit",async e=>{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
   let credential, created=false;
   try{credential=await signInWithEmailAndPassword(auth,email,password);}
-  catch(err){if(err.code!=="auth/user-not-found")throw err;if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
+  catch(err){if(err.code!=="auth/user-not-found")throw err;if(role==="captain")throw new Error("تسجيل حساب كابتن جديد يحتاج اعتمادًا إداريًا، وهو غير متاح حاليًا على إعداد Spark. تواصل مع إدارة المنصة.");if(!name)throw new Error("اكتب الاسم لإنشاء حساب جديد.");credential=await createUserWithEmailAndPassword(auth,email,password);created=true;}
   const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef), captainSnap=await getDoc(doc(db,"captains",u.uid));
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن ولا يمكن تحويله إلى حساب عميل.");
   if(!snap.exists()){
-   if(role==="captain"){await call("requestCaptainAccess")({displayName:name});}
+   if(role==="captain")throw new Error("ملف الكابتن غير موجود أو لم يُعتمد بعد. لا يمكن إنشاء حساب كابتن ذاتيًا على إعداد Spark الحالي.");
    else await setDoc(userRef,{displayName:name,role:"customer",createdAt:new Date()});
   } else if(snap.data().role!==role){throw new Error("نوع الحساب لا يطابق الحساب المسجل. سجّل بالخيار الصحيح.");}
   const contactPhone=$("contactPhone").value.trim();
-  if(contactPhone){try{await call("saveContactPhone")({phone:contactPhone});}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
+  if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
   registrationInProgress=false;
   await hydrateUser(u);
  }catch(err){registrationInProgress=false;msg("authMessage",err.message||"تعذر إتمام الدخول.");}finally{setBusy(btn,false);}
