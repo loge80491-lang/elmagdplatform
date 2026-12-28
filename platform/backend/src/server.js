@@ -32,7 +32,7 @@ async function route(req,res) {
   if(method==='POST'&&path==='/v1/auth/login'&&!(await enforceRateLimit(req,res,'login',10,15*60*1000)))return;
   if(method==='POST'&&path==='/v1/auth/register'&&!(await enforceRateLimit(req,res,'register',5,60*60*1000)))return;
   if(method==='POST'&&path==='/v1/partners/applications'&&!(await enforceRateLimit(req,res,'partner_application',5,60*60*1000)))return;
-  if(method==='POST'&&/^\\/v1\\/partners\\/applications\\/[0-9a-f-]+\\/documents$/i.test(path)&&!(await enforceRateLimit(req,res,'partner_document_upload',20,60*60*1000)))return;
+  if(method==='POST'&&/^\/v1\/partners\/applications\/[0-9a-f-]+\/documents$/i.test(path)&&!(await enforceRateLimit(req,res,'partner_document_upload',20,60*60*1000)))return;
   if(method==='GET'&&/^\/v1\/track\//.test(path)&&!(await enforceRateLimit(req,res,'public_tracking',60,60*1000)))return;
   const staticFiles={'/':'home.html','/admin':'admin.html','/admin-live.js':'admin-live.js','/admin-live.css':'admin-live.css','/portal':'portal.html','/portal.js':'portal.js','/portal.css':'portal.css','/track':'track.html','/track.js':'track.js','/track.css':'track.css','/shipping-app':'shipping-app/index.html','/shipping-app/':'shipping-app/index.html','/shipping-app/app.js':'shipping-app/app.js','/shipping-app/app.css':'shipping-app/app.css','/shipping-app/manifest.webmanifest':'shipping-app/manifest.webmanifest','/shipping-app/sw.js':'shipping-app/sw.js','/shipping-app/icon.svg':'shipping-app/icon.svg'};
   if(method==='GET' && staticFiles[path]){const file=pathModule.join(__dirname,'..','public',staticFiles[path]);const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml'};const data=fs.readFileSync(file);res.writeHead(200,{'content-type':types[pathModule.extname(file)]||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(data);return;}
@@ -52,7 +52,7 @@ async function route(req,res) {
     if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)return json(res,400,{error:'password_policy'});
     const ph=await hashPassword(b.password),uploadToken=crypto.randomBytes(32).toString('hex'),uploadTokenHash=crypto.createHash('sha256').update(uploadToken).digest('hex'); const c=await pool.connect(); try { await c.query('BEGIN'); const q=await c.query(`INSERT INTO actors(kind,display_name,phone_e164,email,state,password_hash,application_upload_token_hash,verification_status) VALUES($1,$2,$3,$4,'pending',$5,$6,CASE WHEN $1 IN ('carrier','courier') THEN 'required' ELSE 'not_required' END) RETURNING id,kind,display_name,state,verification_status`,[kind,name,phone||null,email||null,ph,uploadTokenHash]); await c.query(`INSERT INTO actor_profiles(actor_id,profile) VALUES($1,$2)`,[q.rows[0].id,JSON.stringify(b.profile||{})]); await c.query('COMMIT'); return json(res,201,{application:q.rows[0],upload_token:uploadToken,message:'pending_admin_review'}); } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
   }
-  const partnerApplicationDocuments=path.match(/^\\/v1\\/partners\\/applications\\/([0-9a-f-]+)\\/documents$/i);
+  const partnerApplicationDocuments=path.match(/^\/v1\/partners\/applications\/([0-9a-f-]+)\/documents$/i);
   if(method==='POST'&&partnerApplicationDocuments){
     const b=await body(req,6*1024*1024),token=clean(req.headers['x-application-upload-token']);
     if(!/^[a-f0-9]{64}$/i.test(token))return json(res,401,{error:'application_upload_token_required'});
@@ -343,12 +343,12 @@ async function route(req,res) {
       FROM actors x WHERE x.kind IN ('carrier','courier') ORDER BY CASE WHEN x.state='pending' THEN 0 ELSE 1 END,x.created_at DESC LIMIT 200`);
     return json(res,200,{partners:q.rows});
   }
-  if(method==='GET'&&/^\\/v1\\/admin\\/partner-verification\\/[0-9a-f-]+\\/documents$/i.test(path)){
+  if(method==='GET'&&/^\/v1\/admin\/partner-verification\/[0-9a-f-]+\/documents$/i.test(path)){
     const a=await needAuth(req,res,['admin']);if(!a)return;const id=path.split('/')[4];
     const q=await pool.query(`SELECT id,document_type,original_name,mime_type,size_bytes,status,review_note,uploaded_at,reviewed_at FROM partner_verification_documents WHERE actor_id=$1 ORDER BY uploaded_at DESC LIMIT 100`,[id]);
     return json(res,200,{documents:q.rows});
   }
-  const partnerDocumentDownload=path.match(/^\\/v1\\/admin\\/partner-verification\\/([0-9a-f-]+)\\/documents\\/([0-9a-f-]+)\\/download$/i);
+  const partnerDocumentDownload=path.match(/^\/v1\/admin\/partner-verification\/([0-9a-f-]+)\/documents\/([0-9a-f-]+)\/download$/i);
   if(method==='GET'&&partnerDocumentDownload){
     const a=await needAuth(req,res,['admin']);if(!a)return;
     const q=await pool.query(`SELECT storage_key,original_name,mime_type FROM partner_verification_documents WHERE actor_id=$1 AND id=$2`,[partnerDocumentDownload[1],partnerDocumentDownload[2]]);
@@ -359,7 +359,7 @@ async function route(req,res) {
     const filePath=pathModule.join(root,q.rows[0].storage_key);
     try{const data=await fs.promises.readFile(filePath);res.writeHead(200,{'content-type':q.rows[0].mime_type,'content-length':data.length,'content-disposition':`attachment; filename="verification-document"`,'cache-control':'private, no-store','x-content-type-options':'nosniff'});res.end(data);return;}catch{return json(res,404,{error:'verification_document_file_missing'});}
   }
-  const partnerDocumentReview=path.match(/^\\/v1\\/admin\\/partner-verification\\/([0-9a-f-]+)\\/documents\\/([0-9a-f-]+)\\/review$/i);
+  const partnerDocumentReview=path.match(/^\/v1\/admin\/partner-verification\/([0-9a-f-]+)\/documents\/([0-9a-f-]+)\/review$/i);
   if(method==='POST'&&partnerDocumentReview){
     const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req),status=clean(b.status),note=clean(b.note);
     if(!['accepted','rejected'].includes(status)||note.length<5||note.length>500)return json(res,400,{error:'verification_review_note_required'});
