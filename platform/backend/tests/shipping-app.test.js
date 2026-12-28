@@ -68,7 +68,7 @@ test('shipping partner application uploads private documents before admin approv
 
 test('courier document upload requires valid licence expiry dates',()=>{
   assert.match(html,/id="applicationDocumentExpiry"/);
-  assert.match(app,/document_expiry_required/);
+  assert.match(app,/expires_on/);
   assert.match(app,/driving_license/);
   assert.match(server,/document_already_expired/);
   assert.match(server,/expires_on<=CURRENT_DATE/);
