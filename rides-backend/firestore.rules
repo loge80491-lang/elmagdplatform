@@ -3,7 +3,12 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function tripMember(d) {
-      return signedIn() && (d.customerId == request.auth.uid || d.captainId == request.auth.uid);
+      return signedIn() && (
+        (d.customerId == request.auth.uid
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blocked != true)
+        || (d.captainId == request.auth.uid
+          && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.blocked != true)
+      );
     }
     function validPhoneProfileUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'phoneUpdatedAt'])
