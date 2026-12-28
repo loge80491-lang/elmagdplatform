@@ -92,10 +92,18 @@ export function isValidCaptainDispatchInboxPayload(
       || !isValidGeoPoint(item.pickup)
       || !Number.isFinite(item.requestedAtMs)
       || !Number.isFinite(item.expiresAtMs)) return false;
-  if ((item.requestedAtMs as number) > nowMs
-      || (item.expiresAtMs as number) <= nowMs
-      || (item.expiresAtMs as number) - nowMs > MAX_TTL_MS) return false;
+  const requestedAtMs = item.requestedAtMs as number;
+  const expiresAtMs = item.expiresAtMs as number;
+  // Recheck request freshness at the read boundary as well as expiry. Otherwise
+  // a malformed/stale inbox document could remain visible with a newly extended TTL.
+  if (requestedAtMs > nowMs
+      || nowMs - requestedAtMs > MAX_TTL_MS
+      || expiresAtMs <= nowMs
+      || expiresAtMs - nowMs > MAX_TTL_MS
+      || expiresAtMs <= requestedAtMs) return false;
   if (item.vehicleType !== undefined
-      && (typeof item.vehicleType !== "string" || item.vehicleType.length > 40)) return false;
+      && (typeof item.vehicleType !== "string"
+        || item.vehicleType.length > 40
+        || item.vehicleType.trim().length === 0)) return false;
   return true;
 }
