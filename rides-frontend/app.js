@@ -325,7 +325,7 @@ function startLocationTracking(){
    if(activeTrip?.id!==trackingTripId||!["accepted","arrived","started"].includes(activeTrip?.state))return;
    if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
    const location=point(pos.coords.latitude,pos.coords.longitude);
-   try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:trackingTripId,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
+   try{const field=profile.role==="captain"?"captain":"customer";await updateDoc(doc(db,"tripLocations",trackingTripId),{[field]:{lat:location.lat,lng:location.lng,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()});}catch(e){console.warn("Location update rejected",e.code||e.message);}
   },e=>{if(watchTripId===trackingTripId){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;}msg("liveStatus","تعذر الحصول على الموقع: "+e.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
  }
 }
