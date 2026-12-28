@@ -1,27 +1,32 @@
 # Shipping app to isolated API compatibility gate
 
-The existing PWA/Capacitor client in `platform/backend/public/shipping-app/app.js` still targets the
-shared backend contract. Do not change its API base or Capacitor deployment URL until the following
-capabilities are available and integration-tested in the isolated Shipping API.
+The existing PWA/Capacitor client in `platform/backend/public/shipping-app/app.js` still targets
+the shared backend contract. Do not change its API base or Capacitor deployment URL until the
+remaining compatibility work and contract tests are complete.
 
-| Existing client capability | Existing client route family | Isolated API status |
-| --- | --- | --- |
-| Partner applications and resumable private document upload | `/v1/partners/applications...` | Not yet implemented; admin review exists, but application/upload-token and private object storage do not |
-| Login/logout and session inventory/revocation | `/v1/auth/login`, `/v1/auth/logout`, `/v1/auth/sessions...` | Login/logout implemented; list/revoke-other-sessions not yet implemented |
-| Carrier shipment creation and listing | `/v1/carrier/shipments...` | Implemented under `/v1/shipments` with idempotency |
-| Courier dispatch profile and availability/zones/capacity | `/v1/courier/dispatch-profile` | Assignment reads availability/capacity; profile read/update API not yet implemented |
-| Courier assigned shipments and state updates | `/v1/courier/shipments...` | Listing and atomic state updates implemented under `/v1/shipments` |
-| Carrier assignment and eligible courier list | `/v1/carrier/shipments/assign`, `/v1/carrier/couriers/eligible` | Atomic assignment implemented; eligible-courier discovery endpoint not yet implemented |
-| Quote requests and offers | `/v1/shipping/quote-requests`, `/v1/carrier/shipping-quote-*` | Not yet implemented |
-| Shipping notifications | `/v1/shipping/notifications` | Outbox writes exist; delivery worker and inbox API not yet implemented |
-| Store/marketplace order fulfilment | `/v1/marketplace/orders`, `/v1/courier/orders` | Must be bridged by signed idempotent integration events; no direct shared-database access |
+| Existing client capability | Isolated Shipping API status |
+| --- | --- |
+| Partner registration | Basic carrier/courier registration exists at `POST /v1/auth/register`; full resumable partner application workflow is not implemented |
+| Private partner documents | Not implemented; object-storage provider and private upload grants are still required |
+| Login/logout | Implemented at `POST /v1/auth/login` and `POST /v1/auth/logout` |
+| Session inventory/revocation | Not implemented; current API supports current-session logout only |
+| Carrier shipment creation/listing | Implemented at `POST /v1/shipments` and `GET /v1/shipments/mine` with idempotent creation |
+| Courier dispatch profile | Implemented at `GET/PATCH /v1/courier/dispatch-profile` |
+| Courier shipment listing/state updates | Implemented through `GET /v1/shipments/mine` and `POST /v1/shipments/:uuid/state` |
+| Carrier assignment/eligible couriers | Implemented at `POST /v1/shipments/:uuid/assign` and `GET /v1/carrier/couriers/eligible` |
+| Carrier quote discovery and offers | Implemented at `GET /v1/carrier/shipping-quote-requests`, `GET /v1/carrier/shipping-quote-offers/mine`, and `POST /v1/shipping/quote-requests/:uuid/offers` |
+| Guest customer quote flow | Implemented at `POST /v1/customer/quote-requests`, `GET /v1/customer/quote-requests/:uuid/offers`, and `POST /v1/customer/quote-requests/:uuid/accept`; customer receives a one-time access token |
+| Public shipment tracking | Implemented at `GET /v1/tracking/:trackingCode` with a privacy-limited response |
+| Shipping notifications | Outbox writes exist; delivery worker, recipient mapping, inbox API, and push provider are not implemented |
+| Store/marketplace order fulfilment | Not implemented; must be bridged by signed, timestamped, replay-protected, idempotent integration events without shared-database access |
 
 ## Release gate
 
 - Keep the existing PWA/Android client on its current tested contract for now.
-- Implement the missing Shipping-only API routes and private document storage integration.
-- Add contract tests that exercise the actual PWA request payloads and response shapes.
-- Verify signed marketplace fulfilment events without granting Shipping access to shared schemas.
-- Only then update the PWA API base and build a new Android staging artifact.
+- Complete partner document storage and session-management compatibility.
+- Implement the Shipping notification inbox and an outbox delivery worker with retry/dead-letter handling.
+- Verify signed marketplace fulfilment events and replay protection without granting Shipping access to shared schemas.
+- Add contract tests using the actual PWA request payloads and response shapes.
+- Only after those checks pass, update the PWA API base and build a new Android staging artifact.
 
 No production URL, PWA client, or Android configuration has been switched to the new API by this branch.
