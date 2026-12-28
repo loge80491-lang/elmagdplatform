@@ -71,3 +71,31 @@ export function buildMinimalDispatchPayload(
   }
   return Object.freeze(payload);
 }
+
+/**
+ * Validates an inbox document at the read boundary. Unknown fields are rejected,
+ * preventing accidental expansion of the pre-selection data contract.
+ */
+export function isValidCaptainDispatchInboxPayload(
+  value: unknown,
+  expectedCaptainUid: string,
+  nowMs: number
+): value is CaptainDispatchInboxPayload {
+  if (typeof value !== "object" || value === null || !isNonEmptyString(expectedCaptainUid)
+      || !Number.isFinite(nowMs)) return false;
+  const item = value as Record<string, unknown>;
+  const allowedKeys = new Set([
+    "tripId", "captainUid", "pickup", "requestedAtMs", "expiresAtMs", "vehicleType"
+  ]);
+  if (Object.keys(item).some(key => !allowedKeys.has(key))) return false;
+  if (!isNonEmptyString(item.tripId) || item.captainUid !== expectedCaptainUid
+      || !isValidGeoPoint(item.pickup)
+      || !Number.isFinite(item.requestedAtMs)
+      || !Number.isFinite(item.expiresAtMs)) return false;
+  if ((item.requestedAtMs as number) > nowMs
+      || (item.expiresAtMs as number) <= nowMs
+      || (item.expiresAtMs as number) - nowMs > MAX_TTL_MS) return false;
+  if (item.vehicleType !== undefined
+      && (typeof item.vehicleType !== "string" || item.vehicleType.length > 40)) return false;
+  return true;
+}
