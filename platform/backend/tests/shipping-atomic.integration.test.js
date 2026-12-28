@@ -271,6 +271,13 @@ test('carrier assignment and status changes roll back when audit-event insertion
   assert.equal((await stoppedLocation.json()).location,null);
   const restartLocation = await request(`/v1/courier/shipments/${awardData.shipment.id}/location`,'POST',courier.session.token,{latitude:29.99,longitude:31.14});
   assert.equal(restartLocation.status,200);
+  await pool.query("UPDATE shipping_delivery_locations SET location_at=now()-interval '3 minutes' WHERE shipment_id=$1",[awardData.shipment.id]);
+  const staleLocation=await request(`/v1/shipping/shipments/${awardData.shipment.id}/location`,'GET',customer.token);
+  const staleData=await staleLocation.json();
+  assert.equal(staleData.sharing_enabled,false);
+  assert.equal(staleData.location,null);
+  const freshLocation=await request(`/v1/courier/shipments/${awardData.shipment.id}/location`,'POST',courier.session.token,{latitude:29.99,longitude:31.14});
+  assert.equal(freshLocation.status,200);
   for(const state of ['picked_up','in_transit','delivered']){
     const update=await request(`/v1/carrier/shipments/${awardData.shipment.id}/status`,'POST',courier.session.token,{state});
     assert.equal(update.status,200,`quote shipment ${state}`);
