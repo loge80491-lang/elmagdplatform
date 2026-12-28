@@ -206,33 +206,46 @@ async function dispatchOne(db, tripDoc, areas) {
 }
 
 async function revokeUnavailableInbox(db) {
-  const base = db.collectionGroup("items").orderBy("expiresAtMs").limit(250);
-  let cursor;
+  // Restrict cleanup to the dedicated dispatch inbox hierarchy. A broad
+  // collectionGroup("items") scan could otherwise delete unrelated app items
+  // that happen to lack expiresAtMs.
+  const inboxOwners = await db.collection("captainDispatchInbox").listDocuments();
   let removed = 0;
-  while (true) {
-    const page = await (cursor ? base.startAfter(cursor) : base).get();
-    if (page.empty) break;
-    const deletions = [];
-    for (const item of page.docs) {
-      const data = item.data();
-      const tripId = typeof data.tripId === "string" ? data.tripId : "";
-      let unavailable = !Number.isFinite(data.expiresAtMs) || data.expiresAtMs <= Date.now();
-      if (tripId && !unavailable) {
-        const trip = await db.collection("trips").doc(tripId).get();
-        const d = trip.data();
-        unavailable = !trip.exists || d?.state !== "requested" || d?.captainId != null;
+
+  for (const ownerRef of inboxOwners) {
+    const inbox = ownerRef.collection("items");
+    const base = inbox.orderBy(FieldPath.documentId()).limit(250);
+    let cursor;
+
+    while (true) {
+      const page = await (cursor ? base.startAfter(cursor) : base).get();
+      if (page.empty) break;
+
+      const deletions = [];
+      for (const item of page.docs) {
+        const data = item.data();
+        const tripId = typeof data.tripId === "string" ? data.tripId : "";
+        let unavailable = !Number.isFinite(data.expiresAtMs) || data.expiresAtMs <= Date.now();
+        if (tripId && !unavailable) {
+          const trip = await db.collection("trips").doc(tripId).get();
+          const d = trip.data();
+          unavailable = !trip.exists || d?.state !== "requested" || d?.captainId != null;
+        }
+        if (unavailable) deletions.push(item.ref);
       }
-      if (unavailable) deletions.push(item.ref);
+
+      for (let i = 0; i < deletions.length; i += 450) {
+        const batch = db.batch();
+        deletions.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+        await batch.commit();
+        removed += Math.min(450, deletions.length - i);
+      }
+
+      cursor = page.docs[page.docs.length - 1];
+      if (page.size < 250) break;
     }
-    for (let i = 0; i < deletions.length; i += 450) {
-      const batch = db.batch();
-      deletions.slice(i, i + 450).forEach((ref) => batch.delete(ref));
-      await batch.commit();
-      removed += Math.min(450, deletions.length - i);
-    }
-    cursor = page.docs[page.docs.length - 1];
-    if (page.size < 250) break;
   }
+
   return removed;
 }
 
