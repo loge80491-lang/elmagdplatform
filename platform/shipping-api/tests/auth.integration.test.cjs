@@ -79,10 +79,42 @@ async function main() {
     try {
       await adminDb.query("UPDATE shipping.operators SET status='approved' WHERE phone_e164 IN ($1,$2)",[phone,courierPhone]);
       await adminDb.query(`
-        INSERT INTO shipping.dispatch_profiles(operator_id,available,max_active_shipments)
-        SELECT id,true,3 FROM shipping.operators WHERE phone_e164=$1
+        INSERT INTO shipping.dispatch_profiles(operator_id,available,max_active_shipments,service_zones)
+        SELECT id,true,3,ARRAY['Giza','Cairo'] FROM shipping.operators WHERE phone_e164=$1
       `,[courierPhone]);
+      await adminDb.query(`
+        INSERT INTO shipping.quote_requests(customer_subject,customer_issuer,sender,recipient,pickup,destination,package_description,cod_amount)
+        VALUES('quote-customer-ci','ci-issuer','{"name":"Sender"}','{"name":"Recipient"}',
+          '{"label":"Giza"}','{"label":"Cairo"}','Quote test package',0)
+      `);
     } finally { await adminDb.end(); }
+    const profileBefore=await request('/v1/courier/dispatch-profile','GET',undefined,courierLogin.body.session.token);
+    assert.equal(profileBefore.status,200);
+    assert.equal(profileBefore.body.dispatch.available,true);
+    const profileUpdated=await request('/v1/courier/dispatch-profile','PATCH',{
+      available:true,service_zones:['Giza','Cairo'],max_active_shipments:4
+    },courierLogin.body.session.token);
+    assert.equal(profileUpdated.status,200);
+    assert.equal(profileUpdated.body.dispatch.max_active_shipments,4);
+    const eligible=await request('/v1/carrier/couriers/eligible?pickup_zone=Giza&destination_zone=Cairo','GET',undefined,login.body.session.token);
+    assert.equal(eligible.status,200);
+    assert.ok(eligible.body.couriers.some(item=>item.id===courierRegistration.body.operator.id));
+    const quoteRequests=await request('/v1/carrier/shipping-quote-requests','GET',undefined,login.body.session.token);
+    assert.equal(quoteRequests.status,200);
+    assert.equal(quoteRequests.body.requests.length,1);
+    const quoteRequestId=quoteRequests.body.requests[0].id;
+    const quoteOffer=await request(`/v1/shipping/quote-requests/${quoteRequestId}/offers`,'POST',{
+      amount:125,note:'CI quote offer'
+    },login.body.session.token);
+    assert.equal(quoteOffer.status,201);
+    const duplicateQuoteOffer=await request(`/v1/shipping/quote-requests/${quoteRequestId}/offers`,'POST',{
+      amount:130,note:'Duplicate quote offer'
+    },login.body.session.token);
+    assert.equal(duplicateQuoteOffer.status,409);
+    const myQuoteOffers=await request('/v1/carrier/shipping-quote-offers/mine','GET',undefined,login.body.session.token);
+    assert.equal(myQuoteOffers.status,200);
+    assert.equal(myQuoteOffers.body.offers.length,1);
+
     const idempotencyKey=`shipment-test-${process.pid}-000001`;
     const payload={
       customerSubject:'customer-ci',customerIssuer:'ci-issuer',
@@ -175,7 +207,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, admin partner approval/suspension audit, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, quote request listing/offers, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
