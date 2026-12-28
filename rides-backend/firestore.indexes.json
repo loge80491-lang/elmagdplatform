@@ -65,6 +65,10 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "captainUid",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "captainLocationUpdatedAt",
           "order": "ASCENDING"
         },
