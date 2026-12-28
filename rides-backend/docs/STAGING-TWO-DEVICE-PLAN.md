@@ -1,6 +1,6 @@
 # Two-device Staging plan — Elmagd Rides
 
-Status: **local staging tooling committed; waiting for the owner to create the separate Firebase Spark project and supply its Web App config locally. The real-device test has not run.**
+Status: **owner confirms the Spark project, Authentication, and Firestore setup are complete; CI checks passed. The final two-device ride test remains unverified.**
 
 Target branch: `experiment/firestore-direct-backend`  
 PR: #10 — must remain open and Draft.  
@@ -12,12 +12,12 @@ Production project: `elmagd-dddd4` — blocked from all staging commands.
 2. Cloud Firestore remains on that same staging project.
 3. The web/PWA is copied into an ignored local staging directory and uses only the new staging Web App config.
 4. Dispatch runs as a short-lived local Node process. It uses the same pure planner, zone resolution, 15 km eligibility, fresh-GPS checks, nearest-20 global cap, 60-second invite TTL, and minimal per-captain inbox payload as the backend trigger.
-5. No Cloud Function is deployed. No Blaze, billing, permanent worker, scheduler, Cloud Run service, or production access is required.
+5. No Cloud Function is deployed on Spark. Firebase Spark does not support deployed Cloud Functions; this codebase contains callable functions/triggers, but the current rides frontend path uses direct Firestore transactions and the local dispatcher for this staging test. No Blaze, billing, permanent worker, scheduler, Cloud Run service, or production access is required for this limited test path.
 6. Two phones use the staging client over a temporary HTTPS URL so browser geolocation is available.
 
 ## Why the dispatcher is a local worker, not a Firestore trigger emulator
 
-The Functions Emulator receives Firestore trigger events from the Firestore Emulator; it does not subscribe to document changes in a real remote Spark Firestore database. Since the agreed design keeps Auth and Firestore on the real staging Spark project, the local dispatch worker polls that staging Firestore and performs the trigger's dispatch work locally. This avoids silently moving the app's data to the Firestore Emulator.
+Firebase Spark cannot host the repository's Cloud Functions. The Functions Emulator also receives Firestore trigger events from the Firestore Emulator; it does not subscribe to document changes in the real remote Spark Firestore database. Since the agreed design keeps Auth and Firestore on the real staging Spark project, the local dispatch worker polls that staging Firestore and performs dispatch locally. The frontend's current ride/offer/state operations use direct Firestore transactions; this staging path does not validate deployed callable Functions.
 
 ## Implemented in this branch
 
@@ -31,7 +31,7 @@ The tracked production-bound `rides-backend/.firebaserc` and `rides-frontend/fir
 
 ## Owner actions still required
 
-- Use the supplied Spark project `elmaged-staging-30153`, register its Web App, enable Email/Password, and create Firestore.
+- Use the supplied Spark project `elmaged-staging-30153`; the owner confirms its Web App, Email/Password Authentication, and Firestore are already configured.
 - Apply staging Firestore rules/indexes using the explicit `--project "$STAGING_PROJECT_ID"` command in the runbook.
 - Create two test accounts, approve the test captain profile, and create one staging test service-area document.
 - Authenticate the local worker with staging-only Application Default Credentials.
@@ -44,3 +44,8 @@ The tracked production-bound `rides-backend/.firebaserc` and `rides-frontend/fir
 - Do not deploy Functions, enable Blaze, add billing, merge PR #10, publish to production, or alter WordPress `/rides/`.
 - Do not touch MEP.
 - The current staging tooling has not yet been executed against the owner's new Firebase project. Do not report the two-device field test as passed until the owner completes it and supplies results.
+
+
+## Explicit URL environment selection
+
+Production remains the default for every ordinary URL. The exact query parameter `?firebase=staging` selects the separate `firebase-config.staging.js` file for project `elmaged-staging-30153`. The frontend header displays the selected environment. A separate staging PWA manifest preserves this query parameter in the installed app's start URL. The CI suite tests that only the exact staging query value switches environments.
