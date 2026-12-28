@@ -40,6 +40,13 @@
 8. Android: the current dedicated APK is a debug Capacitor/WebView shell pointed at the shipping PWA. Native push, secure native storage, camera/document capture, offline/network recovery, signing and physical-device acceptance testing remain. Do not call it a production-ready native app.
 9. Full end-to-end acceptance across customer, carrier, courier and admin roles, including concurrency, stale sessions, access-control matrix and real device/network testing.
 
+## Authentication foundation added (migration 021)
+- Added `021_auth_verification_challenges.sql` and registered it as migration 21.
+- Challenge records store only SHA-256-sized hashes for the destination and code, never plaintext OTP values.
+- Purpose and channel are constrained; challenges have expiry, bounded attempts, one-time consumption and invalidation fields, plus indexes for active challenge lookup and expiry cleanup.
+- This is database groundwork only. OTP delivery, code generation/verification endpoints, recovery workflow, and UI are not yet enabled. No SMS/email provider is configured, and no OTP is claimed to have been sent.
+- Next auth steps: implement provider interface with a fail-closed unconfigured default, atomic challenge issuance/verification and resend invalidation, then recovery flow and session/device inventory with revocation. Add end-to-end tests before enabling any channel.
+
 ## Android application boundary
 - Dedicated application ID: `com.elmagdeg.shipping`.
 - Never embed server credentials in the APK.
