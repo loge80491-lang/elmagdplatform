@@ -16,6 +16,7 @@ service cloud.firestore {
     }
     function verifiedOnlineCaptain() {
       return signedIn()
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
     }
@@ -52,6 +53,7 @@ service cloud.firestore {
         && request.resource.data.state == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId'])
         && request.resource.data.acceptedOfferId == captainId && request.resource.data.acceptedAt == request.time
+        && verifiedCaptain(captainId)
         && get(offerPath).data.status == 'pending' && getAfter(offerPath).data.status == 'accepted'
         && request.resource.data.agreedPrice == get(offerPath).data.price
         && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
@@ -168,6 +170,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerId','captainId','updatedAt'])
         && request.resource.data.updatedAt == request.time
         && request.resource.data.customerId == resource.data.customerId
+        && request.resource.data.captainId == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == resource.data.customerId
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
         && (request.auth.uid == resource.data.customerId
