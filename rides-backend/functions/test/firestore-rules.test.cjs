@@ -41,7 +41,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"captains","privacy-customer-1"),{displayName:"Self approved",verificationStatus:"verified"}));
-  await assertSucceeds(updateDoc(doc(verified,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
+  await assertSucceedsNamed("verified captain updates own availability", () => updateDoc(doc(verified,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(pending,"captains","captain-pending"),{availability:"online",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(stranger,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
@@ -52,8 +52,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(getDoc(doc(stranger,"trips","owned","offers","privacy-captain-1")));
   await assertFails(setDoc(doc(customer,"trips","owned","offers","forged"),{captainId:"forged",price:1,status:"pending"}));
   const chatMessage = {senderId:"privacy-customer-1",text:"أنا وصلت لنقطة الانطلاق",createdAt:serverTimestamp()};
-  const createdMessage = await assertSucceeds(addDoc(collection(customer,"trips","owned","messages"),chatMessage));
-  await assertSucceeds(getDocs(collection(assignedCaptain,"trips","owned","messages")));
+  const createdMessage = await assertSucceedsNamed("customer creates trip message", () => addDoc(collection(customer,"trips","owned","messages"),chatMessage));
+  await assertSucceedsNamed("captain reads trip messages", () => getDocs(collection(assignedCaptain,"trips","owned","messages")));
   await assertFails(getDocs(collection(stranger,"trips","owned","messages")));
   await assertFails(updateDoc(createdMessage,{text:"تم العبث بالرسالة"}));
   await assertFails(deleteDoc(createdMessage));
@@ -68,13 +68,13 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(addDoc(collection(cancelled,"trips","cancelled","messages"),{senderId:"customer-5",text:"بعد الإلغاء",createdAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"trips","owned"),{state:"finished"}));
   await assertFails(setDoc(doc(customer,"trips","forged"),{customerId:"privacy-customer-1",state:"requested"}));
-  await assertSucceeds(getDoc(doc(customer,"tripLocations","owned")));
-  await assertSucceeds(getDoc(doc(assignedCaptain,"tripLocations","owned")));
+  await assertSucceedsNamed("customer reads trip location", () => getDoc(doc(customer,"tripLocations","owned")));
+  await assertSucceedsNamed("captain reads trip location", () => getDoc(doc(assignedCaptain,"tripLocations","owned")));
   await assertFails(getDoc(doc(stranger,"tripLocations","owned")));
   await assertFails(getDoc(doc(env.authenticatedContext("customer-4").firestore(),"tripLocations","finished")));
   await assertFails(getDoc(doc(env.authenticatedContext("customer-5").firestore(),"tripLocations","cancelled")));
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
-  await assertSucceeds(getDoc(doc(verified,"trips","open")));
+  await assertSucceedsNamed("verified captain reads open trip", () => getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
   console.log("RULE-QUERY: before verified captain open-trip query");
