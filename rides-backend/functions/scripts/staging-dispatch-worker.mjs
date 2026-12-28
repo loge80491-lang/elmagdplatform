@@ -33,7 +33,7 @@ function requireStagingProject() {
   if (!argProject || !envProject || argProject !== envProject) {
     throw new Error("رفض التشغيل: مرّر --project بقيمة STAGING_PROJECT_ID نفسها.");
   }
-  if (!/^[a-z][a-z0-9-]{5,29}$/.test(argProject) || argProject === PRODUCTION_PROJECT_ID) {
+  if (!/^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(argProject) || argProject === PRODUCTION_PROJECT_ID) {
     throw new Error("رفض التشغيل: معرّف Firebase غير صالح أو يشير إلى مشروع الإنتاج.");
   }
   if (argValue("--confirm-staging") !== argProject) {
