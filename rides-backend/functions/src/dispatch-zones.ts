@@ -65,9 +65,10 @@ export function resolveCaptainDispatchLocation(input: {
 }): ResolvedCaptainLocation | null {
   const maxAge = input.maxLocationAgeMs ?? DEFAULT_LIVE_LOCATION_MAX_AGE_MS;
   const age = input.nowMs - input.locationUpdatedAtMs;
-  if (isValidGeoPoint(input.liveLocation)
-      && Number.isFinite(input.locationUpdatedAtMs)
-      && age >= 0 && age <= maxAge) {
+  if (isValidGeoPoint(input.liveLocation) && Number.isFinite(input.locationUpdatedAtMs)) {
+    // A known but stale/future live fix is not equivalent to missing GPS.
+    // Reject it rather than silently substituting a service-area centre.
+    if (age < 0 || age > maxAge) return null;
     return {
       location: { lat: input.liveLocation.lat, lng: input.liveLocation.lng },
       locationUpdatedAtMs: input.locationUpdatedAtMs,
