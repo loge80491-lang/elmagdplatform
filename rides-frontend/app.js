@@ -1,7 +1,16 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, Timestamp, runTransaction, collection, getDocs, query, where, orderBy, onSnapshot, limit, increment } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { resolveFirebaseEnvironment } from "./firebase-environment.mjs";
+
+const firebaseEnvironment = resolveFirebaseEnvironment(window.location.search);
+const firebaseConfigModule = await import(firebaseEnvironment === "staging"
+  ? "./firebase-config.staging.js"
+  : "./firebase-config.js");
+const { firebaseConfig } = firebaseConfigModule;
+if (firebaseEnvironment === "staging" && firebaseConfig.projectId !== "elmaged-staging-30153") {
+  throw new Error("رفض تشغيل Staging: معرّف مشروع Firebase لا يطابق مشروع الاختبار المعتمد.");
+}
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","projectId","appId"];
@@ -12,7 +21,9 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
 const environmentLabel=$("identity");
-if(environmentLabel) environmentLabel.textContent=firebaseConfig.projectId==="elmagd-dddd4"?"بيئة الإنتاج":"بيئة الاختبار: "+firebaseConfig.projectId;
+if(environmentLabel) environmentLabel.textContent=firebaseEnvironment === "staging"
+ ? "بيئة الاختبار: " + firebaseConfig.projectId
+ : "بيئة الإنتاج";
 let user=null, profile=null, captainLocation=null, captainLocationUpdatedAt=0, captainWatchId=null, captainRefreshTimer=null, lastCaptainLocationAt=0, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, gpsShareRequested=false, gpsShareButton=null, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
