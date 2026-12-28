@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
@@ -11,6 +11,7 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
   throw new Error("Firebase web config is incomplete");
 }
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
+async function readProfileDocuments(uid){ await enableNetwork(db); const [userSnap,captainSnap]=await Promise.all([getDocFromServer(doc(db,"users",uid)),getDocFromServer(doc(db,"captains",uid))]); return {userSnap,captainSnap}; }
 const call=name=>async data=>{
  try{return await httpsCallable(functions,name)(data);}
  catch(error){
@@ -145,16 +146,16 @@ $("authForm").addEventListener("submit",async e=>{
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
-  const u=credential.user, userRef=doc(db,"users",u.uid), snap=await getDoc(userRef), captainSnap=await getDoc(doc(db,"captains",u.uid));
+  const u=credential.user, {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
   if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
   const contactPhone=$("contactPhone").value.trim();
   if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
-  registrationInProgress=false;
   await hydrateUser(u);
  }catch(err){
   registrationInProgress=false;
+  if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
   const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
   msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
  }finally{setBusy(btn,false);requestedAuthMode="login";}
@@ -301,7 +302,7 @@ function subscribeCaptainTrips(){
 async function hydrateUser(u){
  user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
  try{
-  const us=await getDoc(doc(db,"users",u.uid));const cs=await getDoc(doc(db,"captains",u.uid));
+  const {userSnap:us,captainSnap:cs}=await readProfileDocuments(u.uid);
   profile=us.exists()?us.data():cs.exists()?{role:"captain",...cs.data()}:null;
   if(profile?.blocked===true){msg("authMessage","هذا الحساب موقوف. تواصل مع إدارة المجد.");await signOut(auth);return;}
   if(!profile){msg("authMessage","لم يكتمل إعداد الحساب. سجّل خروجًا ثم أعد المحاولة.");await signOut(auth);return;}
