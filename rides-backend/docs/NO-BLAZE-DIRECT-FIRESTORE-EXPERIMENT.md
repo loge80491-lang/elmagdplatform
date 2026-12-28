@@ -28,6 +28,17 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 9. Concurrent captain acceptance must result in exactly one accepted captain.
 10. Live GPS writes are allowed only for the signed-in trip participant's own position document and only while the trip is active; strangers, spoofed IDs, invalid coordinates, missing expiry and an expiry timestamp in the past are denied.
 
+## Enable GPS document cleanup (pending project configuration)
+
+After reviewing the Firebase project and confirming permission, enable the TTL policy for the `positions` collection group using Cloud Shell:
+
+```bash
+gcloud firestore fields ttls update expiresAt --collection-group=positions --enable-ttl --project=elmagd-dddd4
+gcloud firestore fields ttls list --collection-group=positions --project=elmagd-dddd4
+```
+
+The TTL field is `expiresAt`; each new GPS update sets it approximately 24 hours ahead. TTL deletion is asynchronous and documents are typically deleted within 24 hours after expiration. TTL deletes count toward Firestore document-delete costs. Do not treat expiry as immediate access revocation; Firestore rules already deny reads when the trip is terminal. Existing GPS documents without `expiresAt` will not be deleted by this policy unless backfilled or manually cleaned.
+
 ## GPS privacy note
 The browser requests location permission only after the participant presses the explicit sharing button. Location records are stored as the latest position per participant, not a continuous route history. Every GPS update refreshes `expiresAt` to 24 hours ahead. Configure Firestore TTL on the `expiresAt` field in the `tripLocations/{tripId}/positions` collection group before enabling production use. TTL deletion is asynchronous and may take additional time after expiry; Firestore rules independently deny access as soon as the trip becomes terminal. Existing position documents written before this change do not have `expiresAt` and require a one-time cleanup or backfill.
 
