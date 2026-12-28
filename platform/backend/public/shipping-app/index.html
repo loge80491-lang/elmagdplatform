@@ -52,6 +52,7 @@
           <form id="applicationDocumentForm" class="form-grid">
             <label>نوع المستند<select id="applicationDocumentType" required><option value="commercial_register">السجل التجاري</option><option value="tax_card">البطاقة الضريبية</option><option value="representative_id">هوية ممثل الشركة</option><option value="national_id">بطاقة الرقم القومي</option><option value="driving_license">رخصة القيادة</option><option value="vehicle_registration">ترخيص المركبة</option></select></label>
             <label>الملف (PDF / JPG / PNG)<input id="applicationDocumentFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+            <label>تاريخ انتهاء المستند (إلزامي لرخصة القيادة وترخيص المركبة)<input id="applicationDocumentExpiry" type="date"></label>
             <button class="primary">رفع المستند الخاص</button>
           </form>
           <p id="applicationDocumentMessage" class="message" role="status"></p>
