@@ -10,6 +10,10 @@ async function assertSucceedsNamed(label, operation) {
   try { return await assertSucceeds(operation()); }
   catch (error) { throw new Error(`${label}: ${error.message}`, { cause: error }); }
 }
+async function assertFailsNamed(label, operation) {
+  try { return await assertFails(operation()); }
+  catch (error) { throw new Error(`${label}: ${error.message}`, { cause: error }); }
+}
 test.before(async()=>{
   env = await initializeTestEnvironment({
     projectId: "demo-elmagd-rides",
