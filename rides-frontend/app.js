@@ -133,6 +133,8 @@ $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.pre
 function setAuthMode(mode){
  requestedAuthMode=mode==="register"?"register":"login";
  const registering=requestedAuthMode==="register";
+ $("contactPhone").required=registering;
+ $("contactPhone").setAttribute("aria-required",String(registering));
  $("loginMode").classList.toggle("secondary",registering);
  $("registerMode").classList.toggle("secondary",!registering);
  $("loginMode").setAttribute("aria-pressed",String(!registering));
@@ -155,7 +157,11 @@ async function handleAuth(mode,btn){
  const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
  authButtons.forEach(button=>setBusy(button,true));
  try{
-  const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
+  const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
+  if(mode==="register"){
+   const digits=contactPhone.replace(/\\D/g,"");
+   if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا قبل إنشاء الحساب.");
+  }
   let credential;
   if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
   if(mode==="login"&&role==="admin"){
@@ -181,8 +187,14 @@ async function handleAuth(mode,btn){
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
   if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
-  const contactPhone=$("contactPhone").value.trim();
-  if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
+  if(contactPhone){
+   try{await saveContactPhone(u.uid,contactPhone,role);}
+   catch(phoneError){
+    phoneSaveWarning=true;
+    console.warn("Contact phone could not be saved:",phoneError.code||phoneError.message);
+    if(mode==="register")throw new Error("تم إنشاء بيانات الدخول، لكن تعذر حفظ رقم الهاتف. سجّل الدخول مرة أخرى ثم أضف الرقم.");
+   }
+  }
   await hydrateUser(u);
  }catch(err){
   adminLoginInProgress=false;
