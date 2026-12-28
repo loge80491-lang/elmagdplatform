@@ -7,6 +7,7 @@ const root=path.join(__dirname,'..');
 const server=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'014_shipping_quote_competition.sql'),'utf8');
 const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_location.sql'),'utf8');
+const disputeMigration=fs.readFileSync(path.join(root,'016_shipping_disputes.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
@@ -54,4 +55,15 @@ test('admin dashboard can review shipping quote requests without exposing privat
   assert.match(admin,/shippingQuotes\.requests/);
   assert.match(admin,/api\('\/v1\/admin\/shipping\/quote-requests'\)/);
   assert.match(adminHtml,/id="shippingQuotes"/);
+});
+test('shipping disputes are role-owned, rate-limited and admin-resolved with append-only history',()=>{
+  assert.match(server,/v1\\/shipping\\/shipments\\/\(\[0-9a-f-\]\+\)\\/disputes/);
+  assert.match(server,/v1\\/admin\\/shipping\\/disputes/);
+  assert.match(server,/shipping_dispute_open/);
+  assert.match(server,/shipping_dispute_events/);
+  assert.match(disputeMigration,/shipping_dispute_events_immutable/);
+  assert.match(runner,/016_shipping_disputes\\.sql/);
+  assert.match(admin,/shippingDisputes\.disputes/);
+  assert.match(admin,/data-dispute-update/);
+  assert.match(adminHtml,/id="shippingDisputes"/);
 });
