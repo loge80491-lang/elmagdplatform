@@ -42,5 +42,13 @@ The TTL field is `expiresAt`; each new GPS update sets it approximately 24 hours
 ## GPS privacy note
 The browser requests location permission only after the participant presses the explicit sharing button. Location records are stored as the latest position per participant, not a continuous route history. Every GPS update refreshes `expiresAt` to 24 hours ahead. Configure Firestore TTL on the `expiresAt` field in the `tripLocations/{tripId}/positions` collection group before enabling production use. TTL deletion is asynchronous and may take additional time after expiry; Firestore rules independently deny access as soon as the trip becomes terminal. Existing position documents written before this change do not have `expiresAt` and require a one-time cleanup or backfill.
 
+## Nearby trip read boundary (experimental, emulator verification pending)
+- New customer trip documents store top-level `pickupLat` and `pickupLng`, and Firestore rules require them to equal the nested pickup coordinates.
+- A non-member captain can read an open requested trip only when the captain is verified, online, unblocked, has their own `captainLocations/{uid}` record updated within two minutes, and the pickup passes a conservative coordinate-distance bound.
+- The rule uses a deliberately conservative local coordinate upper bound (112 km per degree on both axes) with squared distance threshold `0.01794`. It can omit some trips near the 15 km edge; it is intended not to widen the permitted radius.
+- The frontend queries 16 bounded coordinate strips and then applies the exact Haversine 15 km display filter. This creates multiple live listeners and requires the composite index on `state, pickupLat, pickupLng`; read volume and query performance still need measurement.
+- Location is supplied by the captain's browser/device. Firestore rules cannot prove that GPS coordinates are genuine, so this is not anti-spoof protection or a trusted-location attestation.
+- This implementation is experimental until the Firestore Emulator tests pass on the latest commit and the two-device test is completed. Do not deploy the rules or frontend yet.
+
 ## Scope and safety
 This is a limited pilot, not a complete live dispatch backend. It is isolated on this branch and is not deployed. No Firebase rules or Cloud Functions are deployed; no GitHub Pages or Hostinger deployment; no WordPress `/rides/` or MEP changes; Blaze remains disabled. Do not represent this as ready for real rides.
