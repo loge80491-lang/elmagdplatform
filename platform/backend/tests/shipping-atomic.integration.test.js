@@ -174,6 +174,9 @@ test('carrier assignment and status changes roll back when audit-event insertion
   const disputeHistory=await pool.query('SELECT event_type,from_status,to_status FROM shipping_dispute_events WHERE dispute_id=$1 ORDER BY id',[dispute.id]);
   assert.deepEqual(disputeHistory.rows.map(x=>x.event_type),['opened','status_changed','status_changed']);
   assert.deepEqual(disputeHistory.rows.map(x=>x.to_status),['open','in_review','resolved']);
+  const customerNotifications=await request('/v1/notifications','GET',customer.token);
+  assert.equal(customerNotifications.status,200);
+  assert.equal((await customerNotifications.json()).notifications.some(x=>x.event_type==='shipping.dispute_status_changed'&&x.record_id===awardData.shipment.id),true);
 
 
 
