@@ -25,8 +25,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
-    await setDoc(doc(db,"captains","captain-verified"),{verificationStatus:"verified",availability:"online"});
-    await setDoc(doc(db,"captains","captain-pending"),{verificationStatus:"pending",availability:"offline"});
+    await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online"});
+    await setDoc(doc(db,"captains","captain-pending"),{role:"captain",verificationStatus:"pending",availability:"offline"});
   });
   const customer=env.authenticatedContext("customer-1").firestore();
   const stranger=env.authenticatedContext("stranger").firestore();
