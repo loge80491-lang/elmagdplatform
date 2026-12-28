@@ -109,7 +109,7 @@ test('carrier assignment and status changes roll back when audit-event insertion
     '/v1/courier/dispatch-profile', 'PATCH', courier.session.token,
     { available, service_zones: zones, max_active_shipments: max }
   );
-  assert.equal((await setDispatch(false, ['test'])).status, 200);
+  assert.equal((await setDispatch(true, ['test'], 2)).status, 200);
 
   const commissionRate = await request('/v1/admin/commission-settings', 'POST', admin.token, {
     service_code: 'carrier_delivery', rate_percent: 10
@@ -175,6 +175,7 @@ test('carrier assignment and status changes roll back when audit-event insertion
   assert.equal(carrierCannotAdvanceCourierWork.status, 400);
   assert.equal((await carrierCannotAdvanceCourierWork.json()).error, 'invalid_state_for_role');
 
+  assert.equal((await setDispatch(false, ['test'], 2)).status, 200);
   const unavailableAssign = await request('/v1/carrier/shipments/assign', 'POST',
     carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
   assert.equal(unavailableAssign.status, 409);
