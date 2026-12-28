@@ -393,8 +393,8 @@ test("offer revision forces customer to refresh a stale offer list before choosi
  const staleTrip=await getDoc(doc(customer,"trips",tripId));
  const captain=env.authenticatedContext(captainC).firestore();
  await assertSucceeds(runTransaction(captain,async tx=>{
-  const tripRef=doc(captain,"trips",tripId),trip=await tx.get(tripRef);
-  tx.update(tripRef,{offersRevision:Number(trip.data().offersRevision||0)+1});
+  const tripRef=doc(captain,"trips",tripId);
+  tx.update(tripRef,{offersRevision:1});
   tx.set(doc(captain,"trips",tripId,"offers",captainC),{captainId:captainC,captainName:"C",price:140,status:"pending",requestId:"revision-offer-c",createdAt:serverTimestamp()});
  }));
  await assert.rejects(runTransaction(customer,async tx=>{

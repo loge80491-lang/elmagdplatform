@@ -24,6 +24,78 @@ async function makeActor(role) {
 const point = (lat,lng)=>({lat,lng});
 const id = prefix=>`${prefix}-${Date.now()}-${++serial}-integration`;
 
+async function waitForInboxItem(captainId,tripId,timeoutMs=10_000) {
+  const inboxRef=adminDb.collection("captainDispatchInbox").doc(captainId)
+    .collection("items").doc(tripId);
+  const deadline=Date.now()+timeoutMs;
+  while(Date.now()<deadline) {
+    const snapshot=await inboxRef.get();
+    if(snapshot.exists)return snapshot.data();
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  throw new Error(`Timed out waiting for dispatch inbox item for ${captainId}`);
+}
+
+test("Firestore create trigger dispatches a minimal inbox item only to eligible captains within 15km", async () => {
+  const customer=await makeActor("dispatch-customer");
+  await adminDb.collection("users").doc(customer.uid).set({
+    displayName:"Dispatch Test Customer",role:"customer"
+  });
+
+  const pickup=point(30.0444,31.2357);
+  const seedCaptain=async(label,{
+    verificationStatus="verified",
+    availability="online",
+    blocked=false,
+    lat=pickup.lat,
+    lng=pickup.lng,
+    locationAgeMs=0,
+  }={})=>{
+    const actor=await makeActor(`dispatch-${label}`);
+    await adminDb.collection("captains").doc(actor.uid).set({
+      displayName:`Dispatch ${label}`,role:"captain",verificationStatus,availability,blocked
+    });
+    await adminDb.collection("captainLocations").doc(actor.uid).set({
+      captainId:actor.uid,lat,lng,updatedAt:new Date(Date.now()-locationAgeMs)
+    });
+    return actor.uid;
+  };
+  const eligibleCaptain=await seedCaptain("eligible",{
+    lat:pickup.lat+(1/6371)*(180/Math.PI)
+  });
+  const outsideCaptain=await seedCaptain("outside",{
+    lat:pickup.lat+(15.01/6371)*(180/Math.PI)
+  });
+  const staleCaptain=await seedCaptain("stale",{locationAgeMs:120_001});
+  const pendingCaptain=await seedCaptain("pending",{verificationStatus:"pending"});
+  const offlineCaptain=await seedCaptain("offline",{availability:"offline"});
+  const blockedCaptain=await seedCaptain("blocked",{blocked:true});
+
+  const tripId=id("dispatch-trigger-trip");
+  const destination=point(30.2,31.4);
+  await customer.call("createTrip",{pickup,destination,requestId:tripId});
+
+  const item=await waitForInboxItem(eligibleCaptain,tripId);
+  assert.deepEqual(Object.keys(item).sort(),[
+    "captainUid","expiresAtMs","pickup","requestedAtMs","tripId"
+  ]);
+  assert.equal(item.tripId,tripId);
+  assert.equal(item.captainUid,eligibleCaptain);
+  assert.deepEqual(item.pickup,pickup);
+  assert.ok(item.expiresAtMs>Date.now());
+  assert.equal("destination" in item,false);
+  assert.equal("customerId" in item,false);
+  assert.equal("phone" in item,false);
+
+  for(const captainId of [
+    outsideCaptain,staleCaptain,pendingCaptain,offlineCaptain,blockedCaptain
+  ]) {
+    const inbox=await adminDb.collection("captainDispatchInbox").doc(captainId)
+      .collection("items").doc(tripId).get();
+    assert.equal(inbox.exists,false,`ineligible captain ${captainId} must receive no inbox item`);
+  }
+});
+
 test("callable integration: registration, atomic acceptance, GPS, lifecycle, fare and cancellation", async () => {
   const customer = await makeActor("customer");
   const captainA = await makeActor("captain");
