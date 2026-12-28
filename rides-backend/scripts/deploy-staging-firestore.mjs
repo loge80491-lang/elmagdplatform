@@ -10,9 +10,11 @@ const projectId = process.env.STAGING_PROJECT_ID;
 const confirmation = process.env.CONFIRM_STAGING_PROJECT_ID;
 const productionProjectId = "elmagd-dddd4";
 
-// Keep this namespace/length guard aligned with the local dispatcher and client builder.
-if (!projectId || !/^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId)
-    || projectId === productionProjectId) {
+// Explicitly allow the owner's separately supplied staging project, plus the
+// established staging namespace. Keep production blocked independently.
+const isAllowedStagingProject = projectId === "elmaged-staging-30153"
+  || /^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId);
+if (!projectId || !isAllowedStagingProject || projectId === productionProjectId) {
   throw new Error("رفض النشر: STAGING_PROJECT_ID يجب أن يكون مشروع Staging مستقلًا بالبادئة المعتمدة.");
 }
 if (confirmation !== projectId) {
