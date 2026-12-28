@@ -62,3 +62,7 @@ jobs:
       - name: Verify Shipping schema has no cross-product foreign keys
         working-directory: platform/backend
         run: NODE_PATH="$PWD/node_modules" node ../shipping-api/tests/schema-isolation.test.cjs
+
+      - name: Check isolated Shipping API syntax
+        working-directory: platform
+        run: node --check shipping-api/src/server.js
