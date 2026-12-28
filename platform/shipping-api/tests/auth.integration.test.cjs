@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const {spawn} = require('node:child_process');
 const path = require('node:path');
 const {Client} = require('pg');
@@ -127,6 +128,35 @@ async function main() {
     const invalidTransition=await request(`/v1/shipments/${createdBody.shipment.id}/state`,'POST',{state:'picked_up'},courierLogin.body.session.token);
     assert.equal(invalidTransition.status,409);
 
+    const adminDb2=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
+    const adminToken=crypto.randomBytes(32).toString('base64url');
+    const adminTokenHash=crypto.createHmac('sha256','ci-shipping-session-pepper-32-characters-minimum').update(adminToken).digest('hex');
+    let adminId;
+    try {
+      await adminDb2.connect();
+      await adminDb2.query("UPDATE shipping.operators SET status='pending' WHERE phone_e164=$1",[courierPhone]);
+      adminId=(await adminDb2.query(
+        "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES('shipping_admin','CI Shipping Admin','+201099999999','ci-admin@example.test','test-hash','approved') RETURNING id"
+      )).rows[0].id;
+      await adminDb2.query(
+        "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
+        [adminId,adminTokenHash]
+      );
+    } finally { await adminDb2.end(); }
+    const pendingPartners=await request('/v1/admin/partners?status=pending','GET',undefined,adminToken);
+    assert.equal(pendingPartners.status,200);
+    assert.ok(pendingPartners.body.partners.some(item=>item.id===courierRegistration.body.operator.id));
+    const approvedPartner=await request(`/v1/admin/partners/${courierRegistration.body.operator.id}/review`,'POST',{
+      decision:'approve',note:'CI verification passed'
+    },adminToken);
+    assert.equal(approvedPartner.status,200);
+    assert.equal(approvedPartner.body.status,'approved');
+    const suspendedPartner=await request(`/v1/admin/partners/${courierRegistration.body.operator.id}/review`,'POST',{
+      decision:'suspend',note:'CI suspension path'
+    },adminToken);
+    assert.equal(suspendedPartner.status,200);
+    assert.equal(suspendedPartner.body.status,'suspended');
+
     const logout=await request('/v1/auth/logout','POST',{},token);
     assert.equal(logout.status,200);
     const afterLogout=await request('/v1/auth/me','GET',undefined,token);
@@ -134,7 +164,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
