@@ -23,7 +23,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -91,6 +91,12 @@ function initRequestMap(){
   else requestMarkers[key]=L.marker([p.lat,p.lng]).addTo(requestMap).bindPopup(key==="pickup"?"نقطة الانطلاق":"الوجهة");
  });
 }
+document.querySelectorAll(".vehicle-card").forEach(card=>card.addEventListener("click",()=>{
+ selectedVehicleType=card.dataset.vehicle;
+ document.querySelectorAll(".vehicle-card").forEach(item=>{
+  const selected=item===card;item.classList.toggle("selected",selected);item.setAttribute("aria-pressed",String(selected));
+ });
+}));
 $("pickPickup").onclick=()=>{selectionMode="pickup";msg("selectionStatus","الاختيار الحالي: نقطة الانطلاق — اضغط على الخريطة.");};
 $("pickDestination").onclick=()=>{selectionMode="destination";msg("selectionStatus","الاختيار الحالي: الوجهة — اضغط على الخريطة.");};
 
@@ -139,7 +145,7 @@ $("requestTrip").onclick=async()=>{
     throw new Error("معرّف طلب الرحلة مستخدم لطلب مختلف.");
    return;
   }
-  tx.set(tripRef,{customerId:user.uid,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+  tx.set(tripRef,{customerId:user.uid,captainId:null,pickup,destination,vehicleType:selectedVehicleType,state:"requested",requestedAt:serverTimestamp()});
   tx.set(eventRef,{actorId:user.uid,from:null,to:"requested",at:serverTimestamp()});
   tx.set(locationRef,{customerId:user.uid,captainId:null,createdAt:serverTimestamp()});
  });
@@ -150,7 +156,7 @@ async function loadTrip(id){const snap=await getDoc(doc(db,"trips",id));if(!snap
 function renderTrip(){
  if(!activeTrip)return;const customer=profile?.role==="customer", box=customer?"customerTrip":"captainTrip";show(box,true);
  const el=$(box), t=activeTrip, names={requested:"بانتظار كابتن",accepted:"تم قبول الرحلة",arrived:"الكابتن وصل",started:"الرحلة بدأت",finished:"انتهت الرحلة",cancelled:"أُلغيت الرحلة"};
- el.innerHTML=`<strong>حالة الرحلة: ${names[t.state]||t.state}</strong><p>رقم الرحلة: ${t.id}</p>${t.agreedPrice!=null?`<p>السعر المتفق عليه: ${t.agreedPrice} جنيه</p>`:""}<p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">فتح على الخريطة</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">فتح على الخريطة</a></p>${t.fare?`<p>الأجرة التجريبية: ${t.fare.total} ${t.fare.currency} — ليست تعريفة تشغيل معتمدة.</p>`:""}`;
+ el.innerHTML=`<strong>حالة الرحلة: ${names[t.state]||t.state}</strong><p>نوع المركبة: ${{car:"سيارة",motorcycle:"موتوسيكل",large_car:"سيارة كبيرة"}[t.vehicleType]||"غير محدد"}</p><p>رقم الرحلة: ${t.id}</p>${t.agreedPrice!=null?`<p>السعر المتفق عليه: ${t.agreedPrice} جنيه</p>`:""}<p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">فتح على الخريطة</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">فتح على الخريطة</a></p>${t.fare?`<p>الأجرة التجريبية: ${t.fare.total} ${t.fare.currency} — ليست تعريفة تشغيل معتمدة.</p>`:""}`;
  if(customer&&["requested","accepted","arrived"].includes(t.state))addAction(el,"إلغاء الرحلة","cancelled");
  if(!customer&&t.state==="accepted")addAction(el,"وصلت لموقع العميل","arrived");
  if(!customer&&t.state==="arrived")addAction(el,"بدء الرحلة","started");
