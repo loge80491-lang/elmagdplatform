@@ -115,7 +115,7 @@ npm run dispatch:staging -- --project "$STAGING_PROJECT_ID" --confirm-staging "$
 
 The process logs only dispatch/revocation counts. It does not log phone numbers, destination coordinates, passwords, tokens, or precise GPS. It polls every two seconds and sends invitations to at most the nearest 20 eligible captains, within 15 km, using fresh GPS/allowed zone fallback rules and a 60-second invite expiry.
 
-Open the temporary HTTPS URL on both phones with the exact query parameter `?firebase=staging` (the app header must show `بيئة الاختبار: elmaged-staging-30153`):
+Open the temporary HTTPS URL on both phones with the exact query parameter `?firebaseEnv=staging` (the app header must show `بيئة الاختبار: elmaged-staging-30153`):
 - Phone A: sign in to the staging customer test account.
 - Phone B: sign in to the separately approved staging captain account; allow location permission and set availability online.
 - Phone A creates a synthetic trip with test pickup and destination points.
@@ -153,7 +153,7 @@ The tracked frontend now defaults to production. To explicitly open the separate
 
 Example: `https://<temporary-test-host>/...?firebase=staging`
 
-Only the exact value `firebase=staging` selects `firebase-config.staging.js`; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
+Only the exact value `firebaseEnv=staging` selects `firebase-config.staging.js`; all other URLs use the existing production config. The header identifies the selected project. The staging PWA has a separate manifest whose `start_url` preserves the staging query parameter when installed. Do not share a staging URL as a production link.
 
 The staging Web App API key is public client configuration, not a service-account credential. Never place Admin SDK credentials, private keys, or ADC files in the frontend or Git.
 
