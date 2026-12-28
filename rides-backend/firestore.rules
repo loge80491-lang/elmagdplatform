@@ -27,6 +27,14 @@ service cloud.firestore {
         || (resource.data.state == 'requested' && verifiedOnlineCaptain());
       allow create, update, delete: if false;
     }
+    match /trips/{tripId} {
+      match /offers/{captainId} {
+        allow read: if signedIn()
+          && (get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+            || request.auth.uid == captainId);
+        allow write: if false;
+      }
+    }
     match /trips/{tripId}/messages/{messageId} {
       function parentTrip() {
         return get(/databases/$(database)/documents/trips/$(tripId)).data;
