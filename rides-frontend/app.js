@@ -415,6 +415,7 @@ function subscribeCaptainTrips(){
  el.textContent="جاري انتظار الطلبات الآمنة…";
  if(!Number.isFinite(captainLocationUpdatedAt)||captainLocationUpdatedAt<=0){el.textContent="يتم تحديث موقع الكابتن قبل تحميل الطلبات.";return;}
  const inbox=query(collection(db,"captainDispatchInbox",user.uid,"items"),
+  where("captainUid","==",user.uid),
   where("captainLocationUpdatedAt","==",Timestamp.fromMillis(captainLocationUpdatedAt)),
   where("expiresAtMs",">",Date.now()));
  stopAvailableTrips=onSnapshot(inbox,snapshot=>{
