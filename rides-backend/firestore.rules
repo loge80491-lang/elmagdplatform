@@ -41,13 +41,15 @@ service cloud.firestore {
     function verifiedCaptain(uid) {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
-        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified';
+        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.get('blocked', false) != true;
     }
     function verifiedOnlineCaptain() {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online'
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.get('blocked', false) != true;
     }
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
