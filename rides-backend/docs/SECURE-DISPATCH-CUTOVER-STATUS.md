@@ -15,12 +15,13 @@
 
 - `captainDispatchInbox/{captainUid}/items/{tripId}` is readable only by the authenticated owner of that inbox.
 - Client-side create, update, and delete operations are denied.
-- Inbox documents must be written by a trusted server identity. No trusted inbox writer is implemented or deployed in this cutover.
+- The offer-create rule now requires the captain's own matching, unexpired inbox item; a stale or fabricated client-side offer cannot pass this gate.
+- A Cloud Functions v2 Firestore create trigger now builds and writes minimal per-captain inbox entries, and an update trigger revokes them when a trip is assigned or closed. These functions are code-only and have not been deployed.
 
 ## 3. Client compatibility status
 
 - The previous 16-query direct subscription to the `trips` collection has been removed from the captain UI. The UI now displays an explicit temporary-unavailable state and does not attempt to read full open trip documents.
-- The UI has not yet been migrated to read the per-captain minimal inbox; there is no working incoming-trip dispatch experience yet.
+- The UI now subscribes only to `captainDispatchInbox/{captainUid}/items`, validates the allowlisted payload and expiry, and offers a price without reading the full trip document. Until a trusted dispatcher is deployed and writes inbox entries, the inbox will remain empty.
 - Captain offer submission was changed to avoid reading the full trip document: it reads only the captain profile and that captain's own offer, then atomically increments `offersRevision` and creates the offer. Firestore rules remain responsible for validating the trip state and the atomic offer/revision relationship with `get()` / `getAfter()`.
 - The existing customer offer comparison and atomic customer selection flow, including `agreedPrice`, must be preserved.
 
@@ -33,11 +34,11 @@ A trusted dispatcher must:
 4. Write only an allowlisted minimal payload to each eligible captain's inbox.
 5. Enforce expiry, cancellation, assignment, and offer closure without exposing destination/customer contact details before selection.
 
-The pure dispatch eligibility, plan, and payload-contract code is not itself a dispatcher: it does not authenticate a server, read production data, or write inbox documents.
+The pure dispatch eligibility, plan, and payload-contract code is now called by a trusted Cloud Functions adapter in `functions/src/index.ts`. The adapter rechecks trip/captain/location records in transactions, paginates online captains, writes only the allowlisted payload, and revokes inbox copies after assignment/closure. It still requires build, emulator validation, and deployment before it can deliver live requests.
 
 ## 5. Verification still required
 
-- Run the Firestore Rules Emulator suite against the current branch.
+- Run the new GitHub Actions build/unit workflow and the Firestore Rules Emulator suite against the current branch.
 - Verify direct get and list reads of open trip documents fail for unselected captains, including captains with fresh locations.
 - Verify inbox owner reads succeed, cross-owner reads fail, and client writes fail.
 - Review all frontend call sites that read or offer on a full trip document before selection.
@@ -55,4 +56,4 @@ The pure dispatch eligibility, plan, and payload-contract code is not itself a d
 
 The rules test now explicitly asserts that an open-trip collection query is denied as well as a direct document read, and its stale-location test name reflects the actual privacy invariant: location freshness does not grant pre-selection access to the full trip document.
 
-**Important:** This test edit has not yet been executed in the Emulator or CI. Do not treat the suite as passing until a real run reports success.
+**Important:** The new GitHub Actions workflow has been added, but no run result has yet been confirmed. Neither unit tests nor Firestore Rules Emulator tests should be described as passing until the actual run reports success.
