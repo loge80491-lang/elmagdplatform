@@ -118,6 +118,33 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
   }));
 });
+
+test("captain self-registration is pending/offline and only verified unblocked captains can toggle availability", async()=>{
+ const applicantId="direct-captain-applicant", verifiedId="direct-captain-verified", pendingId="direct-captain-pending", blockedId="direct-captain-blocked", customerId="direct-customer";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",verifiedId),{displayName:"Verified Captain",role:"captain",verificationStatus:"verified",availability:"offline"});
+  await setDoc(doc(db,"captains",pendingId),{displayName:"Pending Captain",role:"captain",verificationStatus:"pending",availability:"offline"});
+  await setDoc(doc(db,"captains",blockedId),{displayName:"Blocked Captain",role:"captain",verificationStatus:"verified",availability:"offline",blocked:true});
+ });
+ const applicant=env.authenticatedContext(applicantId).firestore();
+ await assertSucceeds(setDoc(doc(applicant,"captains",applicantId),{
+  displayName:"New Captain",role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()
+ }));
+ await assertFails(updateDoc(doc(applicant,"captains",applicantId),{verificationStatus:"verified",availability:"online"}));
+ await assertFails(setDoc(doc(env.authenticatedContext(customerId).firestore(),"captains",customerId),{
+  displayName:"Customer conversion",role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()
+ }));
+ const verified=env.authenticatedContext(verifiedId).firestore();
+ await assertSucceeds(updateDoc(doc(verified,"captains",verifiedId),{availability:"online",updatedAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(doc(verified,"captains",verifiedId),{availability:"offline",updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(env.authenticatedContext(pendingId).firestore(),"captains",pendingId),{availability:"online",updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(env.authenticatedContext(blockedId).firestore(),"captains",blockedId),{availability:"online",updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(verified,"captains",verifiedId),{displayName:"Tampered",availability:"online",updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(doc(verified,"users",verifiedId),{availability:"online",updatedAt:serverTimestamp()}));
+});
+
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
