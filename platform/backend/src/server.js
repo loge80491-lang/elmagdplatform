@@ -204,7 +204,7 @@ async function route(req,res) {
     else {await c.query('ROLLBACK');return json(res,400,{error:'invalid_state_for_role'});}
     if(!q.rowCount){await c.query('ROLLBACK');return json(res,409,{error:'shipment_transition_not_allowed'});}
     await c.query(`INSERT INTO service_events(service_code,record_id,actor_id,event_type,payload) VALUES('carrier_delivery',$1,$2,$3,$4)`,[q.rows[0].id,a.sub,`shipment.${next}`,JSON.stringify({state:next})]);
-    let commission=null;if(next==='delivered'){try{const fee=await c.query(`SELECT (accrue_service_commission('carrier_delivery',$1)).*`,[q.rows[0].id]);commission=fee.rows[0]||null;}catch(e){if(!['commission_rate_not_configured','source_record_not_completed'].includes(e.message))throw e;}}
+    let commission=null;if(next==='delivered'){await c.query('SAVEPOINT commission_accrual');try{const fee=await c.query(`SELECT (accrue_service_commission('carrier_delivery',$1)).*`,[q.rows[0].id]);commission=fee.rows[0]||null;await c.query('RELEASE SAVEPOINT commission_accrual');}catch(e){await c.query('ROLLBACK TO SAVEPOINT commission_accrual');await c.query('RELEASE SAVEPOINT commission_accrual');if(!['commission_rate_not_configured','source_record_not_completed'].includes(e.message))throw e;}}
     await c.query('COMMIT');return json(res,200,{shipment:q.rows[0],commission});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
   const events=path.match(/^\/v1\/(mobility\/trips|carrier\/shipments|marketplace\/orders)\/([0-9a-f-]+)\/events$/i);
