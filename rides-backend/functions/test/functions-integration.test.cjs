@@ -30,6 +30,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
   await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
   await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
+  await customer.call("saveContactPhone",{phone:"201000000001"});
+  await captainA.call("saveContactPhone",{phone:"201000000002"});
+  await captainB.call("saveContactPhone",{phone:"201000000003"});
 
   const tripId=id("trip");
   const pickup=point(30.0444,31.2357), destination=point(30.0626,31.2497);
@@ -37,6 +40,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(captainA.call("createTrip",{pickup,destination,requestId:id("captain-trip")}));
   const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(created.data.tripId,tripId);
+  const initialLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
+  assert.equal(initialLocations.customerId,customer.uid);
+  assert.equal(initialLocations.captainId,null,"new trip location record must be initialized atomically with trip creation");
   const repeated=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(repeated.data.tripId,tripId);
   await assert.rejects(customer.call("createTrip",{pickup,destination:point(30.1,31.3),requestId:tripId}));
@@ -51,7 +57,15 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const assigned=acceptResults[0].status==="fulfilled"?captainA:captainB;
   const other=assigned===captainA?captainB:captainA;
   assert.equal((await adminDb.collection("trips").doc(tripId).get()).data().state,"accepted");
+  const acceptedLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
+  assert.equal(acceptedLocations.customerId,customer.uid);
+  assert.equal(acceptedLocations.captainId,assigned.uid,"captain assignment must be committed with trip acceptance");
   await assigned.call("acceptTrip",{tripId,requestId:assigned===captainA?acceptAId:acceptBId});
+  const customerContacts=await customer.call("getTripContacts",{tripId});
+  assert.equal(customerContacts.data.captain.phone,assigned===captainA?"201000000002":"201000000003");
+  const captainContacts=await assigned.call("getTripContacts",{tripId});
+  assert.equal(captainContacts.data.customer.phone,"201000000001");
+  await assert.rejects(other.call("getTripContacts",{tripId}));
 
   await customer.call("updateCustomerLocation",{tripId,location:point(30.045,31.236)});
   await assigned.call("updateCaptainLocation",{tripId,location:point(30.046,31.237)});
@@ -73,11 +87,29 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal(finished.fare.tariffVersion,"DEV_ONLY");
   assert.ok(finished.fare.total>=20);
   assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
+  await assert.rejects(customer.call("updateCustomerLocation",{tripId,location:point(30.051,31.241)}));
+  await assert.rejects(assigned.call("updateCaptainLocation",{tripId,location:point(30.052,31.242)}));
+  assert.equal((await adminDb.collection("tripLocations").doc(tripId).get()).exists,false);
+
+  const offerTrip=id("offer-trip");
+  await customer.call("createTrip",{pickup,destination,requestId:offerTrip});
+  await captainA.call("offerPrice",{tripId:offerTrip,price:150,requestId:id("offer-a")});
+  await captainB.call("offerPrice",{tripId:offerTrip,price:175.5,requestId:id("offer-b")});
+  const offerA=(await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data();
+  assert.equal(offerA.price,150);assert.equal(offerA.status,"pending");
+  await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
+  await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
+  const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
+  assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
+  assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainB.uid).get()).data().status,"accepted");
+  assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data().status,"rejected");
 
   const cancelId=id("cancel-trip");
   await customer.call("createTrip",{pickup,destination,requestId:cancelId});
   await customer.call("advanceTrip",{tripId:cancelId,nextState:"cancelled",requestId:id("cancel")});
   assert.equal((await adminDb.collection("trips").doc(cancelId).get()).data().state,"cancelled");
+  assert.equal((await adminDb.collection("tripLocations").doc(cancelId).get()).exists,false);
+  await assert.rejects(customer.call("updateCustomerLocation",{tripId:cancelId,location:point(30.053,31.243)}));
   assert.equal((await adminDb.collection("tripLocations").doc(cancelId).get()).exists,false);
 
   const captainRequest=await makeActor("new-captain");
