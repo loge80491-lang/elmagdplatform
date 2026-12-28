@@ -3,28 +3,25 @@
 Branch: `experiment/firestore-direct-backend`  
 Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 
+## Implemented
+- Captain availability is updated directly in Firestore. Only a verified, unblocked captain may change their own `availability` and `updatedAt`, with values `online|offline`.
+- Captain access request/registration is direct: the authenticated user may create only their own captain profile with fixed `role=captain`, `verificationStatus=pending`, and `availability=offline`. An existing customer profile cannot be converted. Admin approval remains the only way to verify/enable a captain.
+- Existing direct Firestore flows remain for customer trip creation, captain acceptance, captain price offers, customer offer response, and admin dashboard reads/admin writes.
+
+## Not migrated / remains unavailable
+- `advanceTrip`: arrived / started / finished / cancelled; requires a separately tested atomic state machine and event audit. Fare finalization cannot be trusted to client code.
+- `updateCaptainLocation`, `updateCustomerLocation`: live GPS writes remain disabled pending strict participant/state validation and location retention/cleanup design.
+- `getTripContacts`: cross-account phone disclosure remains disabled; internal trip chat remains available.
+- `adminConfirmWalletTopUp`: intentionally disabled; no wallet writes or real-money flows.
+- Server-side fare calculation, push notifications, scheduled cleanup and dispatch automation remain unavailable on Spark-only direct Firestore.
+
+## Required emulator checks before merge
+1. Only a user can create their own captain profile; cannot create one if a customer profile exists.
+2. Created captain profile must be pending/offline with exact allowed fields; cannot self-verify or start online.
+3. Verified unblocked captain can toggle own availability; unverified, blocked, customer and other-user writes are denied.
+4. Captain cannot alter display name, verification status, phone or unrelated fields through availability update.
+5. Existing create-trip, accept-trip, offer-create, offer-accept/reject, admin and wallet-denial tests still pass.
+6. Concurrent captain acceptance must result in exactly one accepted captain.
+
 ## Scope and safety
-This is an isolated experiment. It does not deploy Firestore rules, Cloud Functions, GitHub Pages, Hostinger files, or WordPress changes. It does not modify `/rides/` or any MEP assets. Firebase Blaze remains disabled.
-
-## Implemented in this phase
-- Captain availability now writes directly to the captain's own Firestore document.
-- Firestore rules permit only an authenticated, verified, unblocked captain to change only `availability` and `updatedAt`; allowed values are `online` and `offline`.
-- Existing direct Firestore flows remain: customer trip creation, captain acceptance, captain price offers, customer offer response, and admin dashboard reads/admin writes (as already implemented in the frontend).
-
-## Explicitly not migrated / disabled pending a safe design
-- `advanceTrip`: arrived / started / finished / cancelled. Do not loosen trip writes until a rules-only atomic state machine and emulator tests cover actor, prior state, event ID, timestamps, and cancellation.
-- `updateCaptainLocation`, `updateCustomerLocation`: live GPS. Remain unavailable; rules must bind updates to the assigned participant and active trip, with privacy and cleanup behavior.
-- `getTripContacts`: cross-account phone disclosure. Remains unavailable; do not broaden profile reads.
-- `requestCaptainAccess`: no self-created captain profile is introduced in this phase; admin provisioning/approval remains controlled.
-- `adminConfirmWalletTopUp`: intentionally disabled. No wallet writes or real-money flows.
-- Server-side fare calculation remains unavailable. Any customer/captain agreed offer remains an offer record, not a server-verified payment or settlement.
-
-## Required emulator checks before considering merge
-1. Verified unblocked captain can toggle own availability; unverified, blocked, customer, and other-user writes are denied.
-2. Captain cannot modify display name, verification status, phone, or any unrelated field through availability update.
-3. Existing create-trip, accept-trip, offer-create, offer-accept/reject, admin and wallet-denial tests still pass.
-4. Concurrency: exactly one captain can accept a requested trip.
-5. No production deployment until the emulator suite passes and a separate review approves the rules.
-
-## Operational conclusion
-This branch is a limited no-Blaze pilot, not a complete live dispatch backend. Trip lifecycle, GPS, protected contact exchange, trusted fare calculation, notifications, and automated cleanup still require either carefully tested rules-only flows or a non-Cloud-Functions server host. Do not represent the service as ready for real rides.
+This is a limited pilot, not a complete live dispatch backend. It is isolated on this branch and is not deployed. No Firebase rules or Cloud Functions are deployed; no GitHub Pages or Hostinger deployment; no WordPress `/rides/` or MEP changes; Blaze remains disabled. Do not represent this as ready for real rides.
