@@ -19,12 +19,12 @@
 | Disputes | Customer/carrier/courier can open a shipment dispute if they are linked to that shipment. Admin can move it to review, resolve or reject it. Dispute history is append-only. |
 | Commission | Existing immutable commission ledger snapshots are created after completed delivery only when an explicit commission rate exists. No assumed rate is applied. |
 | Carrier settlement register | Admin can prepare a carrier settlement record from a delivered shipment's commission ledger provider-net amount, then record an external payment reference or void the prepared record. Settlement history is append-only. This is an accounting record only: the API does not transfer money, collect COD, or pay a courier. |
-| Admin review | Admin dashboard shows quote requests, disputes and manual carrier settlement records. |
+| Admin review | Admin dashboard shows quote requests, disputes, manual carrier settlement records and private carrier/courier document review. |
 | PWA | Arabic RTL shipping PWA for carrier and courier workflows; customer portal exposes quote acceptance, tracking/location view and dispute entry. Static shell only is cached; private API data and bearer tokens are not persisted by the service worker. |
 
 ## Database and verification scope
-- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `017`.
-- Migrations `016_shipping_disputes.sql` and `017_shipping_settlements.sql` add dispute and settlement history.
+- Ordered migration sequence currently includes `schema.sql` and migrations `002` through `018`.
+- Migrations `016_shipping_disputes.sql`, `017_shipping_settlements.sql` and `018_partner_document_verification.sql` add dispute, settlement and private partner verification records.
 - Integration tests cover role ownership, quote competition, consent-based location, dispute review/resolution, settlement preparation and external payment-reference recording.
 - CI must pass syntax checks, all migrations on a disposable PostgreSQL database, unit/contract tests, integration tests and migration-plan output before the branch is considered verified.
 - Passing CI does not mean a live database has been migrated or a real payment has been made.
@@ -47,9 +47,9 @@
 - Release signing secrets must remain outside the repository. AAB/Play Store work is deferred until explicitly requested.
 
 ## Next implementation order
-1. Finish and verify dispute + settlement CI on the shipping branch.
-2. Implement document verification and account recovery.
-3. Implement notification delivery and event-to-recipient routing.
+1. Verify private partner document upload/review/approval end-to-end on CI, then add expiry/re-verification.
+2. Implement OTP verification, account recovery and session/device management.
+3. Implement push notification delivery and event-to-recipient routing.
 4. Finalize approved financial policy, then build courier compensation/COD reconciliation without mixing it with Smart Transport.
 5. Complete native Android features and physical-device acceptance.
 6. Only after explicit approval: select hosting, provision isolated shipping API/database, validate endpoint URLs, merge, connect WordPress entry points and deploy.
