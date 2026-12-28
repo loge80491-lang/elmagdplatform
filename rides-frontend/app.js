@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
@@ -79,7 +79,22 @@ $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocati
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
  try{if(!pickup)throw new Error("حدد موقع الانطلاق أولًا.");destination=point($("destLat").value,$("destLng").value);if(!validPoint(destination))throw new Error("إحداثيات الوجهة غير صحيحة.");
- const result=await call("createTrip")({pickup,destination,requestId:requestId()});await loadTrip(result.data.tripId);}
+ const tripId=requestId();
+ const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","created"), locationRef=doc(db,"tripLocations",tripId);
+ await runTransaction(db,async tx=>{
+  const existing=await tx.get(tripRef);
+  if(existing.exists()){
+   const current=existing.data();
+   const samePoint=(a,b)=>a&&b&&Number(a.lat)===Number(b.lat)&&Number(a.lng)===Number(b.lng);
+   if(current.customerId!==user.uid||!samePoint(current.pickup,pickup)||!samePoint(current.destination,destination))
+    throw new Error("معرّف طلب الرحلة مستخدم لطلب مختلف.");
+   return;
+  }
+  tx.set(tripRef,{customerId:user.uid,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
+  tx.set(eventRef,{actorId:user.uid,from:null,to:"requested",at:serverTimestamp()});
+  tx.set(locationRef,{customerId:user.uid,captainId:null,createdAt:serverTimestamp()});
+ });
+ await loadTrip(tripId);}
  catch(e){alert(e.message||"تعذر طلب الرحلة.");}finally{setBusy(btn,false);}
 };
 async function loadTrip(id){const snap=await getDoc(doc(db,"trips",id));if(!snap.exists())return;activeTrip={id,...snap.data()};renderTrip();}
