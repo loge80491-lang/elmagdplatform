@@ -30,6 +30,8 @@ platform database.
 | POST | `/v1/shipments/:uuid/assign` | Atomically assign an available, approved courier as the owning carrier |
 | POST | `/v1/shipments/:uuid/state` | Courier state transition with append-only event and outbox record |
 | GET | `/v1/shipments/mine` | List the authenticated carrier's or courier's shipments |
+| GET | `/v1/admin/partners?status=pending` | List partner applications for an approved Shipping admin |
+| POST | `/v1/admin/partners/:uuid/review` | Approve, suspend, or deactivate a carrier/courier with an audit event |
 | GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |
 
 ## Security and lifecycle notes
@@ -38,7 +40,7 @@ platform database.
 - Session tokens are random opaque values; only an HMAC digest is stored in PostgreSQL.
 - Sessions expire after 14 days and are revocable.
 - Authentication endpoints use database-backed per-minute rate counters.
-- New partners are pending and cannot create or dispatch shipments until separately reviewed.
+- New partners are pending and cannot create or dispatch shipments until separately reviewed. Review decisions are append-only audited.
 - Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
 - Courier assignment locks the shipment and dispatch profile, checks capacity/availability, and commits the assignment, event, and outbox record together.
 - Courier status updates are limited to the assigned courier; database transition rules and append-only event history protect the lifecycle.
@@ -53,6 +55,8 @@ platform database.
 `npm run migrate` applies immutable, checksummed Shipping-only SQL migrations.
 `npm run test:schema`, `npm run test:privileges`, `npm run test:lifecycle`, and
 `npm run test:auth` exercise the dedicated disposable CI database.
+
+A one-time administrator can be bootstrapped with `npm run bootstrap:admin` using the four `SHIPPING_ADMIN_*` environment variables. It refuses to run against a database without 'shipping' in its name and refuses to create a second admin.
 
 The GitHub Actions workflow is the authoritative automated test record. This package is not
 production-ready until provider integrations, operational approval tooling, monitoring, backups,
