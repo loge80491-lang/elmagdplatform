@@ -19,9 +19,8 @@
 
 ## 3. Client compatibility status
 
-- The current captain UI still calls `subscribeCaptainTrips()`, which queries the `trips` collection directly and renders full trip documents.
-- Those reads are now denied by the tightened rules. This is an intentional fail-closed outcome, not a working dispatch experience.
-- The UI has not yet been migrated to read the per-captain minimal inbox.
+- The previous 16-query direct subscription to the `trips` collection has been removed from the captain UI. The UI now displays an explicit temporary-unavailable state and does not attempt to read full open trip documents.
+- The UI has not yet been migrated to read the per-captain minimal inbox; there is no working incoming-trip dispatch experience yet.
 - Captain offer submission was changed to avoid reading the full trip document: it reads only the captain profile and that captain's own offer, then atomically increments `offersRevision` and creates the offer. Firestore rules remain responsible for validating the trip state and the atomic offer/revision relationship with `get()` / `getAfter()`.
 - The existing customer offer comparison and atomic customer selection flow, including `agreedPrice`, must be preserved.
 
