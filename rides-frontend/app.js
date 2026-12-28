@@ -130,10 +130,9 @@ $("searchDestination").onclick=()=>searchLocation("destination");
 $("pickupAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("pickup");}});
 $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("destination");}});
 
-// Keep the selected auth action even in mobile WebViews that omit SubmitEvent.submitter.
-document.querySelectorAll('#authForm button[type="submit"]').forEach(button=>button.addEventListener("click",()=>{requestedAuthMode=button.value==="register"?"register":"login";}));
-$("authForm").addEventListener("submit",async e=>{
- e.preventDefault(); const mode=(e.submitter?.value||requestedAuthMode)==="register"?"register":"login"; const btn=e.submitter||document.querySelector(`#authForm button[value="${mode}"]`); setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
+// Run authentication directly from each button click. This avoids relying on WebView form submitter behavior.
+async function handleAuth(mode,btn){
+ if(!$("authForm").reportValidity())return;
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
@@ -159,7 +158,9 @@ $("authForm").addEventListener("submit",async e=>{
   const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
   msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
  }finally{registrationInProgress=false;setBusy(btn,false);requestedAuthMode="login";}
-});
+}
+document.querySelectorAll('#authForm button[type="submit"]').forEach(button=>button.addEventListener("click",e=>{e.preventDefault();handleAuth(button.value==="register"?"register":"login",button);}));
+$("authForm").addEventListener("submit",e=>{e.preventDefault();handleAuth("login",document.querySelector('#authForm button[value="login"]'));});
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
