@@ -263,7 +263,7 @@ function addAction(el,label,nextState){
  catch(e){btn.disabled=false;alert(e.message||"تعذر تحديث حالة الرحلة.");}};
  el.append(btn);
 }
-function beginTripGpsSharing(tripId){
+function beginTripGpsSharing(tripId,shareButton){
  if(!navigator.geolocation){msg("liveStatus","هذا الجهاز أو المتصفح لا يدعم تحديد الموقع.");return;}
  if(watchId!==null&&watchTripId===tripId){msg("liveStatus","مشاركة موقعك مفعّلة لهذه الرحلة.");return;}
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);
@@ -280,19 +280,27 @@ function beginTripGpsSharing(tripId){
     actorId:user.uid,lat,lng,accuracy,updatedAt:serverTimestamp()
    },{merge:true});
    msg("liveStatus","مشاركة موقعك المباشر مفعّلة للطرف الآخر في الرحلة.");
-  }catch(e){msg("liveStatus","تعذر إرسال الموقع: "+(e.message||"تحقق من الاتصال وصلاحية الرحلة."));}
-  finally{gpsWritePending=false;}
+  }catch(e){
+   msg("liveStatus","تعذر إرسال الموقع: "+(e.message||"تحقق من الاتصال وصلاحية الرحلة."));
+   if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);
+   watchId=null;watchTripId=null;
+   if(shareButton){shareButton.disabled=false;shareButton.textContent="إعادة محاولة مشاركة موقعي";}
+  }finally{gpsWritePending=false;}
  },err=>{
   const reason=err.code===1?"لم تسمح بإذن الموقع.":err.code===2?"تعذر تحديد موقع الجهاز.":"انتهت مهلة تحديد الموقع.";
   msg("liveStatus",reason+" يمكنك مراجعة إذن الموقع من إعدادات المتصفح.");
+  if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);
+  watchId=null;watchTripId=null;
+  if(shareButton){shareButton.disabled=false;shareButton.textContent="إعادة محاولة مشاركة موقعي";}
  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
+ if(watchId!==null&&watchTripId!==activeTrip.id){navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;}
  if(stopLocations)stopLocations();
  const el=$("locations");el.replaceChildren();
  const share=document.createElement("button");share.type="button";share.textContent=watchId!==null&&watchTripId===activeTrip.id?"مشاركة موقعي مفعّلة":"مشاركة موقعي المباشر";share.disabled=watchId!==null&&watchTripId===activeTrip.id;
- share.onclick=()=>{share.disabled=true;beginTripGpsSharing(activeTrip.id);share.textContent="مشاركة موقعي مفعّلة";};
+ share.onclick=()=>{share.disabled=true;beginTripGpsSharing(activeTrip.id,share);share.textContent="مشاركة موقعي مفعّلة";};
  const note=document.createElement("p");note.className="muted";note.textContent="لا يبدأ إرسال موقعك إلا بعد ضغط الزر والسماح للموقع من المتصفح. يراه العميل والكابتن المرتبطان بهذه الرحلة فقط، أثناء الرحلة النشطة.";
  el.append(share,note);
  stopLocations=onSnapshot(collection(db,"tripLocations",activeTrip.id,"positions"),snap=>{
