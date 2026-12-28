@@ -14,6 +14,11 @@ service cloud.firestore {
         && request.resource.data.phone.size() <= 15
         && request.resource.data.phoneUpdatedAt == request.time;
     }
+    function verifiedCaptain(uid) {
+      return signedIn()
+        && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified';
+    }
     function verifiedOnlineCaptain() {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
@@ -33,7 +38,8 @@ service cloud.firestore {
         && request.resource.data.requestId.size() >= 8 && request.resource.data.createdAt == request.time;
     }
     function validCaptainAccept(tripId) {
-      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/accept_$(request.auth.uid);
+      let eventId = 'accept_' + request.auth.uid;
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
       return signedIn() && verifiedOnlineCaptain() && resource.data.state == 'requested' && resource.data.captainId == null
         && request.resource.data.captainId == request.auth.uid && request.resource.data.state == 'accepted'
@@ -47,7 +53,8 @@ service cloud.firestore {
     function validCustomerOfferAccept(tripId) {
       let captainId = request.resource.data.captainId;
       let offerPath = /databases/$(database)/documents/trips/$(tripId)/offers/$(captainId);
-      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/offer_$(captainId)_accept;
+      let eventId = 'offer_' + captainId + '_accept';
+      let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
       return signedIn() && resource.data.customerId == request.auth.uid && resource.data.state == 'requested' && resource.data.captainId == null
         && request.resource.data.state == 'accepted'
