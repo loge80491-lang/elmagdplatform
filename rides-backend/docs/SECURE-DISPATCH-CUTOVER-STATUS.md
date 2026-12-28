@@ -1,59 +1,52 @@
-# Secure Dispatch Cutover Status
+# Secure Dispatch Cutover Status — Spark staging path
 
 **Last verified:** 2026-12-28  
 **Branch:** `experiment/firestore-direct-backend`  
-**Verified head:** `13f0beebaff2b09ee851cf58d206312bb52ad46d`  
+**Verified head:** `2616ba8b9d4bf99957268df50961611a10648787`  
 **PR:** [#10](https://github.com/loge80491-lang/elmagdplatform/pull/10) — Draft, open, unmerged.
 
-## Current implementation status
+## Current implementation
 
-The experimental branch now contains the trusted dispatch implementation and the captain inbox client cutover. This supersedes earlier design-only statements in the historical audit/specification documents.
+The experimental branch contains a secure, minimal per-captain dispatch inbox and a short-lived local Staging dispatcher for the Firebase Spark test plan.
 
-- A Firestore create trigger builds a per-captain minimal inbox item from authoritative trip/captain/location records.
-- Eligibility is checked server-side: approved, online, unblocked, fresh captain location, requested/unassigned trip, and pickup within 15 km.
-- Inbox payloads are allowlisted; they contain trip ID, captain UID, pickup coordinates, request/expiry timestamps, and optional vehicle type. They do not include destination or customer contact details.
-- Inbox reads are owner-only; client create/update/delete of inbox entries are denied.
-- A trip update trigger revokes inbox entries when the trip is assigned or closed.
-- The captain client subscribes to its own inbox rather than querying full open-trip documents.
-- Offer creation requires the captain's matching, unexpired inbox entry and rechecks current captain/trip/location eligibility.
-- The customer remains the only party that can select an offer and assign the trip. Selection fixes the offered price and closes competing pending offers.
+- The captain frontend listens only to `captainDispatchInbox/{captainUid}/items`.
+- The inbox payload allowlist contains trip ID, captain UID, pickup point, request/expiry timestamps, and optional vehicle type/distance. It excludes destination, customer phone, customer identity, private notes, and payment data.
+- Firestore rules allow each captain to read only their own inbox and deny client writes to inbox records.
+- Firestore rules deny non-member captains access to the full requested trip document and deny broad open-trip queries.
+- The local worker uses Firebase Admin SDK with local Application Default Credentials. It explicitly validates the Staging project ID and refuses the known production project.
+- The worker applies approved/online/unblocked status, fresh location, active service-zone, 15 km radius, request freshness, and a maximum of 20 invitees.
+- Inbox entries expire after 60 seconds and are revoked when no longer available.
+- Offer submission rechecks current eligibility. The customer selects the winning offer; competing pending offers are closed atomically.
+- Cloud Functions source may exist in the repository, but Cloud Functions are **not** deployed or usable on Firebase Spark. The agreed Spark test path is the local worker only.
 
-## Automated verification
+## Automated verification on current head
 
-For verified head `85fc6a03ea8beb3f13c9b60def61b8335ca44f0c`, the following GitHub Actions runs completed successfully on 2026-12-28:
+The following Actions runs for `2616ba8b9d4bf99957268df50961611a10648787` completed successfully on 2026-12-28:
 
-- `Elmagd Rides CI` — run `52287043397`.
-- `Elmagd Platform R90 preflight` — run `52287043357`.
-- `Rides backend checks` — run `52287043395`.
+- `Rides backend checks` — run `52306991225`; build/unit tests and Firestore Emulator security/integration tests passed.
+- `Elmagd Platform R90 preflight` — run `52306991209`; release preflight passed.
+- `Elmagd Rides CI` — run `52306991207`; verification passed, including Firestore rules/callable integration and frontend/admin syntax/config checks.
 
-The Rides backend job completed its TypeScript build, unit tests, Firestore Rules tests, and Functions integration tests. The integration log confirms the dispatch-trigger test passed, including the eligible-within-15-km and outside-radius negative cases. The reported emulator suite result is 21/21 passed, 0 failed.
+These are automated CI/Emulator results. They do not establish live Firebase access, local worker execution, push notification delivery, or a successful two-device ride.
 
-This is emulator/CI evidence only. It does not prove physical GPS behavior, device notification delivery, or production runtime behavior.
+## Remaining gates
 
-## Remaining verification and release gates
+1. Run the short-lived local worker against the separate Spark project from an authorized local environment.
+2. Perform the complete two-device Staging test, including offer selection, trip states, movement beyond 15 km, stale GPS, offline/blocked captains, and expiry/revocation.
+3. Recheck the pre-selection data boundary on the actual devices and inspect network responses.
+4. Review GPS spoofing/rate limits and operational controls before any real service.
+5. Keep the worker stopped outside the test session.
 
-1. **Two-device field test:** customer and captain devices, including request creation, inbox arrival, offer submission, customer selection, trip lifecycle, and completion.
-2. **Movement and permission tests:** captain moves outside 15 km, location permission is denied/disabled, location becomes stale, captain goes offline or is blocked, and the inbox item is revoked/cleared.
-3. **Security review:** client-reported GPS is not cryptographically trustworthy; assess spoofing/rate limits and ensure no sensitive trip data is exposed before customer selection.
-4. **TTL cleanup:** no Firestore TTL policy is configured in `firebase.json`; decide whether TTL is needed for cleanup and configure it separately. TTL is cleanup only, never the authorization control. Inbox expiry and revocation checks must continue to enforce access.
-5. **Billing/deployment decision:** Cloud Functions deployment requires a supported billing plan. No Blaze activation, paid resource, Firebase rules/functions deployment, or production rollout is authorized.
-6. **Release approval:** keep PR #10 Draft and unmerged until field tests, security review, cost decision, and explicit release approval are complete.
+## Billing and deployment boundary
 
-## Production boundary
+- Firebase Spark remains the selected test tier.
+- Do not deploy Cloud Functions, activate Blaze, create paid resources, or change production Firebase settings without explicit approval.
+- No rules/indexes/functions deployment has been performed.
+- No production merge or rollout is authorized.
 
-- No Firebase rules or functions have been deployed by this work.
-- No Firebase Blaze upgrade or paid provisioning has been performed.
-- No production branch merge, WordPress page change, or MEP change has been made.
-- The dispatcher has passed emulator integration tests, but remains unapproved for production until the field tests and release gates above pass.
+## Other project boundaries
 
-
-## GPS expiry read hardening — 2026-12-28
-
-- The trip-position read rule now requires the stored `expiresAt` to be a timestamp strictly later than `request.time`, in addition to active-trip membership. An expired position is therefore denied at read time even if asynchronous Firestore TTL cleanup has not removed it.
-- The Firestore Rules emulator test now seeds an expired position and asserts that both trip participants are denied when reading it, while valid unexpired positions remain readable.
-- Commits: rules `ad62243bf1cb8d2c427ed32baae187f008e75955`; regression test `a1a4f3291d06ba2d1f29a4fd2ee6a35adbcf583b`.
-- **CI verified:** all checks completed successfully for head `13f0beebaff2b09ee851cf58d206312bb52ad46d` on 2026-12-28:
-  - `Rides backend checks` run `52288413467` — build, unit tests, Firestore Rules and emulator integration job passed.
-  - `Elmagd Rides CI` run `52288413451` — verification job passed, including Firestore rules/callable integration tests and frontend/admin syntax checks.
-  - `Elmagd Platform R90 preflight` run `52288413515` — release preflight passed, including disposable PostgreSQL integration and API container build.
-- The GPS expiry read-hardening is therefore CI-verified. This does not replace the two-device field test or prove production GPS/runtime behavior. No TTL policy or live Firebase setting was changed.
+- PR #10 remains Draft and unmerged.
+- PR #11 remains separate; its preview-only branch is not yet integrated with this Direct Firestore ride flow.
+- No WordPress `/rides/` page, production site, or MEP files/pages/plugins have been touched.
+- Hosting/API provider selection remains deferred until the final pre-launch step.
