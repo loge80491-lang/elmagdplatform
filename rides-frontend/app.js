@@ -201,18 +201,10 @@ function renderTrip(){
 
 async function showTripContacts(el,t){
  const section=document.createElement("section");section.className="trip-contacts";
- const heading=document.createElement("h3");heading.textContent="التواصل مع الطرف الآخر";section.append(heading);el.append(section);
- try{
-  const result=await call("getTripContacts")({tripId:t.id});
-  const other=profile?.role==="customer"?result.data.captain:result.data.customer;
-  const label=profile?.role==="customer"?"الكابتن":"العميل";
-  const name=document.createElement("p");name.textContent=label+": "+(other.name||"غير مسجل");section.append(name);
-  if(other.phone){
-   const phone=document.createElement("a");phone.href="tel:+"+other.phone;phone.textContent="اتصال هاتفي";phone.className="contact-link";section.append(phone);
-   const link=document.createElement("a");link.href="https://wa.me/"+other.phone;link.target="_blank";link.rel="noopener noreferrer";link.textContent="محادثة واتساب";link.className="contact-link";section.append(link);
-  }else{const note=document.createElement("p");note.className="muted";note.textContent="لا يوجد رقم هاتف مسجل للطرف الآخر.";section.append(note);}
-  const chatNote=document.createElement("p");chatNote.className="muted";chatNote.textContent="استخدم الدردشة الداخلية للرسائل. قد تُطبق تكلفة شركة الاتصالات على الاتصال الهاتفي.";section.append(chatNote);
- }catch(e){const note=document.createElement("p");note.className="muted";note.textContent="تعذر تحميل بيانات التواصل: "+(e.message||"");section.append(note);}
+ const heading=document.createElement("h3");heading.textContent="التواصل مع الطرف الآخر";section.append(heading);
+ const note=document.createElement("p");note.className="muted";
+ note.textContent="مشاركة أرقام الهاتف والاتصال المباشر متوقفة في النسخة التجريبية دون خادم. استخدم الدردشة الداخلية داخل التطبيق.";
+ section.append(note);el.append(section);
 }
 
 function renderTripChat(el,t){
@@ -250,28 +242,24 @@ function renderTripChat(el,t){
  });
 }
 
-function addAction(el,label,nextState){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{b.disabled=true;try{const result=await call("advanceTrip")({tripId:activeTrip.id,nextState,requestId:requestId()});activeTrip.state=result.data.state;await loadTrip(activeTrip.id);}catch(e){alert(e.message||"تعذر تحديث حالة الرحلة.");b.disabled=false;}};el.append(b);}
+function addAction(el,label,nextState){
+ const note=document.createElement("p");note.className="muted";
+ note.textContent="تحديث حالة الرحلة («"+label+"») غير متاح في تجربة Spark المباشرة حتى استكمال انتقالات الحالة الآمنة. لا تعتبر الرحلة مكتملة أو ملغاة من هذه الشاشة.";
+ el.append(note);
+}
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
- if(watchId!==null&&watchTripId!==activeTrip.id){navigator.geolocation?.clearWatch(watchId);watchId=null;watchTripId=null;}
  if(stopLocations)stopLocations();
  stopLocations=onSnapshot(doc(db,"tripLocations",activeTrip.id),snap=>{
-  const d=snap.exists()?snap.data():null;if(!d){msg("liveStatus","بانتظار أول تحديث للموقع.");return;}
-  msg("liveStatus","تحديث مباشر لموقعي الطرفين عند توفر الإشارة.");
+  const d=snap.exists()?snap.data():null;
+  if(!d){msg("liveStatus","مشاركة الموقع المباشر متوقفة في النسخة التجريبية دون Cloud Functions.");return;}
+  msg("liveStatus","بيانات الموقع السابقة متاحة للطرفين؛ تحديث GPS المباشر غير مفعّل في هذه النسخة.");
   const el=$("locations");el.replaceChildren();
-  if(liveMap&&liveMapTripId!==activeTrip.id){liveMap.remove();liveMap=null;liveMarkers={};}if(!liveMap){liveMap=L.map("liveMap").setView([d.captain?.lat??d.customer?.lat??30.0444,d.captain?.lng??d.customer?.lng??31.2357],14);liveMapTripId=activeTrip.id;L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(liveMap);}
-  for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){const pos=[d[key].lat,d[key].lng];if(!liveMarkers[key])liveMarkers[key]=L.marker(pos).addTo(liveMap).bindPopup(label);else liveMarkers[key].setLatLng(pos);const row=document.createElement("div");row.className="location";const a=document.createElement("a");a.href=mapLink(d[key]);a.target="_blank";a.rel="noopener";a.textContent=label+" — فتح على الخريطة";row.append(a);el.append(row);}
-  const pts=["captain","customer"].map(k=>d[k]).filter(v=>v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)).map(v=>[v.lat,v.lng]);if(pts.length>1)liveMap.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length===1)liveMap.setView(pts[0],15);
+  for(const [key,label] of [["captain","موقع الكابتن"],["customer","موقع العميل"]])if(d[key]?.lat!=null){
+   const row=document.createElement("p");row.className="muted";row.textContent=label+" — آخر موقع مسجل";
+   const link=document.createElement("a");link.href="https://www.openstreetmap.org/?mlat="+encodeURIComponent(d[key].lat)+"&mlon="+encodeURIComponent(d[key].lng)+"#map=16/"+encodeURIComponent(d[key].lat)+"/"+encodeURIComponent(d[key].lng);link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح الخريطة";row.append(" ",link);el.append(row);
+  }
  });
- if(watchId===null&&navigator.geolocation){
-  const trackingTripId=activeTrip.id;watchTripId=trackingTripId;
-  watchId=navigator.geolocation.watchPosition(async pos=>{
-   if(activeTrip?.id!==trackingTripId||!["accepted","arrived","started"].includes(activeTrip?.state))return;
-   if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
-   const location=point(pos.coords.latitude,pos.coords.longitude);
-   try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:trackingTripId,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
-  },e=>{if(watchTripId===trackingTripId){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;}msg("liveStatus","تعذر الحصول على الموقع: "+e.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
- }
 }
 function subscribeCustomerOffers(t){
  if(stopOffers)stopOffers();
