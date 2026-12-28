@@ -9,6 +9,7 @@ export type DispatchableTripInput = Readonly<{
   nowMs: number;
   ttlMs: number;
   vehicleType?: string;
+  distanceKm?: number;
 }>;
 
 export type CaptainDispatchInboxPayload = Readonly<{
@@ -59,6 +60,7 @@ export function buildMinimalDispatchPayload(
     requestedAtMs: number;
     expiresAtMs: number;
     vehicleType?: string;
+    distanceKm?: number;
   } = {
     tripId: trip.tripId.trim(),
     captainUid: captainUid.trim(),
@@ -85,7 +87,7 @@ export function isValidCaptainDispatchInboxPayload(
       || !Number.isFinite(nowMs)) return false;
   const item = value as Record<string, unknown>;
   const allowedKeys = new Set([
-    "tripId", "captainUid", "pickup", "requestedAtMs", "expiresAtMs", "vehicleType"
+    "tripId", "captainUid", "pickup", "requestedAtMs", "expiresAtMs", "vehicleType", "distanceKm"
   ]);
   if (Object.keys(item).some(key => !allowedKeys.has(key))) return false;
   if (!isNonEmptyString(item.tripId) || item.captainUid !== expectedCaptainUid
@@ -106,6 +108,7 @@ export function isValidCaptainDispatchInboxPayload(
       || expiresAtMs <= nowMs
       || expiresAtMs - nowMs > MAX_TTL_MS
       || expiresAtMs <= requestedAtMs) return false;
+  if (item.distanceKm !== undefined && (!Number.isFinite(item.distanceKm) || (item.distanceKm as number) < 0 || (item.distanceKm as number) > 15.001)) return false;
   if (item.vehicleType !== undefined
       && (typeof item.vehicleType !== "string"
         || item.vehicleType.length > 40
