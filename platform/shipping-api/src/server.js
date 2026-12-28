@@ -171,6 +171,111 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{operator,session});
     }
 
+    if (req.method==='POST' && url.pathname==='/v1/shipments') {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      if (operator.role!=='carrier') return json(res,403,{error:'carrier_only'});
+      if (operator.status!=='approved') return json(res,403,{error:'partner_verification_required'});
+      const key=String(req.headers['idempotency-key'] || '');
+      if (!/^[A-Za-z0-9._:-]{16,128}$/.test(key)) return json(res,400,{error:'idempotency_key_required'});
+      const body=await readBody(req);
+      const objectFields=['sender','recipient','pickup','destination'];
+      if (objectFields.some(field=>!body[field] || typeof body[field]!=='object' || Array.isArray(body[field])) ||
+          typeof body.customerSubject!=='string' || !body.customerSubject.trim() ||
+          typeof body.customerIssuer!=='string' || !body.customerIssuer.trim() ||
+          typeof body.packageDescription!=='string' || body.packageDescription.trim().length<3 ||
+          body.packageDescription.length>1000) {
+        return json(res,400,{error:'invalid_shipment_payload'});
+      }
+      const cod=body.codAmount===undefined?0:Number(body.codAmount);
+      const fee=body.deliveryFee===undefined?null:Number(body.deliveryFee);
+      if (!Number.isFinite(cod) || cod<0 || (fee!==null && (!Number.isFinite(fee)||fee<0))) {
+        return json(res,400,{error:'invalid_amount'});
+      }
+      const requestHash=crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`
+          INSERT INTO shipping.idempotency_records(scope,idempotency_key,request_hash)
+          VALUES($1,$2,$3) ON CONFLICT(scope,idempotency_key) DO NOTHING
+        `,[`shipment-create:${operator.id}`,key,requestHash]);
+        const idem=(await client.query(
+          'SELECT request_hash,response_body FROM shipping.idempotency_records WHERE scope=$1 AND idempotency_key=$2 FOR UPDATE',
+          [`shipment-create:${operator.id}`,key]
+        )).rows[0];
+        if (idem.request_hash!==requestHash) {
+          await client.query('ROLLBACK');
+          return json(res,409,{error:'idempotency_key_reused_with_different_payload'});
+        }
+        if (idem.response_body) {
+          await client.query('COMMIT');
+          return json(res,200,{...idem.response_body,replayed:true});
+        }
+        const trackingCode=`MG${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
+        const created=(await client.query(`
+          INSERT INTO shipping.shipments(
+            tracking_code,carrier_id,customer_subject,customer_issuer,sender,recipient,pickup,destination,
+            package_description,delivery_fee,cod_amount
+          ) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11)
+          RETURNING id,tracking_code,state,created_at
+        `,[trackingCode,operator.id,body.customerSubject.trim(),body.customerIssuer.trim(),
+          JSON.stringify(body.sender),JSON.stringify(body.recipient),JSON.stringify(body.pickup),
+          JSON.stringify(body.destination),body.packageDescription.trim(),fee,cod])).rows[0];
+        await client.query(
+          "INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,to_state,payload) VALUES($1,$2,'shipment.created','created',$3::jsonb)",
+          [created.id,operator.id,JSON.stringify({source:'shipping-api'})]
+        );
+        await client.query(
+          "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.shipment.created',$1::jsonb)",
+          [JSON.stringify({shipmentId:created.id,trackingCode:created.tracking_code,carrierId:operator.id})]
+        );
+        const responseBody={shipment:created};
+        await client.query(
+          'UPDATE shipping.idempotency_records SET response_body=$1::jsonb WHERE scope=$2 AND idempotency_key=$3',
+          [JSON.stringify(responseBody),`shipment-create:${operator.id}`,key]
+        );
+        await client.query('COMMIT');
+        return json(res,201,responseBody);
+      } catch (error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
+    if (req.method==='GET' && url.pathname==='/v1/shipments/mine') {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      const limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit')||25)));
+      const cursor=url.searchParams.get('before');
+      const column=operator.role==='carrier'?'carrier_id':'courier_id';
+      const result=await pool.query(
+        `SELECT id,tracking_code,state,package_description,delivery_fee,cod_amount,created_at,updated_at
+         FROM shipping.shipments WHERE ${column}=$1 AND ($2::timestamptz IS NULL OR created_at<$2)
+         ORDER BY created_at DESC LIMIT $3`,
+        [operator.id,cursor,limit]
+      );
+      return json(res,200,{shipments:result.rows});
+    }
+
+    const shipmentMatch=/^\\/v1\\/shipments\\/([0-9a-f-]{36})$/.exec(url.pathname);
+    if (req.method==='GET' && shipmentMatch) {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      const result=await pool.query(`
+        SELECT s.id,s.tracking_code,s.state,s.sender,s.recipient,s.pickup,s.destination,
+          s.package_description,s.delivery_fee,s.cod_amount,s.created_at,s.updated_at
+        FROM shipping.shipments s
+        WHERE s.id=$1 AND (s.carrier_id=$2 OR s.courier_id=$2)
+      `,[shipmentMatch[1],operator.id]);
+      if (!result.rowCount) return json(res,404,{error:'not_found'});
+      const events=await pool.query(
+        'SELECT event_type,from_state,to_state,payload,created_at FROM shipping.shipment_events WHERE shipment_id=$1 ORDER BY created_at,id',
+        [shipmentMatch[1]]
+      );
+      return json(res,200,{shipment:result.rows[0],events:events.rows});
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/auth/me') {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
