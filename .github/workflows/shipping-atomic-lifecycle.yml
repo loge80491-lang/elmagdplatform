@@ -49,7 +49,7 @@ jobs:
         run: npm run migrate
       - name: Unit and PostgreSQL integration tests
         working-directory: platform/backend
-        run: node --test tests/*.test.js
+        run: node --test --test-concurrency=1 tests/*.test.js
       - name: Migration plan
         working-directory: platform/backend
         run: npm run migrate:plan
