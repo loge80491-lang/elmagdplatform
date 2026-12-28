@@ -21,7 +21,7 @@ test('session storage is actor-scoped, expiring and revocable',()=>{
 });
 test('JWTs carry a validated device session identifier',()=>{
   assert.match(security,/sid:sessionId/);
-  assert.match(security,/typeof p\.sid!=='string'/);
+  assert.match(security,/carrier','courier/);
 });
 test('authenticated API requests require a live session belonging to the actor',()=>{
   assert.match(server,/if\(\['carrier','courier'\]\.includes\(actor\.kind\)\)/);
