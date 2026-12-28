@@ -24,6 +24,9 @@ async function issueChallenge({ pool, actorId = null, purpose, channel, destinat
   const client = await pool.connect(); let challengeId;
   try {
     await client.query('BEGIN');
+    // Serialize issuance for the same destination/purpose/channel so concurrent
+    // requests cannot leave multiple valid challenges behind.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [`${purpose}:${channel}`, destinationHash]);
     await client.query("UPDATE auth_verification_challenges SET invalidated_at=now() WHERE purpose=$1 AND channel=$2 AND destination_hash=$3 AND consumed_at IS NULL AND invalidated_at IS NULL", [purpose, channel, destinationHash]);
     const inserted = await client.query("INSERT INTO auth_verification_challenges (actor_id,purpose,channel,destination_hash,code_hash,expires_at,max_attempts,delivery_status) VALUES($1,$2,$3,$4,$5,now()+($6 * interval '1 second'),5,'pending') RETURNING id", [actorId, purpose, channel, destinationHash, codeHash, ttlSeconds]);
     challengeId = inserted.rows[0].id;
@@ -31,7 +34,8 @@ async function issueChallenge({ pool, actorId = null, purpose, channel, destinat
   } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
   try {
     await delivery.send({ channel, destination: destination.trim(), code, purpose });
-    await pool.query("UPDATE auth_verification_challenges SET delivery_status='sent' WHERE id=$1 AND consumed_at IS NULL AND invalidated_at IS NULL", [challengeId]);
+    const marked = await pool.query("UPDATE auth_verification_challenges SET delivery_status='sent' WHERE id=$1 AND consumed_at IS NULL AND invalidated_at IS NULL RETURNING id", [challengeId]);
+    if (!marked.rowCount) throw new Error('challenge_not_active_after_delivery');
     return { challenge_id: challengeId, expires_in_seconds: ttlSeconds };
   } catch {
     await pool.query("UPDATE auth_verification_challenges SET delivery_status='failed', invalidated_at=now() WHERE id=$1 AND consumed_at IS NULL", [challengeId]);
