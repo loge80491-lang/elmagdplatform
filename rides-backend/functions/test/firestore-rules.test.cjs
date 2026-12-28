@@ -308,12 +308,14 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
  await assertSucceeds(runTransaction(customerDb,async tx=>{
   await tx.get(tripRef); await tx.get(customerOffer);
-  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
+  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId,offersStatus:"closed"});
   tx.update(customerOffer,{status:"accepted",respondedAt:serverTimestamp()});
   tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_"+captainId+"_accept"),{actorId:customerId,captainId,price:155,from:"requested",to:"accepted",at:serverTimestamp()});
   tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
  assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
+ assert.equal((await getDoc(tripRef)).data().offersStatus,"closed");
+ assert.equal((await getDoc(doc(customerDb,"trips",tripId,"offers",captainId))).data().status,"accepted");
  const intruder=env.authenticatedContext("offer-intruder").firestore();
  await assertFails(updateDoc(doc(intruder,"trips",tripId),{captainId:"offer-intruder",state:"accepted",acceptedAt:serverTimestamp()}));
 });
