@@ -105,6 +105,12 @@ test('carrier assignment and status changes roll back when audit-event insertion
 
   const carrier = await applyPartner('carrier', 'Carrier');
   const courier = await applyPartner('courier', 'Courier');
+  const setDispatch = async (available, zones, max = 2) => request(
+    '/v1/courier/dispatch-profile', 'PATCH', courier.session.token,
+    { available, service_zones: zones, max_active_shipments: max }
+  );
+  assert.equal((await setDispatch(false, ['test'])).status, 200);
+
   const commissionRate = await request('/v1/admin/commission-settings', 'POST', admin.token, {
     service_code: 'carrier_delivery', rate_percent: 10
   });
@@ -169,6 +175,19 @@ test('carrier assignment and status changes roll back when audit-event insertion
   assert.equal(carrierCannotAdvanceCourierWork.status, 400);
   assert.equal((await carrierCannotAdvanceCourierWork.json()).error, 'invalid_state_for_role');
 
+  const unavailableAssign = await request('/v1/carrier/shipments/assign', 'POST',
+    carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
+  assert.equal(unavailableAssign.status, 409);
+  assert.equal((await unavailableAssign.json()).error, 'courier_not_eligible');
+  assert.equal((await setDispatch(true, ['test pickup'])).status, 200);
+  const outOfZoneAssign = await request('/v1/carrier/shipments/assign', 'POST',
+    carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
+  assert.equal(outOfZoneAssign.status, 409);
+  assert.equal((await setDispatch(true, ['test'], 2)).status, 200);
+  const eligible = await request('/v1/carrier/couriers/eligible?pickup_zone=Test%20Pickup&destination_zone=Test%20Destination',
+    'GET', carrier.session.token);
+  assert.equal(eligible.status, 200);
+  assert.equal((await eligible.json()).couriers.some(x => x.id === courier.actor.id), true);
   const assigned = await request('/v1/carrier/shipments/assign', 'POST',
     carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
   assert.equal(assigned.status, 200);
