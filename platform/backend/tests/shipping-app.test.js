@@ -1,0 +1,27 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'..');
+const server=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
+const html=fs.readFileSync(path.join(root,'public/shipping-app/index.html'),'utf8');
+const app=fs.readFileSync(path.join(root,'public/shipping-app/app.js'),'utf8');
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'public/shipping-app/manifest.webmanifest'),'utf8'));
+const worker=fs.readFileSync(path.join(root,'public/shipping-app/sw.js'),'utf8');
+
+test('dedicated shipping app assets are served through the explicit static allowlist',()=>{
+  for(const route of ['/shipping-app/','/shipping-app/app.js','/shipping-app/app.css','/shipping-app/manifest.webmanifest','/shipping-app/sw.js','/shipping-app/icon.svg'])assert.ok(server.includes(route),`missing static route ${route}`);
+});
+test('shipping PWA manifest is Arabic RTL and scoped to the shipping app',()=>{
+  assert.equal(manifest.lang,'ar');assert.equal(manifest.dir,'rtl');assert.equal(manifest.display,'standalone');assert.equal(manifest.scope,'/shipping-app/');assert.equal(manifest.start_url,'/shipping-app/');
+  assert.match(html,/lang="ar" dir="rtl"/);assert.match(html,/rel="manifest"/);
+});
+test('shipping app supports carrier and courier workflows only',()=>{
+  assert.match(app,/\['carrier','courier'\]/);assert.match(app,/\/v1\/carrier\/shipments/);assert.match(app,/\/v1\/courier\/shipments\/mine/);assert.match(app,/\/v1\/carrier\/shipments\/assign/);assert.match(app,/Idempotency-Key/);
+});
+test('shipping app keeps bearer token in memory and does not persist private API data offline',()=>{
+  assert.doesNotMatch(app,/localStorage|sessionStorage/);
+  assert.match(worker,/url\.pathname\.startsWith\('\/v1\/'\)/);
+  assert.match(worker,/if\(request\.method!=='GET'/);
+});
