@@ -2,3 +2,5 @@
 test('tracking page is served from explicit static allowlist',()=>{assert.match(src,/\/track':'track\.html'/);});
 test('tracking page calls public tracking endpoint and renders timestamps',()=>{assert.match(ui,/v1\/track/);assert.match(ui,/updated_at/);assert.match(ui,/delivered_at/);});
 test('tracking response does not request private address or contact fields',()=>{const i=src.indexOf("if(method==='GET' && track)");const block=src.slice(i,i+500);assert.match(block,/SELECT tracking_code,state,created_at,updated_at,delivered_at/);assert.doesNotMatch(block,/sender|recipient|pickup|destination/);assert.match(html,/تتبع شحنتك/);});
+
+test('tracking codes use a 128-bit random token to resist enumeration',()=>{assert.match(src,/randomBytes\(16\)/);});
