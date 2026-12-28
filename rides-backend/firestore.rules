@@ -37,8 +37,8 @@ service cloud.firestore {
           || (trip.captainId == uid && verifiedCaptain(uid) && !captainBlocked(uid)));
     }
     function validTripPosition() {
-      return request.resource.data.keys().hasAll(['actorId','lat','lng','accuracy','updatedAt'])
-        && request.resource.data.keys().hasOnly(['actorId','lat','lng','accuracy','updatedAt'])
+      return request.resource.data.keys().hasAll(['actorId','lat','lng','accuracy','updatedAt','expiresAt'])
+        && request.resource.data.keys().hasOnly(['actorId','lat','lng','accuracy','updatedAt','expiresAt'])
         && request.resource.data.actorId == request.auth.uid
         && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
         && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
