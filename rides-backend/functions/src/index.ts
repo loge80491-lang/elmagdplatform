@@ -236,8 +236,8 @@ export const setCaptainAvailability = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
-    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified")
-      throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
+    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified"||snap.data()?.blocked===true)
+      throw new HttpsError("permission-denied","اعتماد الكابتن وعدم إيقاف الحساب مطلوبان قبل تفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
   });
   return {availability};
@@ -280,12 +280,12 @@ export const respondToOffer = onCall(async r => {
   const eventRef=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locationRef=db.collection("tripLocations").doc(tripId);
   await db.runTransaction(async tx=>{
-    const [trip,offer,event,captain,allOffers]=await Promise.all([
+    const [trip,offer,event,captain,allOffers,customer]=await Promise.all([
       tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId)),
-      tx.get(tripRef.collection("offers"))
+      tx.get(tripRef.collection("offers")),tx.get(db.collection("users").doc(customerId))
     ]);
-    if(!trip.exists||trip.data()?.customerId!==customerId)
-      throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة فقط");
+    if(!trip.exists||trip.data()?.customerId!==customerId||!customer.exists||customer.data()?.blocked===true)
+      throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة غير الموقوف فقط");
     if(!offer.exists||offer.data()?.status!=="pending")
       throw new HttpsError("failed-precondition","العرض لم يعد متاحًا");
     if(event.exists) throw new HttpsError("already-exists","تم استخدام requestId من قبل");
@@ -297,8 +297,9 @@ export const respondToOffer = onCall(async r => {
       tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
       return;
     }
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
-      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified"
+      ||captain.data()?.blocked===true||captain.data()?.availability!=="online")
+      throw new HttpsError("failed-precondition","الكابتن لم يعد معتمدًا ومتاحًا لاستقبال الرحلات");
     const price=offer.data()!.price;
     tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
