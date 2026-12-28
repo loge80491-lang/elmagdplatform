@@ -69,7 +69,7 @@ export function buildCaptainDispatchPlan(
         ...trip,
         nowMs,
         ttlMs,
-      }, item.uid);
+      }, item.uid, item.candidate.status.locationUpdatedAtMs);
       entries.push(Object.freeze({...payload,distanceKm:Math.round(item.distanceKm*1000)/1000}));
     } catch {
       // Malformed trip metadata or TTL must never produce an inbox entry.
