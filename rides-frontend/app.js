@@ -86,7 +86,12 @@ function startCaptainLocationUpdates(){
    const next=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(next))return;
    const movedKm=validPoint(captainLocation)?distanceKm(captainLocation,next):Infinity;
    captainLocation=next;lastCaptainLocationAt=Date.now();
-   try{await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...next,updatedAt:serverTimestamp()});captainLocationUpdatedAt=Date.now();if(movedKm>0.25)subscribeCaptainTrips();}
+   try{
+     await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...next,updatedAt:serverTimestamp()});
+     const saved=await getDoc(doc(db,"captainLocations",user.uid));
+     captainLocationUpdatedAt=saved.data()?.updatedAt?.toMillis?.()??0;
+     subscribeCaptainTrips();
+    }
    catch(e){console.warn("Captain location refresh failed:",e.code||e.message);}
   },()=>{}, {enableHighAccuracy:false,maximumAge:30000,timeout:15000});
  },60000);
@@ -176,7 +181,10 @@ $("authForm").addEventListener("submit",async e=>{
  }finally{setBusy(btn,false);}
 });
 $("signOut").onclick=()=>signOut(auth);
-$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{if(next==="online"){if(!navigator.geolocation)throw new Error("يلزم السماح بتحديد موقعك لعرض الرحلات القريبة.");const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));captainLocation=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(captainLocation))throw new Error("تعذر قراءة موقع صالح.");await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...captainLocation,updatedAt:serverTimestamp()});captainLocationUpdatedAt=Date.now();lastCaptainLocationAt=Date.now();}await updateDoc(doc(db,"captains",user.uid),{availability:next,updatedAt:serverTimestamp()});profile.availability=next;msg("captainStatus",next==="online"?"متصل — استقبال طلبات الاختبار يعتمد على تشغيل موزّع Staging المحلي.":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online"){startCaptainLocationUpdates();subscribeCaptainTrips();}else{stopCaptainLocationUpdates();if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
+$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{if(next==="online"){if(!navigator.geolocation)throw new Error("يلزم السماح بتحديد موقعك لعرض الرحلات القريبة.");const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:60000}));captainLocation=point(pos.coords.latitude,pos.coords.longitude);if(!validPoint(captainLocation))throw new Error("تعذر قراءة موقع صالح.");await setDoc(doc(db,"captainLocations",user.uid),{captainId:user.uid,...captainLocation,updatedAt:serverTimestamp()});
+ const saved=await getDoc(doc(db,"captainLocations",user.uid));
+ captainLocationUpdatedAt=saved.data()?.updatedAt?.toMillis?.()??0;
+ lastCaptainLocationAt=captainLocationUpdatedAt;}await updateDoc(doc(db,"captains",user.uid),{availability:next,updatedAt:serverTimestamp()});profile.availability=next;msg("captainStatus",next==="online"?"متصل — استقبال طلبات الاختبار يعتمد على تشغيل موزّع Staging المحلي.":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online"){startCaptainLocationUpdates();subscribeCaptainTrips();}else{stopCaptainLocationUpdates();if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
@@ -405,7 +413,10 @@ function subscribeCaptainTrips(){
  if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
  const el=$("availableTrips");if(!el)return;
  el.textContent="جاري انتظار الطلبات الآمنة…";
- const inbox=query(collection(db,"captainDispatchInbox",user.uid,"items"),where("expiresAtMs",">",Date.now()));
+ if(!Number.isFinite(captainLocationUpdatedAt)||captainLocationUpdatedAt<=0){el.textContent="يتم تحديث موقع الكابتن قبل تحميل الطلبات.";return;}
+ const inbox=query(collection(db,"captainDispatchInbox",user.uid,"items"),
+  where("captainLocationUpdatedAt","==",Timestamp.fromMillis(captainLocationUpdatedAt)),
+  where("expiresAtMs",">",Date.now()));
  stopAvailableTrips=onSnapshot(inbox,snapshot=>{
   el.replaceChildren();
   const now=Date.now(),items=snapshot.docs.map(d=>({id:d.id,data:d.data()}))
