@@ -8,6 +8,7 @@ const server=fs.readFileSync(path.join(root,'src/server.js'),'utf8');
 const migration=fs.readFileSync(path.join(root,'014_shipping_quote_competition.sql'),'utf8');
 const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_location.sql'),'utf8');
 const disputeMigration=fs.readFileSync(path.join(root,'016_shipping_disputes.sql'),'utf8');
+const settlementMigration=fs.readFileSync(path.join(root,'017_shipping_settlements.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
@@ -66,4 +67,16 @@ test('shipping disputes are role-owned, rate-limited and admin-resolved with app
   assert.match(admin,/shippingDisputes\.disputes/);
   assert.match(admin,/data-dispute-update/);
   assert.match(adminHtml,/id="shippingDisputes"/);
+});
+test('manual shipping settlements are ledger-backed, append-only audited and explicitly non-payment',()=>{
+  assert.match(server,/v1\\/admin\\/shipping\\/settlements/);
+  assert.match(server,/provider_net_amount/);
+  assert.match(server,/payment_processed:false/);
+  assert.match(server,/settlement_already_prepared/);
+  assert.match(settlementMigration,/shipping_settlement_events_immutable/);
+  assert.match(runner,/017_shipping_settlements\\.sql/);
+  assert.match(admin,/shippingSettlements\.settlements/);
+  assert.match(admin,/data-prepare-settlement/);
+  assert.match(admin,/data-pay-settlement/);
+  assert.match(adminHtml,/id="shippingSettlements"/);
 });
