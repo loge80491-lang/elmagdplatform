@@ -28,9 +28,7 @@ test('authenticated API requests require a live session belonging to the actor',
   assert.match(server,/s\.id=\$2 AND s\.revoked_at IS NULL AND s\.expires_at>now\(\)/);
 });
 test('login and registration issue stored device sessions',()=>{
-  assert.match(server,/createActorSession\(actor,req,b\.device_label\)/);
-  assert.match(server,/createActorSession\(actor,req,b\.device_label\)/);
-  assert.match(server,/createActorSession\(actor,req,b\.device_label\)/);
+  assert.equal((server.match(/createActorSession\\(actor,req,b\\.device_label\\)/g)||[]).length,2);
 });
 test('users can list, revoke one of their own sessions and log out the current session',()=>{
   assert.match(server,/path==='\/v1\/auth\/sessions'/);
