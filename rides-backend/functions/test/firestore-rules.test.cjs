@@ -132,6 +132,26 @@ test("Firestore rules prevent blocked customers from creating trips", async()=>{
   tx.set(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:serverTimestamp()});
  }));
 });
+test("Firestore rules reject a pending offer when its captain is offline", async()=>{
+ const customerId="offline-offer-customer",captainId="offline-offer-captain",tripId="offline-offer-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"offline"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"offers",captainId),{captainId,captainName:"Offline Captain",price:120,status:"pending",requestId:"offline-offer-req",createdAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+ });
+ const db=env.authenticatedContext(customerId).firestore();
+ await assertFails(runTransaction(db,async tx=>{
+  const tripRef=doc(db,"trips",tripId),offerRef=doc(db,"trips",tripId,"offers",captainId);
+  await tx.get(tripRef);await tx.get(offerRef);
+  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:120,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
+  tx.update(offerRef,{status:"accepted",respondedAt:serverTimestamp()});
+  tx.set(doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_accept"),{actorId:customerId,captainId,price:120,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(db,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
+ }));
+});
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
