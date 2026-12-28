@@ -232,6 +232,9 @@ export const offerPrice = onCall(async r => {
       if(old.data()?.requestId===requestId&&old.data()?.captainId===captainId) return;
       throw new HttpsError("already-exists","سبق إرسال عرض لهذه الرحلة من حسابك");
     }
+    const revision=Number(tripData.offersRevision??0);
+    if(!Number.isSafeInteger(revision)||revision<0) throw new HttpsError("failed-precondition","إصدار قائمة العروض غير صالح");
+    tx.update(tripRef,{offersRevision:revision+1});
     tx.create(offerRef,{captainId,captainName:String(captain.data()?.displayName??"كابتن").slice(0,100),price:Math.round(price*100)/100,status:"pending",requestId,createdAt:FieldValue.serverTimestamp()});
   });
   return {tripId,status:"pending"};
