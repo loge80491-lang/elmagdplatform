@@ -21,7 +21,8 @@ const files = [
   '013_shared_rate_limits.sql',
   '014_shipping_quote_competition.sql',
   '015_shipping_delivery_location.sql',
-  '016_shipping_disputes.sql'
+  '016_shipping_disputes.sql',
+  '017_shipping_settlements.sql'
 ];
 
 function migrationPlan() {
