@@ -1,6 +1,6 @@
 -- Shipping-only PostgreSQL foundation. Never apply to the shared platform database.
 -- Deliberately excludes mobility, marketplace, merchant, engineering, and shared actor tables.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- PostgreSQL 13+ provides gen_random_uuid() natively; no extension privilege is required.
 CREATE SCHEMA IF NOT EXISTS shipping;
 
 CREATE TABLE shipping.operators (
