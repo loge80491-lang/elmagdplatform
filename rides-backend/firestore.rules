@@ -328,7 +328,10 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /tripLocations/{tripId}/positions/{uid} {
+      // Expiry is an authorization check, not a substitute for asynchronous TTL cleanup.
       allow read: if signedIn()
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time
         && exists(/databases/$(database)/documents/trips/$(tripId))
         && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
         && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted','arrived','started'];
