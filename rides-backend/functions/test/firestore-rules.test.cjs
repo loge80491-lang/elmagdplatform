@@ -7,7 +7,7 @@ const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDo
 
 let env;
 async function assertSucceedsNamed(label, operation) {
-  try { return await assertSucceeds(operation); }
+  try { return await assertSucceeds(operation()); }
   catch (error) { error.message = `${label}: ${error.message}`; throw error; }
 }
 test.before(async()=>{
@@ -45,10 +45,10 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(updateDoc(doc(pending,"captains","captain-pending"),{availability:"online",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(stranger,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
-  await assertSucceedsNamed("customer reads own trip", getDoc(doc(customer,"trips","owned")));
+  await assertSucceedsNamed("customer reads own trip", () => getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
-  await assertSucceedsNamed("customer reads captain offer", getDoc(doc(customer,"trips","owned","offers","privacy-captain-1")));
-  await assertSucceedsNamed("assigned captain reads own offer", getDoc(doc(assignedCaptain,"trips","owned","offers","privacy-captain-1")));
+  await assertSucceedsNamed("customer reads captain offer", () => getDoc(doc(customer,"trips","owned","offers","privacy-captain-1")));
+  await assertSucceedsNamed("assigned captain reads own offer", () => getDoc(doc(assignedCaptain,"trips","owned","offers","privacy-captain-1")));
   await assertFails(getDoc(doc(stranger,"trips","owned","offers","privacy-captain-1")));
   await assertFails(setDoc(doc(customer,"trips","owned","offers","forged"),{captainId:"forged",price:1,status:"pending"}));
   const chatMessage = {senderId:"privacy-customer-1",text:"أنا وصلت لنقطة الانطلاق",createdAt:serverTimestamp()};
