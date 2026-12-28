@@ -121,3 +121,10 @@ test('partner licence expiry is captured and expired courier documents cannot au
   assert.ok(server.includes('expired_documents'));
   assert.ok(admin.includes('p.expiring_documents'));
 });
+
+test('pending partner upload-token recovery requires the application contact and password',()=>{
+  assert.ok(server.includes('application_not_pending'));
+  assert.ok(server.includes('invalid_credentials'));
+  assert.ok(server.includes('expires_in_seconds:172800'));
+  assert.ok(server.includes('application_upload_token_expires_at=now()+interval \'48 hours\''));
+});
