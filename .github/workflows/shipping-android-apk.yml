@@ -1,0 +1,58 @@
+name: Shipping Android APK (Staging)
+
+on:
+  pull_request:
+    paths:
+      - "platform/backend/public/shipping-app/**"
+      - "platform/backend/shipping-android/**"
+      - ".github/workflows/shipping-android-apk.yml"
+  push:
+    branches:
+      - work/shipping-atomic-lifecycle-r1
+    paths:
+      - "platform/backend/public/shipping-app/**"
+      - "platform/backend/shipping-android/**"
+      - ".github/workflows/shipping-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: platform/backend/shipping-android/package.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install isolated Capacitor dependencies
+        working-directory: platform/backend/shipping-android
+        run: npm install --no-audit --no-fund
+      - name: Build dedicated shipping debug APK
+        working-directory: platform/backend/shipping-android
+        run: |
+          npm run prepare:web
+          npx cap add android
+          npx cap sync android
+          cd android
+          ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elmagdeg-shipping-android-staging-debug
+          path: platform/backend/shipping-android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
