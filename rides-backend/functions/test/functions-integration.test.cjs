@@ -109,6 +109,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
   assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainB.uid).get()).data().status,"accepted");
   assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data().status,"rejected");
+  const competitorRejectEvent=await adminDb.collection("tripEvents").doc(offerTrip).collection("events").doc("offer_"+captainA.uid+"_reject").get();
+  assert.equal(competitorRejectEvent.exists,true);
+  assert.equal(competitorRejectEvent.data().to,"offer_rejected");
   await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"arrived",requestId:id("offer-arrived")});
   await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"started",requestId:id("offer-started")});
   await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"finished",requestId:id("offer-finished")});
