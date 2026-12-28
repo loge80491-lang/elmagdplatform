@@ -10,6 +10,7 @@ const locationMigration=fs.readFileSync(path.join(root,'015_shipping_delivery_lo
 const disputeMigration=fs.readFileSync(path.join(root,'016_shipping_disputes.sql'),'utf8');
 const settlementMigration=fs.readFileSync(path.join(root,'017_shipping_settlements.sql'),'utf8');
 const verificationMigration=fs.readFileSync(path.join(root,'018_partner_document_verification.sql'),'utf8');
+const verificationMigration=fs.readFileSync(path.join(root,'018_partner_document_verification.sql'),'utf8');
 const runner=fs.readFileSync(path.join(root,'scripts/migrate.js'),'utf8');
 const portal=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
 const admin=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
