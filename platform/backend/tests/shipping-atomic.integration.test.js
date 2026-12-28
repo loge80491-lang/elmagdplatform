@@ -328,6 +328,12 @@ test('carrier assignment and status changes roll back when audit-event insertion
     'GET', carrier.session.token);
   assert.equal(eligible.status, 200);
   assert.equal((await eligible.json()).couriers.some(x => x.id === courier.actor.id), true);
+  await pool.query(`UPDATE partner_verification_documents SET expires_on=CURRENT_DATE-1 WHERE actor_id=$1 AND document_type='driving_license'`,[courier.actor.id]);
+  const expiredLicenceEligibility=await request('/v1/carrier/couriers/eligible?pickup_zone=Test%20Pickup&destination_zone=Test%20Destination','GET',carrier.session.token);
+  assert.equal((await expiredLicenceEligibility.json()).couriers.some(x=>x.id===courier.actor.id),false);
+  await pool.query(`UPDATE partner_verification_documents SET expires_on=CURRENT_DATE+365 WHERE actor_id=$1 AND document_type='driving_license'`,[courier.actor.id]);
+  const renewedLicenceEligibility=await request('/v1/carrier/couriers/eligible?pickup_zone=Test%20Pickup&destination_zone=Test%20Destination','GET',carrier.session.token);
+  assert.equal((await renewedLicenceEligibility.json()).couriers.some(x=>x.id===courier.actor.id),true);
   const assigned = await request('/v1/carrier/shipments/assign', 'POST',
     carrier.session.token, { shipment_id: shipment.id, courier_id: courier.actor.id });
   assert.equal(assigned.status, 200);
