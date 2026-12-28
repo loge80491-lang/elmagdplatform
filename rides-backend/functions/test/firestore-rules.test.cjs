@@ -295,11 +295,15 @@ test("concurrent captain acceptance is serialized to exactly one winner", async(
  const results=await Promise.allSettled(attempts);
  assert.equal(results.filter(x=>x.status==="fulfilled").length,1,"exactly one captain must win");
  assert.equal(results.filter(x=>x.status==="rejected").length,1,"the competing captain must be rejected");
- const accepted=(await getDoc(doc(env.unauthenticatedContext().firestore(),"trips",tripId))).data();
+ let accepted,eventCount;
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  accepted=(await getDoc(doc(db,"trips",tripId))).data();
+  eventCount=(await getDocs(collection(db,"tripEvents",tripId,"events"))).size;
+ });
  assert.equal(accepted.state,"accepted");
  assert.ok(captainIds.includes(accepted.captainId));
- const eventDocs=await getDocs(collection(env.unauthenticatedContext().firestore(),"tripEvents",tripId,"events"));
- assert.equal(eventDocs.size,1,"only the winning acceptance event may exist");
+ assert.equal(eventCount,1,"only the winning acceptance event may exist");
 });
 test("Firestore rules deny offer creation by strangers and allow customer rejection only with matching event", async()=>{
  const customerId="reject-customer", captainId="reject-captain", tripId="reject-trip";
