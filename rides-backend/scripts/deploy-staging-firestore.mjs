@@ -10,7 +10,8 @@ const projectId = process.env.STAGING_PROJECT_ID;
 const confirmation = process.env.CONFIRM_STAGING_PROJECT_ID;
 const productionProjectId = "elmagd-dddd4";
 
-if (!projectId || !/^elmagd-rides-staging-[a-z0-9-]{4,9}$/.test(projectId)
+// Keep this namespace/length guard aligned with the local dispatcher and client builder.
+if (!projectId || !/^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId)
     || projectId === productionProjectId) {
   throw new Error("رفض النشر: STAGING_PROJECT_ID يجب أن يكون مشروع Staging مستقلًا بالبادئة المعتمدة.");
 }
