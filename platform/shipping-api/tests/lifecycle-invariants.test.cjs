@@ -82,7 +82,7 @@ async function main() {
     )).rows[0].id;
     await db.query('SAVEPOINT wrong_offer');
     await db.query('UPDATE shipping.quote_requests SET winning_offer_id=$1 WHERE id=$2',[offer,q2]);
-    await expectPgFailure(db,'SET CONSTRAINTS quote_winning_offer_same_request_fk IMMEDIATE',[],['23503']);
+    await expectPgFailure(db,'SET CONSTRAINTS shipping.quote_winning_offer_same_request_fk IMMEDIATE',[],['23503']);
     await db.query('ROLLBACK TO SAVEPOINT wrong_offer');
 
     await db.query('ROLLBACK');
