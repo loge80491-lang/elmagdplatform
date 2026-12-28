@@ -27,6 +27,8 @@ platform database.
 | GET | `/v1/auth/me` | Read the authenticated operator |
 | POST | `/v1/auth/logout` | Revoke the current session |
 | POST | `/v1/shipments` | Create a shipment as an approved carrier |
+| POST | `/v1/shipments/:uuid/assign` | Atomically assign an available, approved courier as the owning carrier |
+| POST | `/v1/shipments/:uuid/state` | Courier state transition with append-only event and outbox record |
 | GET | `/v1/shipments/mine` | List the authenticated carrier's or courier's shipments |
 | GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |
 
@@ -38,6 +40,8 @@ platform database.
 - Authentication endpoints use database-backed per-minute rate counters.
 - New partners are pending and cannot create or dispatch shipments until separately reviewed.
 - Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
+- Courier assignment locks the shipment and dispatch profile, checks capacity/availability, and commits the assignment, event, and outbox record together.
+- Courier status updates are limited to the assigned courier; database transition rules and append-only event history protect the lifecycle.
 - Tracking codes are generated server-side from cryptographic randomness.
 - The API does not expose marketplace, merchant, mobility, or engineering routes.
 - No OTP/SMS provider, document object-storage provider, push provider, courier live-location endpoint,
