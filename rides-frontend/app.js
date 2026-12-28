@@ -324,24 +324,39 @@ function startLocationTracking(){
  share.onclick=()=>{share.disabled=true;beginTripGpsSharing(activeTrip.id,share);share.textContent="مشاركة موقعي مفعّلة";};
  const note=document.createElement("p");note.className="muted";note.textContent="لا يبدأ إرسال موقعك إلا بعد ضغط الزر والسماح للموقع من المتصفح. يراه العميل والكابتن المرتبطان بهذه الرحلة فقط، أثناء الرحلة النشطة.";
  el.append(share,note);
- stopLocations=onSnapshot(collection(db,"tripLocations",activeTrip.id,"positions"),snap=>{
+ const positionData={},positionUnsubs=[],expiryTimers={};
+ const renderPositions=()=>{
   for(const old of el.querySelectorAll("[data-position-row]"))old.remove();
-  const bounds=[];
-  snap.forEach(item=>{
-   const d=item.data();
-   if(!validPoint(d)||d.actorId!==item.id)return;
-   const isCaptain=item.id===activeTrip.captainId,label=isCaptain?"موقع الكابتن":"موقع العميل";
+  const bounds=[],visible=new Set();
+  Object.entries(positionData).forEach(([uid,d])=>{
+   if(!d||!d.expiresAt?.toMillis||d.expiresAt.toMillis()<=Date.now()||!validPoint(d)||d.actorId!==uid)return;
+   visible.add(uid);
+   const isCaptain=uid===activeTrip.captainId,label=isCaptain?"موقع الكابتن":"موقع العميل";
    const pos=[Number(d.lat),Number(d.lng)];bounds.push(pos);
    const color=isCaptain?"#d4af37":"#0f2040";
-   if(liveMarkers[item.id])liveMarkers[item.id].setLatLng(pos);
-   else liveMarkers[item.id]=L.circleMarker(pos,{radius:9,color,weight:3,fillColor:color,fillOpacity:.8}).addTo(liveMap).bindPopup(label);
+   if(liveMarkers[uid])liveMarkers[uid].setLatLng(pos);
+   else liveMarkers[uid]=L.circleMarker(pos,{radius:9,color,weight:3,fillColor:color,fillOpacity:.8}).addTo(liveMap).bindPopup(label);
    const row=document.createElement("p");row.className="muted";row.dataset.positionRow="1";
    row.textContent=label+" — دقة تقريبية "+Math.round(Number(d.accuracy||0))+" متر ";
    const link=document.createElement("a");link.href="https://www.openstreetmap.org/?mlat="+encodeURIComponent(d.lat)+"&mlon="+encodeURIComponent(d.lng)+"#map=16/"+encodeURIComponent(d.lat)+"/"+encodeURIComponent(d.lng);link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح الخريطة";row.append(link);el.append(row);
   });
+  Object.keys(liveMarkers).forEach(uid=>{if(!visible.has(uid)){liveMarkers[uid].remove();delete liveMarkers[uid];}});
   if(bounds.length&&!liveMapHasFit){liveMap.fitBounds(bounds,{padding:[35,35],maxZoom:16});liveMapHasFit=true;}
-  if(!bounds.length)msg("liveStatus","الخريطة جاهزة. لا توجد نقاط مشاركة بعد؛ اطلب من الطرفين تفعيل مشاركة الموقع.");
- },err=>msg("liveStatus","تعذر تحميل مواقع الرحلة: "+err.message));
+  if(!bounds.length)msg("liveStatus","الخريطة جاهزة. لا توجد نقاط مشاركة صالحة بعد؛ اطلب من الطرفين تفعيل مشاركة الموقع.");
+ };
+ const positionIds=[activeTrip.customerId,activeTrip.captainId].filter(Boolean);
+ positionIds.forEach(uid=>{
+  positionUnsubs.push(onSnapshot(doc(db,"tripLocations",activeTrip.id,"positions",uid),snap=>{
+   const d=snap.exists()?snap.data():null;positionData[uid]=d;
+   if(expiryTimers[uid])clearTimeout(expiryTimers[uid]);
+   if(d?.expiresAt?.toMillis){
+    const delay=Math.max(0,d.expiresAt.toMillis()-Date.now());
+    expiryTimers[uid]=setTimeout(()=>{positionData[uid]=null;renderPositions();},delay+25);
+   }
+   renderPositions();
+  },err=>msg("liveStatus","تعذر تحميل مواقع الرحلة: "+err.message)));
+ });
+ stopLocations=()=>{positionUnsubs.forEach(unsub=>unsub());Object.values(expiryTimers).forEach(clearTimeout);};
 }
 function subscribeCustomerOffers(t){
  if(stopOffers)stopOffers();
