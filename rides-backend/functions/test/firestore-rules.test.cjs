@@ -36,6 +36,9 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"captains","privacy-customer-1"),{displayName:"Self approved",verificationStatus:"verified"}));
+  await assertSucceeds(updateDoc(doc(verified,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(pending,"captains","captain-pending"),{availability:"online",updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(stranger,"captains","captain-verified"),{availability:"offline",updatedAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
