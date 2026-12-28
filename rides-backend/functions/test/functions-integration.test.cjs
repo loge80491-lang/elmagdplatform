@@ -5,6 +5,7 @@ const { getAuth, connectAuthEmulator, createUserWithEmailAndPassword } = require
 const { getFunctions, connectFunctionsEmulator, httpsCallable } = require("firebase/functions");
 const { initializeApp: initializeAdminApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
+const { getAuth: getAdminAuth } = require("firebase-admin/auth");
 
 const projectId = "demo-elmagd-rides";
 const adminApp = initializeAdminApp({ projectId }, "rides-integration-admin");
@@ -18,7 +19,7 @@ async function makeActor(role) {
   const credential = await createUserWithEmailAndPassword(auth, `${role}-${serial}@example.test`, "TestPassword123!");
   const functions = getFunctions(app, "us-central1");
   connectFunctionsEmulator(functions, "127.0.0.1", 5001);
-  return { uid:credential.user.uid, call:(name,data)=>httpsCallable(functions,name)(data) };
+  return { uid:credential.user.uid, user:credential.user, call:(name,data)=>httpsCallable(functions,name)(data) };
 }
 const point = (lat,lng)=>({lat,lng});
 const id = prefix=>`${prefix}-${Date.now()}-${++serial}-integration`;
@@ -116,4 +117,77 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const pending=await captainRequest.call("requestCaptainAccess",{displayName:"Pending Captain"});
   assert.equal(pending.data.verificationStatus,"pending");
   await assert.rejects(captainRequest.call("setCaptainAvailability",{availability:"online"}));
+});
+
+
+test("admin integration: approval, blocking, commission, wallet idempotency and trip overview", async () => {
+  const admin = await makeActor("admin");
+  await getAdminAuth(adminApp).setCustomUserClaims(admin.uid, { admin:true });
+  await admin.user.getIdToken(true);
+
+  const ordinary = await makeActor("ordinary");
+  await assert.rejects(ordinary.call("adminOverview"), e => e.code === "functions/permission-denied");
+
+  const captain = await makeActor("pending-captain");
+  const customer = await makeActor("customer-to-block");
+  await adminDb.collection("captains").doc(captain.uid).set({
+    displayName:"Pending Test Captain", role:"captain",
+    verificationStatus:"pending", availability:"online"
+  });
+  await adminDb.collection("users").doc(customer.uid).set({
+    displayName:"Test Customer", role:"customer"
+  });
+
+  const approval = await admin.call("adminSetCaptainStatus", {
+    captainId:captain.uid, status:"verified"
+  });
+  assert.equal(approval.data.updated, true);
+  let captainDoc = (await adminDb.collection("captains").doc(captain.uid).get()).data();
+  assert.equal(captainDoc.verificationStatus, "verified");
+  assert.equal(captainDoc.availability, "offline", "approval must not silently put a captain online");
+
+  await admin.call("adminSetAccountBlocked", {
+    accountId:captain.uid, accountType:"captain", blocked:true, reason:"integration test"
+  });
+  captainDoc = (await adminDb.collection("captains").doc(captain.uid).get()).data();
+  assert.equal(captainDoc.blocked, true);
+  assert.equal(captainDoc.availability, "offline");
+
+  await admin.call("adminSetAccountBlocked", {
+    accountId:customer.uid, accountType:"customer", blocked:true, reason:"integration test"
+  });
+  assert.equal((await adminDb.collection("users").doc(customer.uid).get()).data().blocked, true);
+
+  const commission = await admin.call("adminSetCommission", {commissionPercent:12.5});
+  assert.equal(commission.data.commissionPercent, 12.5);
+  assert.equal((await adminDb.collection("adminSettings").doc("main").get()).data().commissionPercent, 12.5);
+
+  const requestId = id("wallet-topup");
+  const topupArgs = {
+    captainId:captain.uid, amount:250.75,
+    paymentReference:"TEST-PAYMENT-REF-001", requestId
+  };
+  const topup = await admin.call("adminConfirmWalletTopUp", topupArgs);
+  assert.equal(topup.data.confirmed, true);
+  await admin.call("adminConfirmWalletTopUp", topupArgs);
+  assert.equal((await adminDb.collection("wallets").doc(captain.uid).get()).data().balance, 250.75,
+    "replaying the same top-up request must not credit the wallet twice");
+  assert.equal((await adminDb.collection("walletLedger").doc(requestId).get()).exists, true);
+
+  const tripId = id("admin-overview-trip");
+  await adminDb.collection("trips").doc(tripId).set({
+    customerId:customer.uid, captainId:captain.uid, state:"requested",
+    requestedAt:new Date()
+  });
+  const overview = await admin.call("adminOverview");
+  assert.equal(overview.data.commissionPercent, 12.5);
+  assert.ok(overview.data.captains.some(x => x.id === captain.uid));
+  assert.ok(overview.data.users.some(x => x.id === customer.uid));
+  assert.ok(overview.data.trips.some(x => x.id === tripId));
+
+  const audit = await adminDb.collection("adminAudit").get();
+  assert.ok(audit.docs.some(x => x.data().action === "captain_status" && x.data().targetId === captain.uid));
+  assert.ok(audit.docs.some(x => x.data().action === "account_block" && x.data().targetId === customer.uid));
+  assert.ok(audit.docs.some(x => x.data().action === "commission_update"));
+  assert.ok(audit.docs.some(x => x.data().action === "wallet_topup_confirmed" && x.data().targetId === captain.uid));
 });
