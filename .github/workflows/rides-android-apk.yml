@@ -2,6 +2,9 @@ name: Rides Android APK (Staging / current main)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/rides-android-staging-current-main
   pull_request:
     paths:
       - "rides-frontend/**"
