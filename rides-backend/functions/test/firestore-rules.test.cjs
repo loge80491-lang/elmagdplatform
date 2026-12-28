@@ -253,97 +253,28 @@ test("live GPS is opt-in data restricted to active-trip participants and own ide
 
 test.after(async()=>{if(env)await env.cleanup();});
 
-test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
- const customerId="accept-customer", captainId="accept-captain", tripId="accept-trip";
+test("Firestore rules deny captain direct acceptance without a customer-selected offer", async()=>{
+ const customerId="direct-deny-customer", captainId="direct-deny-captain", tripId="direct-deny-trip";
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
-  await setDoc(doc(db,"captains","unverified-accept"),{role:"captain",verificationStatus:"pending",availability:"online"});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
  const db=env.authenticatedContext(captainId).firestore(), tripRef=doc(db,"trips",tripId);
- await assertSucceeds(runTransaction(db,async tx=>{
+ await assertFails(runTransaction(db,async tx=>{
   await tx.get(tripRef); await tx.get(doc(db,"captains",captainId));
   tx.update(tripRef,{captainId,state:"accepted",acceptedAt:serverTimestamp()});
   tx.set(doc(db,"tripEvents",tripId,"events","accept_"+captainId),{actorId:captainId,from:"requested",to:"accepted",at:serverTimestamp()});
   tx.set(doc(db,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
- assert.equal((await getDoc(tripRef)).data().captainId,captainId);
- const bad=env.authenticatedContext("unverified-accept").firestore();
- await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
-});
-test("concurrent captain acceptance is serialized to exactly one winner", async()=>{
- const customerId="race-customer", tripId="race-trip", captainIds=["race-captain-a","race-captain-b"];
- await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
-  await setDoc(doc(db,"users",customerId),{role:"customer"});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
-  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
-  for(const captainId of captainIds)await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
- });
- const attempts=captainIds.map(captainId=>{
-  const db=env.authenticatedContext(captainId).firestore(),tripRef=doc(db,"trips",tripId);
-  return runTransaction(db,async tx=>{
-   const [trip,captain]=await Promise.all([tx.get(tripRef),tx.get(doc(db,"captains",captainId))]);
-   assert.equal(trip.data().state,"requested");
-   assert.equal(captain.data().availability,"online");
-   tx.update(tripRef,{captainId,state:"accepted",acceptedAt:serverTimestamp()});
-   tx.set(doc(db,"tripEvents",tripId,"events","accept_"+captainId),{actorId:captainId,from:"requested",to:"accepted",at:serverTimestamp()});
-   tx.set(doc(db,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
-  });
- });
- const results=await Promise.allSettled(attempts);
- assert.equal(results.filter(x=>x.status==="fulfilled").length,1,"exactly one captain must win");
- assert.equal(results.filter(x=>x.status==="rejected").length,1,"the competing captain must be rejected");
- let accepted,eventCount;
  await env.withSecurityRulesDisabled(async ctx=>{
-  const db=ctx.firestore();
-  accepted=(await getDoc(doc(db,"trips",tripId))).data();
-  eventCount=(await getDocs(collection(db,"tripEvents",tripId,"events"))).size;
+  const trip=(await getDoc(doc(ctx.firestore(),"trips",tripId))).data();
+  assert.equal(trip.state,"requested");
+  assert.equal(trip.captainId,null);
  });
- assert.equal(accepted.state,"accepted");
- assert.ok(captainIds.includes(accepted.captainId));
- assert.equal(eventCount,1,"only the winning acceptance event may exist");
 });
-test("direct captain acceptance and customer offer acceptance cannot both win the same trip", async()=>{
- const customerId="mixed-race-customer", directId="mixed-race-direct", offerId="mixed-race-offer", tripId="mixed-race-trip";
- await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
-  await setDoc(doc(db,"users",customerId),{role:"customer"});
-  for(const captainId of [directId,offerId])await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:captainId});
-  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
-  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
-  await setDoc(doc(db,"trips",tripId,"offers",offerId),{captainId:offerId,captainName:offerId,price:222,status:"pending",requestId:"mixed-race-offer-1",createdAt:new Date()});
- });
- const directDb=env.authenticatedContext(directId).firestore(), directTrip=doc(directDb,"trips",tripId);
- const directAttempt=runTransaction(directDb,async tx=>{
-  const [trip,captain]=await Promise.all([tx.get(directTrip),tx.get(doc(directDb,"captains",directId))]);
-  assert.equal(trip.data().state,"requested");assert.equal(captain.data().availability,"online");
-  tx.update(directTrip,{captainId:directId,state:"accepted",acceptedAt:serverTimestamp()});
-  tx.set(doc(directDb,"tripEvents",tripId,"events","accept_"+directId),{actorId:directId,from:"requested",to:"accepted",at:serverTimestamp()});
-  tx.set(doc(directDb,"tripLocations",tripId),{customerId,captainId:directId,updatedAt:serverTimestamp()},{merge:true});
- });
- const customerDb=env.authenticatedContext(customerId).firestore(), customerTrip=doc(customerDb,"trips",tripId), offerRef=doc(customerDb,"trips",tripId,"offers",offerId);
- const offerAttempt=runTransaction(customerDb,async tx=>{
-  const [trip,offer,captain]=await Promise.all([tx.get(customerTrip),tx.get(offerRef),tx.get(doc(customerDb,"captains",offerId))]);
-  assert.equal(trip.data().state,"requested");assert.equal(offer.data().status,"pending");
-  const price=offer.data().price;
-  tx.update(customerTrip,{captainId:offerId,state:"accepted",agreedPrice:price,acceptedAt:serverTimestamp(),acceptedOfferId:offerId});
-  tx.update(offerRef,{status:"accepted",respondedAt:serverTimestamp()});
-  tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_"+offerId+"_accept"),{actorId:customerId,captainId:offerId,price,from:"requested",to:"accepted",at:serverTimestamp()});
-  tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId:offerId,updatedAt:serverTimestamp()},{merge:true});
- });
- const results=await Promise.allSettled([directAttempt,offerAttempt]);
- assert.equal(results.filter(x=>x.status==="fulfilled").length,1,"only one acceptance path may win");
- assert.equal(results.filter(x=>x.status==="rejected").length,1,"the competing acceptance path must lose");
- let trip,eventCount;
- await env.withSecurityRulesDisabled(async ctx=>{
-  const db=ctx.firestore();trip=(await getDoc(doc(db,"trips",tripId))).data();
-  eventCount=(await getDocs(collection(db,"tripEvents",tripId,"events"))).size;
- });
- assert.equal(trip.state,"accepted");assert.ok([directId,offerId].includes(trip.captainId));
- if(trip.captainId===offerId)assert.equal(trip.agreedPrice,222);
- assert.equal(eventCount,1,"only one acceptance event may be committed");
-});
+
 test("Firestore rules deny offer creation by strangers and allow customer rejection only with matching event", async()=>{
  const customerId="reject-customer", captainId="reject-captain", tripId="reject-trip";
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
