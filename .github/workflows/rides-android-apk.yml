@@ -34,13 +34,27 @@ jobs:
       - name: Install Capacitor
         working-directory: rides-android
         run: npm install --no-audit --no-fund
-      - name: Generate Android project and build staging APK
+      - name: Generate isolated staging app and build APK
         working-directory: rides-android
         run: |
           npm run prepare:web
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("capacitor.config.json")
+          config = json.loads(p.read_text())
+          if config.get("appId") != "com.elmagdeg.rides":
+              raise SystemExit("Unexpected base application ID; refusing to build.")
+          config["appId"] = "com.elmagdeg.rides.staging"
+          config["appName"] = "رحلات المجد - تجريبي"
+          p.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+          PY
           npx cap add android
           python3 - <<'PY'
           from pathlib import Path
+          gradle = Path("android/app/build.gradle").read_text()
+          if 'applicationId "com.elmagdeg.rides.staging"' not in gradle and "applicationId 'com.elmagdeg.rides.staging'" not in gradle:
+              raise SystemExit("Staging applicationId verification failed.")
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
@@ -57,7 +71,7 @@ jobs:
           ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: rides-almagd-android-staging-debug
+          name: rides-almagd-android-staging-debug-parallel
           path: rides-android/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

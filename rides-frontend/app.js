@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -24,7 +24,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, requestedAuthMode="login", liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, adminLoginInProgress=false, requestedAuthMode="login", liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -133,6 +133,8 @@ $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.pre
 function setAuthMode(mode){
  requestedAuthMode=mode==="register"?"register":"login";
  const registering=requestedAuthMode==="register";
+ $("contactPhone").required=registering;
+ $("contactPhone").setAttribute("aria-required",String(registering));
  $("loginMode").classList.toggle("secondary",registering);
  $("registerMode").classList.toggle("secondary",!registering);
  $("loginMode").setAttribute("aria-pressed",String(!registering));
@@ -155,10 +157,25 @@ async function handleAuth(mode,btn){
  const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
  authButtons.forEach(button=>setBusy(button,true));
  try{
-  const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
+  const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
+  if(mode==="register"){
+   const digits=contactPhone.replace(/\D/g,"");
+   if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا قبل إنشاء الحساب.");
+  }
+  let credential;
+  if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
+  if(mode==="login"&&role==="admin"){
+   adminLoginInProgress=true;
+   credential=await signInWithEmailAndPassword(auth,email,password);
+   const adminSnap=await getDoc(doc(db,"adminUsers",credential.user.uid));
+   const adminData=adminSnap.exists()?adminSnap.data():{};
+   const allowed=adminData.enabled===true&&adminData.role==="admin"&&String(adminData.email||"").toLowerCase()===String(credential.user.email||"").toLowerCase();
+   if(!allowed){await signOut(auth);adminLoginInProgress=false;throw new Error("هذا الحساب غير معتمد كمسؤول في Firebase.");}
+   window.location.replace("./admin/index.html");
+   return;
+  }
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
-  let credential;
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
@@ -170,10 +187,17 @@ async function handleAuth(mode,btn){
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
   if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
-  const contactPhone=$("contactPhone").value.trim();
-  if(contactPhone){try{await saveContactPhone(u.uid,contactPhone,role);}catch(phoneError){phoneSaveWarning=true;console.warn("WhatsApp number could not be saved:",phoneError.code||phoneError.message);}}
+  if(contactPhone){
+   try{await saveContactPhone(u.uid,contactPhone,role);}
+   catch(phoneError){
+    phoneSaveWarning=true;
+    console.warn("Contact phone could not be saved:",phoneError.code||phoneError.message);
+    if(mode==="register")throw new Error("تم إنشاء بيانات الدخول، لكن تعذر حفظ رقم الهاتف. سجّل الدخول مرة أخرى ثم أضف الرقم.");
+   }
+  }
   await hydrateUser(u);
  }catch(err){
+  adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
   const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
@@ -184,6 +208,14 @@ async function handleAuth(mode,btn){
  }
 }
 $("authForm").addEventListener("submit",e=>{e.preventDefault();handleAuth(requestedAuthMode,$("authSubmit"));});
+$("resetPassword").onclick=async()=>{
+ const email=$("email").value.trim();
+ if(!email){msg("authMessage","اكتب البريد الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور؟».");$("email").focus();return;}
+ const btn=$("resetPassword");setBusy(btn,true);
+ try{await sendPasswordResetEmail(auth,email);msg("authMessage","إذا كان البريد مسجلًا، فسيصلك رابط إعادة تعيين كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.");}
+ catch(err){const messages={"auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/too-many-requests":"تمت محاولات كثيرة. انتظر قليلًا ثم أعد المحاولة.","auth/network-request-failed":"تعذر الاتصال بالإنترنت. أعد المحاولة بعد التأكد من الاتصال."};msg("authMessage",messages[err.code]||"تعذر إرسال رابط الاستعادة. حاول لاحقًا.");}
+ finally{setBusy(btn,false);}
+};
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
@@ -338,4 +370,4 @@ async function hydrateUser(u){
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
  }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
 }
-onAuthStateChanged(auth,u=>{if(registrationInProgress)return;hydrateUser(u);});
+onAuthStateChanged(auth,u=>{if(registrationInProgress||adminLoginInProgress)return;hydrateUser(u);});
