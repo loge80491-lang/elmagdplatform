@@ -75,7 +75,7 @@ function renderAccounts(){
 }
 function renderTrips(){
   const el=$("trips");
-  el.innerHTML="<h2>متابعة الرحلات</h2>"+(data.trips||[]).map(t=>`<div class="item"><b>رحلة ${esc(t.id)}</b><span class="pill">${esc(t.state)}</span><p>العميل: ${esc(t.customerId)} · الكابتن: ${esc(t.captainId||"لم يُعيّن")}</p><p>الأجرة: ${esc(t.fare?.total??t.agreedPrice??"غير محددة")} جنيه</p></div>`).join("")||"<p>لا توجد رحلات.</p>";
+  el.innerHTML="<h2>متابعة الرحلات</h2>"+(data.trips||[]).map(t=>`<div class="item"><b>رحلة ${esc(t.id)}</b><span class="pill">${esc(t.state)}</span><p>العميل: ${esc(t.customerId)} · الكابتن: ${esc(t.captainId||"لم يُعيّن")}</p><p>الأجرة: ${esc(t.fare?.status==="tariff_not_active"?"التعريفة غير مفعّلة":(t.fare?.total??t.agreedPrice??"غير محددة"))} ${t.fare?.total!=null||t.agreedPrice!=null?"جنيه":""}</p></div>`).join("")||"<p>لا توجد رحلات.</p>";
 }
 function renderFinance(){
   const el=$("finance"),t=data.tariff;
