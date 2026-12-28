@@ -6,9 +6,10 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check scripts/migrate.js && node --check tests/schema-isolation.test.cjs",
+    "check": "node --check src/server.js && node --check scripts/migrate.js && node --check tests/schema-isolation.test.cjs && node --check tests/database-privileges.test.cjs",
     "test:schema": "node tests/schema-isolation.test.cjs",
-    "migrate": "node scripts/migrate.js"
+    "migrate": "node scripts/migrate.js",
+    "test:privileges": "node tests/database-privileges.test.cjs"
   },
   "engines": {
     "node": ">=20"
