@@ -334,17 +334,17 @@ test("customer offer selection closes every competing offer atomically and only 
  });
  const db=env.authenticatedContext(customerId).firestore();
  async function choose(winner){
+  const offersSnapshot=await getDocs(query(collection(db,"trips",tripId,"offers")));
   return runTransaction(db,async tx=>{
    const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+winner+"_accept");
-   const offersQuery=query(collection(db,"trips",tripId,"offers"));
-   const [trip,event,offers]=await Promise.all([tx.get(tripRef),tx.get(eventRef),tx.get(offersQuery)]);
+   const [trip,event,offers]=await Promise.all([tx.get(tripRef),tx.get(eventRef),...offersSnapshot.docs.map(item=>tx.get(item.ref))]);
    if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("trip already assigned");
    if(event.exists())throw new Error("duplicate selection");
-   const winnerOffer=offers.docs.find(x=>x.id===winner);
+   const winnerOffer=offers.find(x=>x.id===winner);
    if(!winnerOffer||winnerOffer.data().status!=="pending")throw new Error("offer unavailable");
    const price=winnerOffer.data().price;
    tx.update(tripRef,{captainId:winner,state:"accepted",agreedPrice:price,acceptedAt:serverTimestamp(),acceptedOfferId:winner,offersStatus:"closed"});
-   for(const offer of offers.docs) tx.update(offer.ref,{status:offer.id===winner?"accepted":"closed",respondedAt:serverTimestamp()});
+   for(const offer of offers) tx.update(offer.ref,{status:offer.id===winner?"accepted":"closed",respondedAt:serverTimestamp()});
    tx.set(eventRef,{actorId:customerId,captainId:winner,price,from:"requested",to:"accepted",at:serverTimestamp()});
    tx.set(doc(db,"tripLocations",tripId),{customerId,captainId:winner,updatedAt:serverTimestamp()},{merge:true});
   });
