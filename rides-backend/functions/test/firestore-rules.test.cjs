@@ -25,10 +25,14 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"tripLocations","private"),{customerId:"customer-3",captainId:null,customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","finished"),{customerId:"customer-4",captainId:"captain-4",customer:{lat:30,lng:31}});
     await setDoc(doc(db,"tripLocations","cancelled"),{customerId:"customer-5",captainId:"captain-5",customer:{lat:30,lng:31}});
-    await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online"});
-    await setDoc(doc(db,"captainLocations","captain-verified"),{captainId:"captain-verified",lat:30.0444,lng:31.2357,updatedAt:new Date()});
-    await setDoc(doc(db,"captainDispatchInbox","captain-verified","items","inbox-own"),{tripId:"inbox-own",captainUid:"captain-verified",pickup:{lat:30.0444,lng:31.2357},requestedAtMs:1000,expiresAtMs:61000});
-    await setDoc(doc(db,"captainDispatchInbox","captain-other","items","inbox-other"),{tripId:"inbox-other",captainUid:"captain-other",pickup:{lat:30.0444,lng:31.2357},requestedAtMs:1000,expiresAtMs:61000});
+    const inboxNow = Date.now();
+    const inboxLocationAt = Timestamp.fromMillis(inboxNow - 1000);
+    await setDoc(doc(db,"captains","captain-verified"),{role:"captain",verificationStatus:"verified",availability:"online",serviceZoneIds:["test-zone"]});
+    await setDoc(doc(db,"captainLocations","captain-verified"),{captainId:"captain-verified",lat:30.0444,lng:31.2357,updatedAt:inboxLocationAt});
+    await setDoc(doc(db,"trips","inbox-own"),{customerId:"inbox-customer",captainId:null,state:"requested",pickup:{lat:30.0444,lng:31.2357},requestedAt:new Date(inboxNow-1000)});
+    await setDoc(doc(db,"trips","inbox-other"),{customerId:"inbox-customer-other",captainId:null,state:"requested",pickup:{lat:30.0444,lng:31.2357},requestedAt:new Date(inboxNow-1000)});
+    await setDoc(doc(db,"captainDispatchInbox","captain-verified","items","inbox-own"),{tripId:"inbox-own",captainUid:"captain-verified",pickup:{lat:30.0444,lng:31.2357},requestedAtMs:inboxNow-1000,expiresAtMs:inboxNow+60000,captainLocationUpdatedAt:inboxLocationAt});
+    await setDoc(doc(db,"captainDispatchInbox","captain-other","items","inbox-other"),{tripId:"inbox-other",captainUid:"captain-other",pickup:{lat:30.0444,lng:31.2357},requestedAtMs:inboxNow-1000,expiresAtMs:inboxNow+60000,captainLocationUpdatedAt:inboxLocationAt});
     await setDoc(doc(db,"captains","captain-pending"),{role:"captain",verificationStatus:"pending",availability:"offline"});
   });
   const customer=env.authenticatedContext("privacy-customer-1").firestore();
@@ -71,8 +75,35 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
   await assertFails(getDoc(doc(verified,"trips","open"))); // Full trip data is private until the customer selects an offer.
   await assertFails(getDoc(doc(pending,"trips","open")));
-  await assertSucceeds(getDoc(doc(verified,"captainDispatchInbox","captain-verified","items","inbox-own")));
+  const ownInboxRef = doc(verified,"captainDispatchInbox","captain-verified","items","inbox-own");
+  await assertSucceeds(getDoc(ownInboxRef));
+  const activeInboxQuery = query(collection(verified,"captainDispatchInbox","captain-verified","items"),where("expiresAtMs",">",Date.now()));
+  await assertSucceeds(getDocs(activeInboxQuery));
   await assertFails(getDoc(doc(verified,"captainDispatchInbox","captain-other","items","inbox-other")));
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore(),"captains","captain-verified"),{availability:"offline"});
+  });
+  await assertFails(getDoc(ownInboxRef));
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore(),"captains","captain-verified"),{availability:"online",blocked:true});
+  });
+  await assertFails(getDoc(ownInboxRef));
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore(),"captains","captain-verified"),{blocked:false});
+    await updateDoc(doc(ctx.firestore(),"captainLocations","captain-verified"),{updatedAt:Timestamp.fromMillis(Date.now()-180000)});
+  });
+  await assertFails(getDoc(ownInboxRef));
+  await env.withSecurityRulesDisabled(async ctx => {
+    const fresh = Timestamp.fromMillis(Date.now()-500);
+    await updateDoc(doc(ctx.firestore(),"captainLocations","captain-verified"),{updatedAt:fresh});
+  });
+  await assertFails(getDoc(ownInboxRef)); // A changed GPS fix invalidates the old invitation snapshot.
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db=ctx.firestore(), fresh=Timestamp.fromMillis(Date.now()-500);
+    await updateDoc(doc(db,"captainDispatchInbox","captain-verified","items","inbox-own"),{captainLocationUpdatedAt:fresh});
+    await updateDoc(doc(db,"captainDispatchInbox","captain-verified","items","inbox-own"),{expiresAtMs:Date.now()-1});
+  });
+  await assertFails(getDoc(ownInboxRef)); // Expired invitations are not readable.
   await assertFails(setDoc(doc(verified,"captainDispatchInbox","captain-verified","items","forged"),{tripId:"forged",captainUid:"captain-verified",pickup:{lat:30,lng:31},requestedAtMs:1000,expiresAtMs:61000}));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),where("pickupLat",">=",30.04),where("pickupLat","<=",30.05),where("pickupLng",">=",31.23),where("pickupLng","<=",31.24));
   await assertFails(getDocs(openQuery)); // Firestore rules cannot prove a dynamic per-captain radius for a list query.
