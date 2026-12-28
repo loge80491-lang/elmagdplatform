@@ -78,18 +78,39 @@ const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-9
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
 function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){btn.disabled=busy;}
+function updateRequestRoute(){
+ if(requestMarkers.destination)requestMarkers.destination.remove();
+ if(destination)requestMarkers.destination=L.marker([destination.lat,destination.lng]).addTo(requestMap).bindPopup("الوجهة");
+ if(requestMarkers.pickup)requestMarkers.pickup.remove();
+ if(pickup)requestMarkers.pickup=L.marker([pickup.lat,pickup.lng]).addTo(requestMap).bindPopup("نقطة الانطلاق");
+ if(pickup&&destination)requestMap.fitBounds([[pickup.lat,pickup.lng],[destination.lat,destination.lng]],{padding:[35,35],maxZoom:16});
+}
 function initRequestMap(){
  if(requestMap)return;
  requestMap=L.map("requestMap").setView([30.0444,31.2357],11);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(requestMap);
  requestMap.on("click",e=>{
-  const p=point(e.latlng.lat,e.latlng.lng);
-  if(selectionMode==="pickup"){pickup=p;msg("pickupStatus","تم تحديد نقطة الانطلاق على الخريطة.");}
-  else {destination=p;$("destLat").value=p.lat.toFixed(6);$("destLng").value=p.lng.toFixed(6);msg("pickupStatus","تم تحديد الوجهة على الخريطة.");}
-  const key=selectionMode;
-  if(requestMarkers[key])requestMarkers[key].setLatLng([p.lat,p.lng]);
-  else requestMarkers[key]=L.marker([p.lat,p.lng]).addTo(requestMap).bindPopup(key==="pickup"?"نقطة الانطلاق":"الوجهة");
+  destination=point(e.latlng.lat,e.latlng.lng);
+  msg("pickupStatus","تم تحديد الوجهة على الخريطة.");
+  msg("selectionStatus","تم اختيار الوجهة. اضغط مرة أخرى لتعديلها.");
+  updateRequestRoute();
  });
+}
+async function searchDestination(){
+ const address=$("destinationAddress").value.trim();
+ if(address.length<3){msg("pickupStatus","اكتب اسم مكان أو شارع أو منطقة للبحث.");return;}
+ const button=$("searchDestination");button.disabled=true;msg("pickupStatus","جاري البحث عن العنوان…");
+ try{
+  const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=eg&q="+encodeURIComponent(address);
+  const response=await fetch(url,{headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("تعذر الاتصال بخدمة البحث.");
+  const results=await response.json();
+  if(!results.length)throw new Error("لم نعثر على العنوان. جرّب اسم شارع أو منطقة أو اختر النقطة من الخريطة.");
+  const found=results[0];destination=point(found.lat,found.lon);
+  msg("pickupStatus","تم العثور على: "+found.display_name);
+  requestMap.setView([destination.lat,destination.lng],16);updateRequestRoute();
+ }catch(error){msg("pickupStatus",error.message||"تعذر البحث عن الوجهة.");}
+ finally{button.disabled=false;}
 }
 document.querySelectorAll(".vehicle-card").forEach(card=>card.addEventListener("click",()=>{
  selectedVehicleType=card.dataset.vehicle;
@@ -97,8 +118,9 @@ document.querySelectorAll(".vehicle-card").forEach(card=>card.addEventListener("
   const selected=item===card;item.classList.toggle("selected",selected);item.setAttribute("aria-pressed",String(selected));
  });
 }));
-$("pickPickup").onclick=()=>{selectionMode="pickup";msg("selectionStatus","الاختيار الحالي: نقطة الانطلاق — اضغط على الخريطة.");};
-$("pickDestination").onclick=()=>{selectionMode="destination";msg("selectionStatus","الاختيار الحالي: الوجهة — اضغط على الخريطة.");};
+$("pickDestination").onclick=()=>{msg("selectionStatus","اضغط على الخريطة لتحديد الوجهة.");};
+$("searchDestination").onclick=searchDestination;
+$("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchDestination();}});
 
 $("authForm").addEventListener("submit",async e=>{
  e.preventDefault(); const btn=e.submitter; const mode=btn?.value==="register"?"register":"login"; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
@@ -130,10 +152,10 @@ $("authForm").addEventListener("submit",async e=>{
 });
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
-$("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);if(requestMarkers.pickup)requestMarkers.pickup.setLatLng([pickup.lat,pickup.lng]);else requestMarkers.pickup=L.marker([pickup.lat,pickup.lng]).addTo(requestMap).bindPopup("نقطة الانطلاق");}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
+$("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
- try{if(!pickup)throw new Error("حدد موقع الانطلاق أولًا.");destination=point($("destLat").value,$("destLng").value);if(!validPoint(destination))throw new Error("إحداثيات الوجهة غير صحيحة.");
+ try{if(!pickup)throw new Error("اضغط «موقعي الحالي» لتحديد نقطة الانطلاق.");if(!validPoint(destination))throw new Error("ابحث عن الوجهة أو اضغط على موقعها في الخريطة.");
  const tripId=requestId();
  const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","created"), locationRef=doc(db,"tripLocations",tripId);
  await runTransaction(db,async tx=>{
