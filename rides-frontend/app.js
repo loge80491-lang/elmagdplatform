@@ -384,7 +384,8 @@ function validDispatchInboxItem(value,expectedCaptainUid,nowMs=Date.now()){
  if(!p||keys.length!==2||!keys.includes("lat")||!keys.includes("lng")||!validPoint(p))return false;
  if(!Number.isFinite(value.requestedAtMs)||!Number.isFinite(value.expiresAtMs)||value.requestedAtMs>nowMs||nowMs-value.requestedAtMs>300000||value.expiresAtMs<=nowMs||value.expiresAtMs-nowMs>300000||value.expiresAtMs<=value.requestedAtMs)return false;
  if(value.vehicleType!==undefined&&(typeof value.vehicleType!=="string"||!value.vehicleType.trim()||value.vehicleType.length>40))return false;
- return Object.keys(value).every(k=>["tripId","captainUid","pickup","requestedAtMs","expiresAtMs","vehicleType"].includes(k));
+ if(value.distanceKm!==undefined&&(!Number.isFinite(value.distanceKm)||value.distanceKm<0||value.distanceKm>15.001))return false;
+ return Object.keys(value).every(k=>["tripId","captainUid","pickup","requestedAtMs","expiresAtMs","vehicleType","distanceKm"].includes(k));
 }
 function subscribeCaptainTrips(){
  if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
