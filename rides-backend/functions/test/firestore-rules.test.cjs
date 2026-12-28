@@ -8,7 +8,7 @@ const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDo
 let env;
 async function assertSucceedsNamed(label, operation) {
   try { return await assertSucceeds(operation()); }
-  catch (error) { error.message = `${label}: ${error.message}`; throw error; }
+  catch (error) { throw new Error(`${label}: ${error.message}`, { cause: error }); }
 }
 test.before(async()=>{
   env = await initializeTestEnvironment({
