@@ -221,7 +221,7 @@ async function route(req,res) {
     const q=await pool.query(`SELECT r.id,r.status,r.pickup,r.destination,r.package_description,r.cod_amount,r.created_at,r.shipment_id,c.display_name AS customer_name,c.phone_e164 AS customer_phone,s.tracking_code,count(o.id)::int AS offer_count,max(o.amount) FILTER(WHERE o.status='accepted') AS accepted_amount,max(ca.display_name) FILTER(WHERE o.status='accepted') AS accepted_carrier FROM shipping_quote_requests r JOIN actors c ON c.id=r.customer_id LEFT JOIN shipping_quote_offers o ON o.request_id=r.id LEFT JOIN actors ca ON ca.id=o.carrier_id LEFT JOIN carrier_shipments s ON s.id=r.shipment_id WHERE ($1='' OR r.status=$1) GROUP BY r.id,c.display_name,c.phone_e164,s.tracking_code ORDER BY r.created_at DESC LIMIT $2`,[status,limit]);
     return json(res,200,{requests:q.rows,limit});
   }
-  const shippingDispute=path.match(/^\\/v1\\/shipping\\/shipments\\/([0-9a-f-]+)\\/disputes$/i);
+  const shippingDispute=path.match(/^\/v1\/shipping\/shipments\/([0-9a-f-]+)\/disputes$/i);
   if(method==='POST'&&shippingDispute){
     const a=await needAuth(req,res,['customer','carrier','courier']);if(!a)return;if(!(await enforceRateLimit(req,res,'shipping_dispute_open',5,60*60*1000)))return;
     const b=await body(req),category=clean(b.category),subject=clean(b.subject),description=clean(b.description);
@@ -241,7 +241,7 @@ async function route(req,res) {
     const a=await needAuth(req,res,['admin']);if(!a)return;const status=clean(url.searchParams.get('status'));if(status&&!['open','in_review','resolved','rejected'].includes(status))return json(res,400,{error:'invalid_dispute_state'});
     const q=await pool.query(`SELECT d.id,d.shipment_id,d.category,d.subject,d.description,d.status,d.resolution_note,d.created_at,d.updated_at,s.tracking_code,o.display_name AS opened_by_name,o.kind AS opened_by_kind,o.phone_e164 AS opened_by_phone FROM shipping_disputes d JOIN carrier_shipments s ON s.id=d.shipment_id JOIN actors o ON o.id=d.opened_by WHERE ($1='' OR d.status=$1) ORDER BY CASE WHEN d.status='open' THEN 0 WHEN d.status='in_review' THEN 1 ELSE 2 END,d.created_at DESC LIMIT 200`,[status]);return json(res,200,{disputes:q.rows});
   }
-  const adminShippingDispute=path.match(/^\\/v1\\/admin\\/shipping\\/disputes\\/([0-9a-f-]+)\\/state$/i);
+  const adminShippingDispute=path.match(/^\/v1\/admin\/shipping\/disputes\/([0-9a-f-]+)\/state$/i);
   if(method==='POST'&&adminShippingDispute){
     const a=await needAuth(req,res,['admin']);if(!a)return;const b=await body(req),next=clean(b.status),note=clean(b.note);
     if(!['in_review','resolved','rejected'].includes(next)||note.length>2000||(next!=='in_review'&&note.length<5))return json(res,400,{error:'invalid_dispute_resolution'});
