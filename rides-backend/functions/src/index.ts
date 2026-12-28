@@ -17,11 +17,24 @@ const km = (a: any,b: any) => {
   const h=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;
   return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
 };
-// Development placeholder only. Replace with an approved tariff and road-route distance before launch.
-const fare = (distance:number, minutes:number) => ({
-  currency:"EGP", tariffVersion:"DEV_ONLY", base:15, distance:distance*5,
-  time:minutes*0.5, total:Math.max(20,Math.round((15+distance*5+minutes*.5)*100)/100)
-});
+// Fare is calculated only from an explicitly enabled admin tariff.
+// Distance currently uses straight-line coordinates, not road-routing distance.
+const fare = (distance:number, minutes:number, tariff:any) => {
+  if(!tariff || tariff.tariffEnabled!==true) return {
+    currency:"EGP",status:"tariff_not_active",tariffVersion:"NONE",total:null
+  };
+  const base=Number(tariff.baseFare), perKm=Number(tariff.perKm);
+  const perMinute=Number(tariff.perMinute), minimum=Number(tariff.minimumFare);
+  if(![base,perKm,perMinute,minimum].every(Number.isFinite)
+    ||[base,perKm,perMinute,minimum].some(v=>v<0))
+    throw new HttpsError("failed-precondition","إعدادات التعريفة غير صالحة؛ راجع لوحة الإدارة");
+  const distanceCost=distance*perKm, timeCost=minutes*perMinute;
+  const total=Math.round(Math.max(minimum,base+distanceCost+timeCost)*100)/100;
+  return {currency:"EGP",status:"estimated",tariffVersion:String(tariff.tariffVersion??"1"),
+    calculationMethod:"straight_line_distance",distanceKm:Math.round(distance*100)/100,
+    durationMinutes:Math.round(minutes*100)/100,base,distance:Math.round(distanceCost*100)/100,
+    time:Math.round(timeCost*100)/100,minimum,total};
+};
 
 export const createTrip = onCall(async r => {
   const customerId=uid(r), {pickup,destination,requestId}=r.data ?? {};
@@ -90,7 +103,9 @@ export const advanceTrip = onCall(async r=>{
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   let output:any;
   await db.runTransaction(async tx=>{
-    const [t,e]=await Promise.all([tx.get(trip),tx.get(event)]);
+    const [t,e,tariffSnap]=await Promise.all([
+      tx.get(trip),tx.get(event),tx.get(db.collection("adminSettings").doc("main"))
+    ]);
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=t.data()!, state=d.state as State;
     if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
@@ -107,7 +122,7 @@ export const advanceTrip = onCall(async r=>{
     if(nextState==="finished"){
       patch.finishedAt=FieldValue.serverTimestamp();
       const start=d.startedAt?.toMillis?.() ?? Date.now();
-      patch.fare=fare(km(d.pickup,d.destination),Math.max(0,(Date.now()-start)/60000));
+      patch.fare=fare(km(d.pickup,d.destination),Math.max(0,(Date.now()-start)/60000),tariffSnap.data());
     }
     if(nextState==="cancelled") patch.cancelledAt=FieldValue.serverTimestamp();
     tx.update(trip,patch);
