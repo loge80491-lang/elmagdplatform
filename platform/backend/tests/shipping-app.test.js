@@ -24,7 +24,7 @@ test('pending partner accounts are kept out of the active workspace until approv
   assert.match(app,/d\.actor\?\.state!==\x27approved\x27/);
   assert.match(app,/account_not_approved/);
 });
-test('shipping app keeps bearer token in memory and does not persist private API data offline',()=>{
+test('shipment cards open the public tracker with the selected tracking code',()=>{\n  assert.match(app,/track\\?code=.*encodeURIComponent\\(s\\.tracking_code\\)/);\n  const tracker=fs.readFileSync(path.join(root,'public/track.js'),'utf8');\n  assert.match(tracker,/URLSearchParams\\(window\\.location\\.search\\)/);\n  assert.match(tracker,/requestSubmit\\(\\)/);\n});\ntest('shipping app keeps bearer token in memory and does not persist private API data offline',()=>{
   assert.doesNotMatch(app,/localStorage|sessionStorage/);
   assert.match(worker,/url\.pathname\.startsWith\('\/v1\/'\)/);
   assert.match(worker,/if\(request\.method!=='GET'/);
