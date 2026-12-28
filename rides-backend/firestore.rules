@@ -148,8 +148,9 @@ service cloud.firestore {
       allow create, delete: if false;
     }
     match /trips/{tripId} {
-      allow read: if isAdmin() || tripMember(resource.data)
-        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
+      allow read: if tripMember(resource.data)
+        || (resource.data.state == 'requested' && verifiedOnlineCaptain())
+        || isAdmin();
       allow create: if validTripCreate(tripId);
       allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
       allow delete: if false;
