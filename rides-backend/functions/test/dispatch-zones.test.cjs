@@ -43,10 +43,18 @@ test("no selected eligible service zone means no fallback location",()=>{
   assert.equal(result,null);
 });
 
-test("stale GPS cannot override a zone-centre fallback",()=>{
+test("stale live GPS is rejected and cannot use a zone-centre fallback",()=>{
   const result=resolveCaptainDispatchLocation({
     liveLocation:{lat:30.5,lng:31.5},locationUpdatedAtMs:700_000,nowMs:1_000_000,
     selectedZoneIds:["west"],eligibleZoneIds:["west"],areas,pickup:{lat:30,lng:31}
   });
-  assert.equal(result.source,"zone_center");
+  assert.equal(result,null);
+});
+
+test("a future-dated live GPS fix is rejected rather than treated as missing",()=>{
+  const result=resolveCaptainDispatchLocation({
+    liveLocation:{lat:30.5,lng:31.5},locationUpdatedAtMs:1_001_000,nowMs:1_000_000,
+    selectedZoneIds:["west"],eligibleZoneIds:["west"],areas,pickup:{lat:30,lng:31}
+  });
+  assert.equal(result,null);
 });
