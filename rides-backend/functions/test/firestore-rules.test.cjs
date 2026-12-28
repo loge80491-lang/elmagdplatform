@@ -366,6 +366,49 @@ test("customer offer selection closes every competing offer atomically and only 
  for(const offer of offers.docs) assert.equal(offer.data().status,offer.id===trip.captainId?"accepted":"closed");
 });
 
+test("offer revision forces customer to refresh a stale offer list before choosing", async()=>{
+ const customerId="revision-customer", captainA="revision-captain-a", captainB="revision-captain-b", captainC="revision-captain-c", tripId="revision-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  for(const id of [captainA,captainB,captainC]) await setDoc(doc(db,"captains",id),{role:"captain",verificationStatus:"verified",availability:"online"});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",offersRevision:0,requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+  for(const [id,price] of [[captainA,120],[captainB,130]]) await setDoc(doc(db,"trips",tripId,"offers",id),{captainId:id,captainName:id,price,status:"pending",requestId:"revision-seed-"+id,createdAt:new Date()});
+ });
+ const customer=env.authenticatedContext(customerId).firestore();
+ const staleOffers=await getDocs(collection(customer,"trips",tripId,"offers"));
+ const staleTrip=await getDoc(doc(customer,"trips",tripId));
+ const captain=env.authenticatedContext(captainC).firestore();
+ await assertSucceeds(runTransaction(captain,async tx=>{
+  const tripRef=doc(captain,"trips",tripId),trip=await tx.get(tripRef);
+  tx.update(tripRef,{offersRevision:Number(trip.data().offersRevision||0)+1});
+  tx.set(doc(captain,"trips",tripId,"offers",captainC),{captainId:captainC,captainName:"C",price:140,status:"pending",requestId:"revision-offer-c",createdAt:serverTimestamp()});
+ }));
+ await assert.rejects(runTransaction(customer,async tx=>{
+  const trip=await tx.get(doc(customer,"trips",tripId));
+  assert.notEqual(Number(trip.data().offersRevision||0),Number(staleTrip.data().offersRevision||0));
+  for(const oldOffer of staleOffers.docs) await tx.get(oldOffer.ref);
+  throw new Error("stale offers snapshot");
+ }),/stale offers snapshot/);
+ const refreshed=await getDocs(collection(customer,"trips",tripId,"offers"));
+ assert.equal(refreshed.size,3);
+ await assertSucceeds(runTransaction(customer,async tx=>{
+  const tripRef=doc(customer,"trips",tripId),winnerRef=doc(customer,"trips",tripId,"offers",captainA);
+  const trip=await tx.get(tripRef),winner=await tx.get(winnerRef);
+  assert.equal(trip.data().offersRevision,1);
+  assert.equal(winner.data().status,"pending");
+  const others=await Promise.all(refreshed.docs.filter(x=>x.id!==captainA).map(x=>tx.get(x.ref)));
+  tx.update(tripRef,{captainId:captainA,state:"accepted",agreedPrice:winner.data().price,acceptedAt:serverTimestamp(),acceptedOfferId:captainA,offersStatus:"closed"});
+  tx.update(winnerRef,{status:"accepted",respondedAt:serverTimestamp()});
+  others.forEach(x=>tx.update(x.ref,{status:"closed",respondedAt:serverTimestamp()}));
+  tx.set(doc(customer,"tripEvents",tripId,"events","offer_"+captainA+"_accept"),{actorId:customerId,captainId:captainA,price:winner.data().price,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(customer,"tripLocations",tripId),{customerId,captainId:captainA,updatedAt:serverTimestamp()},{merge:true});
+ }));
+ const finalOffers=await getDocs(collection(customer,"trips",tripId,"offers"));
+ for(const item of finalOffers.docs) assert.equal(item.data().status,item.id===captainA?"accepted":"closed");
+});
+ 
 test("verified captain can save only their own valid location for nearby-trip filtering", async()=>{
  const captainId="nearby-location-captain";
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"offline"});});
