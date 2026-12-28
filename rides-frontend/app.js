@@ -23,7 +23,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, gpsWritePending=false, gpsShareRequested=false, gpsShareButton=null, registrationInProgress=false, liveMap=null, liveMapTripId=null, liveMapHasFit=false, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -76,7 +76,7 @@ const respondToOfferDirect=async(tripId,captainId,decision)=>{
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
-function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;liveMapHasFit=false;if(liveMap){liveMap.remove();liveMap=null;}}
+function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;gpsShareRequested=false;gpsShareButton=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;liveMapHasFit=false;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){btn.disabled=busy;}
 function updateRequestRoute(){
  if(requestMarkers.destination)requestMarkers.destination.remove();
@@ -264,7 +264,8 @@ function addAction(el,label,nextState){
  el.append(btn);
 }
 function beginTripGpsSharing(tripId,shareButton){
- if(!navigator.geolocation){msg("liveStatus","هذا الجهاز أو المتصفح لا يدعم تحديد الموقع.");return;}
+ gpsShareRequested=true;gpsShareButton=shareButton||gpsShareButton;
+ if(!navigator.geolocation){gpsShareRequested=false;msg("liveStatus","هذا الجهاز أو المتصفح لا يدعم تحديد الموقع.");return;}
  if(watchId!==null&&watchTripId===tripId){msg("liveStatus","مشاركة موقعك مفعّلة لهذه الرحلة.");return;}
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);
  watchTripId=tripId;lastGpsAt=0;
@@ -281,19 +282,28 @@ function beginTripGpsSharing(tripId,shareButton){
    },{merge:true});
    msg("liveStatus","مشاركة موقعك المباشر مفعّلة للطرف الآخر في الرحلة.");
   }catch(e){
-   msg("liveStatus","تعذر إرسال الموقع: "+(e.message||"تحقق من الاتصال وصلاحية الرحلة."));
+   const transient=["unavailable","deadline-exceeded"].includes(e.code);
+   if(transient)msg("liveStatus","الاتصال بالخادم متوقف مؤقتًا؛ سنحاول استئناف مشاركة الموقع عند عودة الاتصال.");
+   else{gpsShareRequested=false;msg("liveStatus","تعذر إرسال الموقع: "+(e.message||"تحقق من صلاحية الرحلة."));}
    if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);
    watchId=null;watchTripId=null;
-   if(shareButton){shareButton.disabled=false;shareButton.textContent="إعادة محاولة مشاركة موقعي";}
+   if(shareButton){shareButton.disabled=false;shareButton.textContent=transient?"إعادة الاتصال ومتابعة المشاركة":"إعادة محاولة مشاركة موقعي";}
   }finally{gpsWritePending=false;}
  },err=>{
   const reason=err.code===1?"لم تسمح بإذن الموقع.":err.code===2?"تعذر تحديد موقع الجهاز.":"انتهت مهلة تحديد الموقع.";
   msg("liveStatus",reason+" يمكنك مراجعة إذن الموقع من إعدادات المتصفح.");
   if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);
-  watchId=null;watchTripId=null;
+  watchId=null;watchTripId=null;gpsShareRequested=false;
   if(shareButton){shareButton.disabled=false;shareButton.textContent="إعادة محاولة مشاركة موقعي";}
  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
+window.addEventListener("offline",()=>{if(gpsShareRequested)msg("liveStatus","الاتصال بالإنترنت منقطع؛ سيُستأنف إرسال الموقع عند عودته.");});
+window.addEventListener("online",()=>{
+ if(gpsShareRequested&&watchId===null&&activeTrip&&["accepted","arrived","started"].includes(activeTrip.state)){
+  msg("liveStatus","عاد الاتصال؛ جارٍ استئناف مشاركة الموقع...");
+  beginTripGpsSharing(activeTrip.id,gpsShareButton);
+ }
+});
 function initLiveMap(tripId){
  if(liveMap&&liveMapTripId===tripId){setTimeout(()=>liveMap?.invalidateSize(),100);return;}
  if(liveMap){liveMap.remove();liveMap=null;}
