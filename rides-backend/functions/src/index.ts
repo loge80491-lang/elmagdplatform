@@ -270,3 +270,33 @@ export const respondToOffer = onCall(async r => {
   });
   return {tripId,state:decision==="accept"?"accepted":"requested"};
 });
+
+/** Save the signed-in account owner's WhatsApp number through a trusted callable. */
+export const saveContactPhone = onCall(async r => {
+  const actor=uid(r), raw=r.data?.phone;
+  if(typeof raw!=="string") throw new HttpsError("invalid-argument","رقم واتساب مطلوب");
+  const phone=raw.replace(/[^0-9]/g,"");
+  if(phone.length<10||phone.length>15) throw new HttpsError("invalid-argument","رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا مع كود الدولة");
+  const userRef=db.collection("users").doc(actor), captainRef=db.collection("captains").doc(actor);
+  await db.runTransaction(async tx=>{
+    const [u,c]=await Promise.all([tx.get(userRef),tx.get(captainRef)]);
+    if(u.exists) tx.update(userRef,{phone,phoneUpdatedAt:FieldValue.serverTimestamp()});
+    else if(c.exists) tx.update(captainRef,{phone,phoneUpdatedAt:FieldValue.serverTimestamp()});
+    else throw new HttpsError("failed-precondition","ملف الحساب غير موجود");
+  });
+  return {saved:true};
+});
+
+/** Reveal WhatsApp contacts only to both parties after a trip is accepted. */
+export const getTripContacts = onCall(async r => {
+  const actor=uid(r), tripId=r.data?.tripId;
+  if(typeof tripId!=="string") throw new HttpsError("invalid-argument","رقم الرحلة غير صحيح");
+  const trip=await db.collection("trips").doc(tripId).get();
+  if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+  const d=trip.data()!;
+  if(!["accepted","arrived","started"].includes(d.state)||(d.customerId!==actor&&d.captainId!==actor))
+    throw new HttpsError("permission-denied","بيانات التواصل متاحة لطرفي الرحلة بعد القبول فقط");
+  const [customer,captain]=await Promise.all([db.collection("users").doc(d.customerId).get(),db.collection("captains").doc(d.captainId).get()]);
+  const clean=(v:any)=>({name:String(v?.displayName??"").slice(0,100),phone:String(v?.phone??"")});
+  return {customer:clean(customer.data()),captain:clean(captain.data())};
+});
