@@ -19,5 +19,5 @@ test('marketplace routes enforce approved store and merchant ownership', () => {
 });
 test('customer list endpoints scope records to authenticated actor', () => {
   assert.match(source, /WHERE customer_id=\$1 ORDER BY created_at DESC LIMIT 100/);
-  assert.match(source, /WHERE carrier_id=\$1 ORDER BY created_at DESC LIMIT 100/);
+  assert.match(source, /WHERE s\.carrier_id=\$1 ORDER BY s\.created_at DESC LIMIT 100/);
 });
