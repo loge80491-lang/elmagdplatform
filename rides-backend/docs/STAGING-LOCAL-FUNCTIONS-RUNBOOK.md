@@ -1,6 +1,6 @@
 # Two-device Staging — local dispatcher runbook
 
-Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. The latest revision's build/unit and Firestore Emulator job passed; the second CI job is still running its rules/integration checks and has not yet completed frontend/admin syntax and exact Staging Web App binding checks. The real Firebase Staging execution and two-device ride test remain outstanding.**
+Status: **owner confirms the separate Spark project, Email/Password Authentication, and Cloud Firestore setup are complete. Both GitHub Actions workflows passed on the latest code revision: build/unit tests, Firestore Emulator rules/integration tests, frontend/admin syntax checks, exact production and Staging Web App project bindings, and Firebase configuration validation. The real Firebase Staging execution and two-device ride test remain outstanding.**
 
 Branch: `experiment/firestore-direct-backend`  
 Production project (blocked): `elmagd-dddd4`  
