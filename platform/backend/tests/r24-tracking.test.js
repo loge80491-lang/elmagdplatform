@@ -5,4 +5,4 @@ test('tracking response does not request private address or contact fields',()=>
 
 test('tracking codes use a 128-bit random token to resist enumeration',()=>{assert.match(src,/randomBytes\(16\)/);});
 
-test('public tracking is rate limited and responses are not cached',()=>{assert.match(src,/public_tracking',60,60\\*1000/);assert.match(src,/cache-control':'no-store'/);});
+test('public tracking is rate limited and responses are not cached',()=>{assert.match(src,/public_tracking',60,60\*1000/);assert.match(src,/cache-control':'no-store'/);});
