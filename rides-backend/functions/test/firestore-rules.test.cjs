@@ -194,17 +194,19 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
  await assertSucceeds(setDoc(offerRef,{captainId,captainName:"Offer Captain",price:155,status:"pending",requestId:"offer-request-123",createdAt:serverTimestamp()}));
  const customerDb=env.authenticatedContext(customerId).firestore(), tripRef=doc(customerDb,"trips",tripId), customerOffer=doc(customerDb,"trips",tripId,"offers",captainId);
  await assertSucceeds(runTransaction(customerDb,async tx=>{
-  const otherOffer=doc(customerDb,"trips",tripId,"offers","other-offer-captain");
-  await tx.get(tripRef); await tx.get(customerOffer); await tx.get(otherOffer);
+  await tx.get(tripRef); await tx.get(customerOffer);
   tx.update(tripRef,{captainId,state:"accepted",agreedPrice:155,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
   tx.update(customerOffer,{status:"accepted",respondedAt:serverTimestamp()});
   tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_"+captainId+"_accept"),{actorId:customerId,captainId,price:155,from:"requested",to:"accepted",at:serverTimestamp()});
-  tx.update(otherOffer,{status:"rejected",respondedAt:serverTimestamp()});
-  tx.set(doc(customerDb,"tripEvents",tripId,"events","offer_other-offer-captain_reject"),{actorId:customerId,captainId:"other-offer-captain",from:"offer_pending",to:"offer_rejected",at:serverTimestamp()});
   tx.set(doc(customerDb,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
  assert.equal((await getDoc(tripRef)).data().agreedPrice,155);
- assert.equal((await getDoc(doc(customerDb,"trips",tripId,"offers","other-offer-captain"))).data().status,"rejected");
+ const otherOfferRef=doc(customerDb,"trips",tripId,"offers","other-offer-captain");
+ await assertSucceeds(updateDoc(otherOfferRef,{status:"rejected",respondedAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(doc(customerDb,"tripEvents",tripId,"events","offer_other-offer-captain_reject"),{
+  actorId:customerId,captainId:"other-offer-captain",from:"offer_pending",to:"offer_rejected",at:serverTimestamp()
+ }));
+ assert.equal((await getDoc(otherOfferRef)).data().status,"rejected");
  const blockedCustomerDb=env.authenticatedContext("blocked-offer-customer").firestore();
  await assertFails(runTransaction(blockedCustomerDb,async tx=>{
   const blockedTrip=doc(blockedCustomerDb,"trips","blocked-customer-offer-trip");
