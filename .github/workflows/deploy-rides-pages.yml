@@ -33,19 +33,21 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Prepare static site
+      - name: Verify and list deployment root
         run: |
-          mkdir -p public
-          cp -R rides-frontend/. public/
-          test -s public/index.html
-          test -s public/app.js
-          test -s public/styles.css
-          test -s public/firebase-config.js
+          echo "=== Files in the exact directory to be uploaded ==="
+          ls -laR rides-frontend
+          echo "=== Root entry point check ==="
+          test -s rides-frontend/index.html
+          test -s rides-frontend/app.js
+          test -s rides-frontend/styles.css
+          test -s rides-frontend/firebase-config.js
+          echo "PASS: rides-frontend/index.html is at the upload root"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: rides-frontend
 
       - name: Deploy to GitHub Pages
         id: deployment
