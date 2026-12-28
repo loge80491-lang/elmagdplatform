@@ -77,7 +77,7 @@ const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
 function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
-function setBusy(btn,busy){btn.disabled=busy;}
+function setBusy(btn,busy){if(btn)btn.disabled=busy;}
 function updateRequestRoute(){
  if(requestMarkers.destination)requestMarkers.destination.remove();
  if(destination)requestMarkers.destination=L.marker([destination.lat,destination.lng]).addTo(requestMap).bindPopup("الوجهة");
@@ -132,7 +132,7 @@ $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.pre
 // Keep the selected auth action even in mobile WebViews that omit SubmitEvent.submitter.
 document.querySelectorAll('#authForm button[type="submit"]').forEach(button=>button.addEventListener("click",()=>{requestedAuthMode=button.value==="register"?"register":"login";}));
 $("authForm").addEventListener("submit",async e=>{
- e.preventDefault(); const btn=e.submitter; const mode=(btn?.value||requestedAuthMode)==="register"?"register":"login"; setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
+ e.preventDefault(); const mode=(e.submitter?.value||requestedAuthMode)==="register"?"register":"login"; const btn=e.submitter||document.querySelector(`#authForm button[value="${mode}"]`); setBusy(btn,true); msg("authMessage",""); registrationInProgress=true; phoneSaveWarning=false;
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim();
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
