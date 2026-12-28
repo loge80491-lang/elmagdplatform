@@ -12,7 +12,7 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 - `advanceTrip`: arrived / started / finished / cancelled; requires a separately tested atomic state machine and event audit. Fare finalization cannot be trusted to client code.
 - `updateCaptainLocation`, `updateCustomerLocation`: live GPS writes remain disabled pending strict participant/state validation and location retention/cleanup design.
 - `getTripContacts`: cross-account phone disclosure remains disabled; internal trip chat remains available. The UI now explains this instead of making a failing callable request.
-- Lifecycle buttons and GPS tracking are visibly held back in the pilot UI; the interface no longer invokes unavailable Cloud Functions for these operations.
+- Lifecycle buttons and GPS tracking remain held back in the pilot UI. New Emulator coverage explicitly verifies that direct lifecycle writes and forged audit events are denied; do not enable these buttons until a complete atomic transition design is implemented.
 - `adminConfirmWalletTopUp`: intentionally disabled; no wallet writes or real-money flows.
 - Server-side fare calculation, push notifications, scheduled cleanup and dispatch automation remain unavailable on Spark-only direct Firestore.
 
@@ -21,8 +21,9 @@ Base: `main` at `b9fe735ae9777837566fa3439640a87f94016ecc`
 2. Created captain profile must be pending/offline with exact allowed fields; cannot self-verify or start online.
 3. Verified unblocked captain can toggle own availability; unverified, blocked, customer and other-user writes are denied.
 4. Captain cannot alter display name, verification status, phone or unrelated fields through availability update.
-5. Existing create-trip, accept-trip, offer-create, offer-accept/reject, admin and wallet-denial tests still pass.
-6. Concurrent captain acceptance must result in exactly one accepted captain.
+5. Direct customer/captain writes cannot advance or cancel trip state, and forged lifecycle audit events are denied.
+6. Existing create-trip, accept-trip, offer-create, offer-accept/reject, admin and wallet-denial tests still pass.
+7. Concurrent captain acceptance must result in exactly one accepted captain.
 
 ## Scope and safety
 This is a limited pilot, not a complete live dispatch backend. It is isolated on this branch and is not deployed. No Firebase rules or Cloud Functions are deployed; no GitHub Pages or Hostinger deployment; no WordPress `/rides/` or MEP changes; Blaze remains disabled. Do not represent this as ready for real rides.
