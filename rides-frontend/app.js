@@ -130,6 +130,23 @@ $("searchDestination").onclick=()=>searchLocation("destination");
 $("pickupAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("pickup");}});
 $("destinationAddress").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchLocation("destination");}});
 
+function setAuthMode(mode){
+ requestedAuthMode=mode==="register"?"register":"login";
+ const registering=requestedAuthMode==="register";
+ $("loginMode").classList.toggle("secondary",registering);
+ $("registerMode").classList.toggle("secondary",!registering);
+ $("loginMode").setAttribute("aria-pressed",String(!registering));
+ $("registerMode").setAttribute("aria-pressed",String(registering));
+ $("displayNameLabel").classList.toggle("hidden",!registering);
+ $("displayName").required=registering;
+ $("password").autocomplete=registering?"new-password":"current-password";
+ $("authSubmit").textContent=registering?"إنشاء الحساب":"تسجيل الدخول";
+ msg("authMessage","");
+}
+$("loginMode").addEventListener("click",()=>setAuthMode("login"));
+$("registerMode").addEventListener("click",()=>setAuthMode("register"));
+setAuthMode("login");
+
 // Run authentication directly from each button click. This avoids relying on WebView form submitter behavior.
 async function handleAuth(mode,btn){
  if(registrationInProgress)return;
@@ -164,11 +181,9 @@ async function handleAuth(mode,btn){
  }finally{
   registrationInProgress=false;
   authButtons.forEach(button=>setBusy(button,false));
-  requestedAuthMode="login";
  }
 }
-document.querySelectorAll('#authForm button[type="submit"]').forEach(button=>button.addEventListener("click",e=>{e.preventDefault();handleAuth(button.value==="register"?"register":"login",button);}));
-$("authForm").addEventListener("submit",e=>{e.preventDefault();handleAuth("login",document.querySelector('#authForm button[value="login"]'));});
+$("authForm").addEventListener("submit",e=>{e.preventDefault();handleAuth(requestedAuthMode,$("authSubmit"));});
 $("signOut").onclick=()=>signOut(auth);
 $("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
