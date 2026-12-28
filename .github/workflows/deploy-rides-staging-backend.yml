@@ -58,7 +58,7 @@ jobs:
         working-directory: rides-backend
         run: |
           node -e 'const a=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(a.project_id!=="elmaged-staging-30153") process.exit(1)'
-          firebase deploy --only firestore:rules,functions --project elmaged-staging-30153 --non-interactive
+          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project elmaged-staging-30153 --non-interactive
 
       - name: Remove temporary credentials
         if: always()
