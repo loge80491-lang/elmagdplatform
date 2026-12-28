@@ -15,6 +15,7 @@ test("allows a verified, online, unblocked captain with fresh GPS inside 15km", 
 test("rejects assigned or non-requested trips", () => {
   assert.equal(canDispatchTripToCaptain({...base,trip:{...base.trip,state:"accepted"}}), false);
   assert.equal(canDispatchTripToCaptain({...base,trip:{...base.trip,captainId:"other"}}), false);
+  assert.equal(canDispatchTripToCaptain({...base,trip:{...base.trip,captainId:""}}), false);
 });
 
 test("rejects unverified, offline, blocked, stale, or future-location captains", () => {
@@ -36,4 +37,13 @@ test("supports an explicit radius while rejecting invalid radius values", () => 
   assert.equal(canDispatchTripToCaptain({...base,radiusKm:0}), true);
   assert.equal(canDispatchTripToCaptain({...base,radiusKm:-1}), false);
   assert.equal(canDispatchTripToCaptain({...base,radiusKm:Number.NaN}), false);
+});
+
+test("fails closed for malformed runtime inputs", () => {
+  assert.equal(canDispatchTripToCaptain(null), false);
+  assert.equal(canDispatchTripToCaptain(undefined), false);
+  assert.equal(canDispatchTripToCaptain({...base,trip:null}), false);
+  assert.equal(canDispatchTripToCaptain({...base,captain:null}), false);
+  assert.equal(canDispatchTripToCaptain({...base,nowMs:Number.NaN}), false);
+  assert.equal(canDispatchTripToCaptain({...base,captain:{...base.captain,location:null}}), false);
 });
