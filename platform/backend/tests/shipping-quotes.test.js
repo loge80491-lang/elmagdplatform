@@ -40,6 +40,8 @@ test('migration and customer/carrier portal actions are wired',()=>{
   assert.match(portal,/shipping\/quote-requests\/mine/);
   assert.match(portal,/shipping-offer-accept/);
   assert.match(portal,/shipping-quote-cancel/);
+  assert.match(portal,/shipping\/disputes\/mine/);
+  assert.match(portal,/shipping_dispute/);
 });
 
 test('delivery location is consent-scoped, role-owned, rate-limited and cleared at terminal states',()=>{
