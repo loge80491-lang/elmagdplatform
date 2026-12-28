@@ -89,3 +89,9 @@
 - Added contract tests for migration order, session schema, JWT session binding, shipping-only active-session enforcement, legacy mobility/customer token compatibility, revocation and password-change behavior.
 - Shipping CI passed on commit `261242bed04efc45d770e3054c45575f09d77782`: syntax checks passed, migrations `schema.sql` + `002–022` applied to disposable PostgreSQL, migration plan completed, and 252 shipping/shared-security tests passed with 0 failures. The shipping workflow runs serially and excludes the cross-product `postgres.integration.test.js` suite to keep Smart Transport integration out of this release.
 - CI run: https://github.com/loge80491-lang/elmagdplatform/actions/runs/52375924544
+
+
+## OTP hardening follow-up (2026-12-28)
+- OTP issuance now takes a PostgreSQL transaction-scoped advisory lock per purpose/channel/destination hash before invalidating older challenges and inserting a new one. This serializes concurrent requests for the same contact so only the newest challenge remains active.
+- After provider delivery returns, the service requires the database to successfully mark the challenge as sent. If activation fails, the challenge is invalidated and the request fails closed rather than returning a usable challenge.
+- Added tests for advisory-lock use and delivery/activation failure. This remains provider-injected groundwork only; no real SMS/email adapter, endpoint or account recovery UI is enabled.
