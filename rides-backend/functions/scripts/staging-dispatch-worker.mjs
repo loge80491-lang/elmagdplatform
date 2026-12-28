@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const { applicationDefault, initializeApp } = require("firebase-admin/app");
 const { FieldPath, FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
 const { buildCaptainDispatchPlan } = require("../lib/dispatch-plan.js");
+const { isDispatchInboxStillEligible } = require("../lib/dispatch-inbox-eligibility.js");
 const { getTripEligibleZoneIds, resolveCaptainDispatchLocation } = require("../lib/dispatch-zones.js");
 
 const PRODUCTION_PROJECT_ID = "elmagd-dddd4";
@@ -109,8 +110,8 @@ async function readOnlineCandidates(db, trip, areas, eligibleZoneIds, nowMs) {
         verified: captain?.verificationStatus === "verified",
         online: captain?.availability === "online",
         blocked: captain?.blocked === true,
-        location: resolved?.location ?? null,
-        locationUpdatedAtMs: resolved?.locationUpdatedAtMs ?? Number.NaN,
+        location: resolved?.source === "live" ? resolved.location : null,
+        locationUpdatedAtMs: resolved?.source === "live" ? resolved.locationUpdatedAtMs : Number.NaN,
       },
     };
   }));
@@ -177,8 +178,8 @@ async function dispatchOne(db, tripDoc, areas) {
           verified: captain?.verificationStatus === "verified",
           online: captain?.availability === "online",
           blocked: captain?.blocked === true,
-          location: resolved?.location ?? null,
-          locationUpdatedAtMs: resolved?.locationUpdatedAtMs ?? Number.NaN,
+          location: resolved?.source === "live" ? resolved.location : null,
+          locationUpdatedAtMs: resolved?.source === "live" ? resolved.locationUpdatedAtMs : Number.NaN,
         },
       };
     }));
@@ -197,7 +198,11 @@ async function dispatchOne(db, tripDoc, areas) {
     for (const entry of entries) {
       const inboxRef = db.collection("captainDispatchInbox")
         .doc(entry.captainUid).collection("items").doc(tripId);
-      tx.set(inboxRef, entry);
+      const { captainLocationUpdatedAtMs, ...minimalPayload } = entry;
+      tx.set(inboxRef, {
+        ...minimalPayload,
+        captainLocationUpdatedAt: Timestamp.fromMillis(captainLocationUpdatedAtMs),
+      });
     }
     tx.create(markerRef, {
       tripId,
@@ -210,7 +215,7 @@ async function dispatchOne(db, tripDoc, areas) {
   });
 }
 
-async function revokeUnavailableInbox(db) {
+async function revokeUnavailableInbox(db, areas) {
   // Restrict cleanup to the dedicated dispatch inbox hierarchy. A broad
   // collectionGroup("items") scan could otherwise delete unrelated app items
   // that happen to lack expiresAtMs.
@@ -230,13 +235,51 @@ async function revokeUnavailableInbox(db) {
       for (const item of page.docs) {
         const data = item.data();
         const tripId = typeof data.tripId === "string" ? data.tripId : "";
-        let unavailable = !Number.isFinite(data.expiresAtMs) || data.expiresAtMs <= Date.now();
-        if (tripId && !unavailable) {
-          const trip = await db.collection("trips").doc(tripId).get();
-          const d = trip.data();
-          unavailable = !trip.exists || d?.state !== "requested" || d?.captainId != null;
+        let eligible = false;
+        if (tripId && Number.isFinite(data.expiresAtMs) && data.expiresAtMs > Date.now()) {
+          const [tripSnap, captainSnap, locationSnap] = await Promise.all([
+            db.collection("trips").doc(tripId).get(),
+            db.collection("captains").doc(ownerRef.id).get(),
+            db.collection("captainLocations").doc(ownerRef.id).get(),
+          ]);
+          const trip = tripSnap.data();
+          const captain = captainSnap.data();
+          const location = locationSnap.data();
+          const locationUpdatedAtMs = timestampMs(location?.updatedAt);
+          const invitationLocationMs = timestampMs(data.captainLocationUpdatedAt);
+          eligible = isDispatchInboxStillEligible({
+            trip: tripSnap.exists ? {
+              tripId,
+              state: trip?.state,
+              captainId: trip?.captainId ?? null,
+              pickup: trip?.pickup,
+              requestedAtMs: timestampMs(trip?.requestedAt),
+            } : null,
+            captain: captainSnap.exists ? {
+              uid: ownerRef.id,
+              verified: captain?.verificationStatus === "verified",
+              online: captain?.availability === "online",
+              blocked: captain?.blocked === true,
+              serviceZoneIds: Array.isArray(captain?.serviceZoneIds) ? captain.serviceZoneIds : [],
+            } : null,
+            location: locationSnap.exists && Number.isFinite(locationUpdatedAtMs) ? {
+              lat: location?.lat,
+              lng: location?.lng,
+              updatedAtMs: locationUpdatedAtMs,
+            } : null,
+            inbox: {
+              tripId,
+              captainUid: ownerRef.id,
+              expiresAtMs: data.expiresAtMs,
+              captainLocationUpdatedAtMs: invitationLocationMs,
+            },
+            areas,
+            nowMs: Date.now(),
+            radiusKm: DISPATCH_RADIUS_KM,
+            inviteTtlMs: INVITE_TTL_MS,
+          });
         }
-        if (unavailable) deletions.push(item.ref);
+        if (!eligible) deletions.push(item.ref);
       }
 
       for (let i = 0; i < deletions.length; i += 450) {
@@ -291,7 +334,7 @@ async function main() {
       ]);
       const areas = serviceAreasFromSnapshot(areasSnap);
       for (const tripDoc of tripsSnap.docs) dispatched += await dispatchOne(db, tripDoc, areas);
-      revoked = await revokeUnavailableInbox(db);
+      revoked = await revokeUnavailableInbox(db, areas);
       if (dispatched || revoked) {
         process.stdout.write(`موزّع محلي: دعوات جديدة=${dispatched}، دعوات ملغاة/منتهية=${revoked}\n`);
       }
