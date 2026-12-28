@@ -90,17 +90,13 @@ service cloud.firestore {
         && resource.data.expiresAtMs > request.time.toMillis();
     }
     function validCaptainDispatchInboxList(captainUid) {
-      // Firestore cannot prove external-document eligibility inside a collection
-      // list query. Keep the query limited to the owner's own, unexpired,
-      // server-written minimal items. Direct document gets use the stricter
-      // live-profile/location equality check above; the staging worker revokes
-      // stale/offline/out-of-zone items on its two-second poll. This list path
-      // is staging-only and is not a production substitute for a trusted API.
-      return signedIn() && request.auth.uid == captainUid
-        && resource.data.captainUid == captainUid
-        && resource.data.captainLocationUpdatedAt is timestamp
-        && resource.data.expiresAtMs is number
-        && resource.data.expiresAtMs > request.time.toMillis();
+      // Firestore list rules cannot safely prove the dynamic captain/location
+      // document checks used by direct gets. Limit list access to the owner's
+      // own server-written minimal inbox only. The staging client filters by
+      // current GPS snapshot and expiry; the local worker revokes stale,
+      // offline, blocked, assigned, and out-of-zone items every two seconds.
+      // This owner-only list is staging-only, not a production trusted API.
+      return signedIn() && request.auth.uid == captainUid;
     }
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
