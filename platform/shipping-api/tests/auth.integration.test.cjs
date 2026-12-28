@@ -66,6 +66,16 @@ async function main() {
     assert.equal(me.status,200);
     assert.equal(me.body.operator.role,'carrier');
     assert.equal(me.body.operator.status,'pending');
+    const sessionsBefore=await request('/v1/auth/sessions','GET',undefined,login.body.session.token);
+    assert.equal(sessionsBefore.status,200);
+    assert.ok(sessionsBefore.body.sessions.some(session=>session.current===true));
+    const registrationSession=sessionsBefore.body.sessions.find(session=>session.current===false);
+    assert.ok(registrationSession);
+    const revokedSession=await request(`/v1/auth/sessions/${registrationSession.id}/revoke`,'POST',{},login.body.session.token);
+    assert.equal(revokedSession.status,200);
+    const sessionsAfter=await request('/v1/auth/sessions','GET',undefined,login.body.session.token);
+    assert.equal(sessionsAfter.status,200);
+    assert.equal(sessionsAfter.body.sessions.some(session=>session.id===registrationSession.id),false);
     const pendingCreate=await request('/v1/shipments','POST',{
       customerSubject:'customer-ci',customerIssuer:'ci-issuer',
       sender:{name:'Sender'},recipient:{name:'Recipient'},
