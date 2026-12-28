@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const path = require('node:path');
+const {Client} = require('pg');
 
 const port=Number(process.env.SHIPPING_AUTH_TEST_PORT || 18765);
 const base=`http://127.0.0.1:${port}`;
@@ -58,6 +59,47 @@ async function main() {
     assert.equal(me.status,200);
     assert.equal(me.body.operator.role,'courier');
     assert.equal(me.body.operator.status,'pending');
+    const pendingCreate=await request('/v1/shipments','POST',{
+      customerSubject:'customer-ci',customerIssuer:'ci-issuer',
+      sender:{name:'Sender'},recipient:{name:'Recipient'},
+      pickup:{city:'Giza'},destination:{city:'Cairo'},
+      packageDescription:'CI test package',codAmount:0
+    },token);
+    assert.equal(pendingCreate.status,403);
+
+    const adminDb=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
+    await adminDb.connect();
+    try { await adminDb.query("UPDATE shipping.operators SET status='approved' WHERE phone_e164=$1",[phone]); }
+    finally { await adminDb.end(); }
+    const idempotencyKey=`shipment-test-${process.pid}-000001`;
+    const payload={
+      customerSubject:'customer-ci',customerIssuer:'ci-issuer',
+      sender:{name:'Sender'},recipient:{name:'Recipient'},
+      pickup:{city:'Giza'},destination:{city:'Cairo'},
+      packageDescription:'CI test package',codAmount:0,deliveryFee:75
+    };
+    const created=await request('/v1/shipments','POST',payload,login.body.session.token);
+    assert.equal(created.status,400); // Creation requires an explicit idempotency key header.
+    const createResponse=await fetch(base+'/v1/shipments',{
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':idempotencyKey},
+      body:JSON.stringify(payload)
+    });
+    const createdBody=await createResponse.json();
+    assert.equal(createResponse.status,201);
+    assert.ok(createdBody.shipment.tracking_code.startsWith('MG'));
+    const replayResponse=await fetch(base+'/v1/shipments',{
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':idempotencyKey},
+      body:JSON.stringify(payload)
+    });
+    const replayBody=await replayResponse.json();
+    assert.equal(replayResponse.status,200);
+    assert.equal(replayBody.replayed,true);
+    assert.equal(replayBody.shipment.id,createdBody.shipment.id);
+    const mine=await request('/v1/shipments/mine','GET',undefined,login.body.session.token);
+    assert.equal(mine.status,200);
+    assert.ok(mine.body.shipments.some(item=>item.id===createdBody.shipment.id));
 
     const logout=await request('/v1/auth/logout','POST',{},token);
     assert.equal(logout.status,200);
@@ -66,7 +108,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping auth integration passed: registration, duplicate protection, login, me, logout revocation, invalid password.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, pending-account gate, idempotent shipment creation, replay safety, carrier listing, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
