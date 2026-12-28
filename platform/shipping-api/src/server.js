@@ -117,7 +117,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/v1/mobility/') || url.pathname.startsWith('/v1/marketplace/') ||
         url.pathname.startsWith('/v1/merchant/') || url.pathname.startsWith('/v1/engineering/') ||
         url.pathname.startsWith('/v1/admin/actors') || url.pathname.startsWith('/v1/admin/commission-')) {
-      if (req.method==='GET' && url.pathname==='/v1/admin/partners') {
+      return json(res,404,{error:'not_found'});
+    }
+
+    if (req.method==='GET' && url.pathname==='/v1/admin/partners') {
       const admin=await authenticate(req);
       if (!admin) return json(res,401,{error:'unauthorized'});
       if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
@@ -169,9 +172,6 @@ const server = http.createServer(async (req, res) => {
         await client.query('ROLLBACK').catch(()=>{});
         throw error;
       } finally { client.release(); }
-    }
-
-    return json(res,404,{error:'not_found'});
     }
 
     if (req.method==='POST' && url.pathname==='/v1/auth/register') {
