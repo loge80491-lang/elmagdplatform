@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const deployHelper = path.resolve(__dirname, "../../scripts/deploy-staging-firestore.mjs");
-const validStagingId = "elmagd-rides-staging-abcd";
+const validStagingId = "elmaged-staging-30153";
 
 function runDeploy(projectId, confirmation) {
   const env = { ...process.env };
@@ -31,7 +31,7 @@ test("Firestore deploy helper refuses the production project", () => {
 });
 
 test("Firestore deploy helper refuses IDs outside the staging namespace", () => {
-  const result = runDeploy("another-project-1234", "another-project-1234");
+  const result = runDeploy("elmaged-staging-other", "elmaged-staging-other");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /رفض النشر/);
 });
