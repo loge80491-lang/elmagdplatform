@@ -20,3 +20,10 @@
 .vehicle-card strong{font-size:16px}
 .vehicle-card small{font-size:12px;color:#64748b;font-weight:500}
 @media(max-width:560px){.vehicle-options{gap:7px}.vehicle-card{min-height:125px;padding:10px 5px}.vehicle-icon{font-size:34px}.vehicle-card strong{font-size:14px}.vehicle-card small{font-size:10px}}
+
+.destination-search{margin:16px 0 8px}
+.destination-search input{border:2px solid #d4af37;border-radius:13px;min-height:52px;background:#fffdf7}
+#searchDestination{min-width:150px}
+#pickupStatus{display:block;flex:1;min-width:220px;line-height:1.7}
+#requestMap{height:360px;border-radius:16px;overflow:hidden;box-shadow:0 5px 20px #10213b12}
+@media(max-width:560px){#requestMap{height:330px}.destination-search input{min-height:50px}}
