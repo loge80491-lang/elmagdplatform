@@ -132,6 +132,11 @@ async function main() {
     const createdBody=await createResponse.json();
     assert.equal(createResponse.status,201);
     assert.ok(createdBody.shipment.tracking_code.startsWith('MG'));
+    const publicTracking=await request('/v1/tracking/'+createdBody.shipment.tracking_code);
+    assert.equal(publicTracking.status,200);
+    assert.equal(publicTracking.body.tracking.tracking_code,createdBody.shipment.tracking_code);
+    assert.ok(Array.isArray(publicTracking.body.tracking.events));
+    assert.equal(Object.hasOwn(publicTracking.body.tracking,'recipient'),false);
     const replayResponse=await fetch(base+'/v1/shipments',{
       method:'POST',
       headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':idempotencyKey},
@@ -207,7 +212,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, quote request listing/offers, admin partner approval/suspension audit, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, quote request listing/offers, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
