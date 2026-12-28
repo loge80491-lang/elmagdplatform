@@ -40,7 +40,7 @@ export function isWithinDispatchRadius(
   if (!isValidCoordinate(radiusKm) || radiusKm < 0) {
     throw new RangeError("Dispatch radius must be a finite non-negative number");
   }
-  return haversineKm(captain, pickup) <= radiusKm;
+  // Small tolerance avoids excluding a mathematically exact boundary due to floating-point rounding.\n  return haversineKm(captain, pickup) <= radiusKm + 1e-9;
 }
 
 export type CaptainDispatchStatus = Readonly<{
