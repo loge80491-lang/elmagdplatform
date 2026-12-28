@@ -182,4 +182,24 @@ test('carrier assignment and status changes roll back when audit-event insertion
   const tracking = await request(`/v1/track/${shipment.tracking_code}`);
   assert.equal(tracking.status, 200);
   assert.equal((await tracking.json()).tracking.state, 'delivered');
+
+  await pool.query(`DELETE FROM service_commission_settings WHERE service_code='carrier_delivery'`);
+  const noCommissionCreate = await request('/v1/carrier/shipments', 'POST', carrier.session.token,
+    shipmentPayload, { 'Idempotency-Key': `shipping-no-commission-${crypto.randomUUID()}` });
+  assert.equal(noCommissionCreate.status, 201);
+  const noCommissionShipment = (await noCommissionCreate.json()).shipment;
+  assert.equal(noCommissionShipment.tracking_code.length, 34);
+  const noCommissionAssign = await request('/v1/carrier/shipments/assign', 'POST',
+    carrier.session.token, { shipment_id: noCommissionShipment.id, courier_id: courier.actor.id });
+  assert.equal(noCommissionAssign.status, 200);
+  for (const state of ['picked_up', 'in_transit', 'delivered']) {
+    const update = await request(`/v1/carrier/shipments/${noCommissionShipment.id}/status`,
+      'POST', courier.session.token, { state });
+    assert.equal(update.status, 200, `shipment without commission rate ${state}`);
+    if (state === 'delivered') assert.equal((await update.json()).commission, null);
+  }
+  const persistedWithoutCommission = await pool.query(
+    'SELECT state FROM carrier_shipments WHERE id=$1', [noCommissionShipment.id]
+  );
+  assert.equal(persistedWithoutCommission.rows[0].state, 'delivered');
 });
