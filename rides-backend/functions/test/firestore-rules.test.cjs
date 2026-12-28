@@ -159,6 +159,8 @@ test("Firestore rules deny offer creation by strangers and allow customer reject
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Captain"});
+  await setDoc(doc(db,"captains","blocked-offer"),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Blocked Captain",blocked:true});
+  await setDoc(doc(db,"trips","blocked-offer-trip"),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"trips",tripId,"offers",captainId),{captainId,captainName:"Captain",price:90,status:"pending",requestId:"reject-offer-1",createdAt:new Date()});
  });
@@ -171,6 +173,11 @@ test("Firestore rules deny offer creation by strangers and allow customer reject
  assert.equal((await getDoc(offerRef)).data().status,"rejected");
  const stranger=env.authenticatedContext("reject-stranger").firestore();
  await assertFails(getDoc(doc(stranger,"trips",tripId,"offers",captainId)));
+ const blocked=env.authenticatedContext("blocked-offer").firestore();
+ await assertFails(setDoc(doc(blocked,"trips","blocked-offer-trip","offers","blocked-offer"),{
+  captainId:"blocked-offer",captainName:"Blocked Captain",price:90,status:"pending",
+  requestId:"blocked-offer-request",createdAt:serverTimestamp()
+ }));
 });
 
 test("Firestore rules accept one valid offer atomically and block spoofed offer acceptance", async()=>{
