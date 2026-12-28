@@ -109,3 +109,11 @@
 - Shipping PWA currently refreshes in-app notifications by polling the authenticated `/v1/notifications` endpoint while visible, every 30 seconds, and on reconnect/return to the foreground. This is not push delivery.
 - The shared notifications endpoint filters carrier-delivery events through shipment/quote participation checks. Keep any future shipping push subscriptions and delivery records scoped to shipping roles and shipment participants; do not alter Smart Transport notification behavior as part of this work.
 - Android remains a Capacitor WebView wrapper for the shipping PWA. Native secure storage, push registration, camera/document capture, offline recovery, signing and physical-device acceptance remain incomplete.
+
+
+## Shipping notification isolation hardening (2026-12-28)
+- Added authenticated `GET /v1/shipping/notifications`, restricted to carrier/courier sessions and returning only `carrier_delivery` events for shipments or quote records the signed-in actor participates in.
+- The endpoint returns `no-store` and does not expose mobility, marketplace, project or unrelated platform activity.
+- Updated the shipping PWA to consume the shipping-only endpoint; the existing shared `/v1/notifications` endpoint and its other product behavior remain unchanged.
+- Added contract tests for role restriction, participant scoping, no-store response and PWA endpoint usage.
+- This improves in-app notification isolation; it is not web push. Push subscription storage, VAPID/provider configuration, delivery retries and device registration remain pending and require a selected delivery approach.
