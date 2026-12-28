@@ -40,3 +40,12 @@ test('users can list, revoke one of their own sessions and log out the current s
 test('password change revokes previous sessions before issuing a replacement',()=>{
   assert.match(server,/UPDATE actor_sessions SET revoked_at=now\(\) WHERE actor_id=\$1 AND revoked_at IS NULL/);
 });
+
+test('shipping PWA displays sessions and revokes selected devices through the API',()=>{
+  const app=fs.readFileSync(path.join(root,'public','shipping-app','app.js'),'utf8');
+  const html=fs.readFileSync(path.join(root,'public','shipping-app','index.html'),'utf8');
+  assert.match(app,/api\('\/v1\/auth\/sessions'\)/);
+  assert.match(app,/data-session-revoke/);
+  assert.match(app,/api\('\/v1\/auth\/logout'/);
+  assert.match(html,/id="sessionPanel"/);
+});
