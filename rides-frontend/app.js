@@ -414,7 +414,7 @@ function subscribeCaptainTrips(){
   items.forEach(({id,data})=>{
    const row=document.createElement("article");row.className="trip";
    const title=document.createElement("strong");title.textContent="طلب رحلة قريب";
-   const pickupText=document.createElement("p");pickupText.textContent="نقطة الاستلام متاحة بعد اختيارك للعرض: "+data.pickup.lat.toFixed(5)+", "+data.pickup.lng.toFixed(5);
+   const pickupText=document.createElement("p");pickupText.textContent="نقطة الاستلام التقريبية للطلب: "+data.pickup.lat.toFixed(5)+", "+data.pickup.lng.toFixed(5);
    const vehicle=document.createElement("p");vehicle.className="muted";vehicle.textContent="نوع المركبة: "+(data.vehicleType||"غير محدد");
    const expiry=document.createElement("p");expiry.className="muted";expiry.textContent="ينتهي الطلب خلال "+Math.max(0,Math.ceil((data.expiresAtMs-Date.now())/1000))+" ثانية";
    const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";
