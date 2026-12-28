@@ -11,7 +11,7 @@
 | Capability | Current implementation |
 |---|---|
 | Roles | Customer, carrier, courier and admin API roles; partner approval is checked server-side at login. |
-| Device sessions | Login/registration issue per-device JWT sessions backed by `actor_sessions`; API requests require an active, unexpired, non-revoked session. Carrier/courier users can list sessions, revoke a selected device, or log out the current device. Password changes revoke all old sessions and issue a replacement session. |
+| Device sessions | Carrier/courier logins issue per-device JWT sessions backed by `actor_sessions`; shipping operator API requests require an active, unexpired, non-revoked session. The PWA lets carriers/couriers list sessions, revoke a selected device, or log out the current device. Password changes revoke prior sessions and issue a replacement. Legacy mobility/customer tokens remain compatible. |
 | Shipment lifecycle | Shipment creation, assignment and status/event writes are transactional; failures roll back the state update. |
 | Dispatch eligibility | Approved courier, explicit availability, configured service zones and active-shipment capacity are checked before assignment; verified couriers with expired or unreviewed driving/vehicle licences are excluded. |
 | Shipping quote competition | Customer quote requests, one offer per carrier, customer comparison and acceptance; acceptance creates one shipment and atomically declines competing offers. Customer cancellation closes outstanding offers. Requests expire after 24 hours; late offers/acceptance are rejected and outstanding offers are closed. |
