@@ -1,0 +1,55 @@
+# Elmagd Shipping API
+
+Independent HTTP process for the Elmagd shipping company. This package must not import
+or start the shared `platform/backend/src/server.js` process.
+
+## Runtime requirements
+
+- Node.js 20+
+- A dedicated PostgreSQL database used only by this service
+- Apply migrations with `npm run migrate` from this directory
+- Set `DATABASE_URL` to the dedicated Shipping database
+- Set `SESSION_TOKEN_PEPPER` to a randomly generated secret of at least 32 characters
+- Set `PGSSLMODE=verify-full` for production TLS and provide the platform's trusted CA configuration
+- Set `PORT` if the runtime does not provide it
+
+The migration runner requires explicit `MIGRATION_CONFIRM_DATABASE` and checks the connected
+database identity. The database name must include "shipping". Never point it at the shared
+platform database.
+
+## Current endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/healthz` | Database/schema readiness |
+| POST | `/v1/auth/register` | Register a carrier or courier; starts as pending |
+| POST | `/v1/auth/login` | Password login by E.164 phone or email |
+| GET | `/v1/auth/me` | Read the authenticated operator |
+| POST | `/v1/auth/logout` | Revoke the current session |
+| POST | `/v1/shipments` | Create a shipment as an approved carrier |
+| GET | `/v1/shipments/mine` | List the authenticated carrier's or courier's shipments |
+| GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |
+
+## Security and lifecycle notes
+
+- Passwords use Node.js scrypt with a per-password random salt.
+- Session tokens are random opaque values; only an HMAC digest is stored in PostgreSQL.
+- Sessions expire after 14 days and are revocable.
+- Authentication endpoints use database-backed per-minute rate counters.
+- New partners are pending and cannot create or dispatch shipments until separately reviewed.
+- Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
+- Tracking codes are generated server-side from cryptographic randomness.
+- The API does not expose marketplace, merchant, mobility, or engineering routes.
+- No OTP/SMS provider, document object-storage provider, push provider, courier live-location endpoint,
+  settlement/payment processing, or production deployment is configured yet.
+
+## Verification
+
+`npm run check` checks JavaScript syntax.
+`npm run migrate` applies immutable, checksummed Shipping-only SQL migrations.
+`npm run test:schema`, `npm run test:privileges`, `npm run test:lifecycle`, and
+`npm run test:auth` exercise the dedicated disposable CI database.
+
+The GitHub Actions workflow is the authoritative automated test record. This package is not
+production-ready until provider integrations, operational approval tooling, monitoring, backups,
+and deployment configuration are reviewed and tested.
