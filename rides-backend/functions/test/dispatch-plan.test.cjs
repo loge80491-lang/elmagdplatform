@@ -62,7 +62,7 @@ test("does not create an inbox entry for a candidate beyond 15km",()=>{
 test("ranks by distance and limits invitations to the nearest twenty captains",()=>{
   const candidates=Array.from({length:25},(_,i)=>({
     uid:"captain-"+String(i).padStart(2,"0"),
-    status:captain(30.0444+(i/6371)*(180/Math.PI),31.2357),
+    status:captain(30.0444+(i*0.000001),31.2357),
     serviceZoneIds:["zone-a"]
   })).reverse();
   const entries=buildCaptainDispatchPlan({...trip,eligibleZoneIds:["zone-a"]},candidates,1_000_000,60_000,15,20);
