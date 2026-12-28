@@ -84,7 +84,7 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     const tripRef=doc(db,"trips",tripId);
     const current=await tx.get(tripRef);
     assert.equal(current.exists(),false);
-    tx.set(tripRef,{customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",requestedAt:serverTimestamp()});
+    tx.set(tripRef,{customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",offersRevision:0,requestedAt:serverTimestamp()});
     tx.set(doc(db,"tripEvents",tripId,"events","created"),{
       actorId:customerId,from:null,to:"requested",at:serverTimestamp()
     });
