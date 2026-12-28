@@ -242,10 +242,26 @@ function renderTripChat(el,t){
  });
 }
 
+async function transitionTripDirect(tripId,nextState){
+ const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","state_"+nextState);
+ await runTransaction(db,async tx=>{
+  const [trip,event]=await Promise.all([tx.get(tripRef),tx.get(eventRef)]);
+  if(!trip.exists())throw new Error("الرحلة غير موجودة.");
+  const d=trip.data();
+  if(event.exists())throw new Error("تم تسجيل هذا الانتقال من قبل.");
+  const customerCancel=nextState==="cancelled"&&d.customerId===user.uid&&["requested","accepted","arrived"].includes(d.state);
+  const captainAdvance=d.captainId===user.uid&&profile?.role==="captain"&&
+   ((d.state==="accepted"&&nextState==="arrived")||(d.state==="arrived"&&nextState==="started")||(d.state==="started"&&nextState==="finished"));
+  if(!customerCancel&&!captainAdvance)throw new Error("هذا الانتقال غير مسموح لهذا الحساب أو لحالة الرحلة الحالية.");
+  tx.update(tripRef,{state:nextState,stateUpdatedAt:serverTimestamp()});
+  tx.set(eventRef,{actorId:user.uid,from:d.state,to:nextState,at:serverTimestamp()});
+ });
+}
 function addAction(el,label,nextState){
- const note=document.createElement("p");note.className="muted";
- note.textContent="تحديث حالة الرحلة («"+label+"») غير متاح في تجربة Spark المباشرة حتى استكمال انتقالات الحالة الآمنة. لا تعتبر الرحلة مكتملة أو ملغاة من هذه الشاشة.";
- el.append(note);
+ const btn=document.createElement("button");btn.type="button";btn.textContent=label;
+ btn.onclick=async()=>{btn.disabled=true;try{await transitionTripDirect(activeTrip.id,nextState);await loadTrip(activeTrip.id);}
+ catch(e){btn.disabled=false;alert(e.message||"تعذر تحديث حالة الرحلة.");}};
+ el.append(btn);
 }
 function startLocationTracking(){
  if(!activeTrip||!["accepted","arrived","started"].includes(activeTrip.state)){stopLive();return;}
