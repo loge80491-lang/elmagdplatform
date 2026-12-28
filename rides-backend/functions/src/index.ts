@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue, FieldPath } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, FieldPath, Timestamp } from "firebase-admin/firestore";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { buildCaptainDispatchPlan } from "./dispatch-plan.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -446,8 +446,8 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
         verified: captain?.verificationStatus === "verified",
         online: captain?.availability === "online",
         blocked: captain?.blocked === true,
-        location: resolvedLocation?.location ?? null,
-        locationUpdatedAtMs: resolvedLocation?.locationUpdatedAtMs ?? NaN
+        location: resolvedLocation?.source === "live" ? resolvedLocation.location : null,
+        locationUpdatedAtMs: resolvedLocation?.source === "live" ? resolvedLocation.locationUpdatedAtMs : NaN
       }
     };
   }));
@@ -499,8 +499,8 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
           verified: captain?.verificationStatus === "verified",
           online: captain?.availability === "online",
           blocked: captain?.blocked === true,
-          location: resolvedLocation?.location ?? null,
-          locationUpdatedAtMs: resolvedLocation?.locationUpdatedAtMs ?? NaN
+          location: resolvedLocation?.source === "live" ? resolvedLocation.location : null,
+          locationUpdatedAtMs: resolvedLocation?.source === "live" ? resolvedLocation.locationUpdatedAtMs : NaN
         }
       };
     }));
@@ -518,7 +518,11 @@ export const dispatchRequestedTrip = onDocumentCreated("trips/{tripId}", async e
     for (const entry of entries) {
       const inboxRef = db.collection("captainDispatchInbox")
         .doc(entry.captainUid).collection("items").doc(tripId);
-      tx.set(inboxRef, entry);
+      const { captainLocationUpdatedAtMs, ...minimalPayload } = entry;
+      tx.set(inboxRef, {
+        ...minimalPayload,
+        captainLocationUpdatedAt: Timestamp.fromMillis(captainLocationUpdatedAtMs)
+      });
     }
   });
 });
