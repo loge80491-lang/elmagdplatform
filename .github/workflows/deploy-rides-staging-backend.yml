@@ -113,7 +113,7 @@ jobs:
             try { await request("GET",releaseUrl); exists = true; }
             catch (e) { if (e.status !== 404) throw e; }
             if (exists) {
-              await request("PATCH",releaseUrl+"?updateMask=rulesetName",{name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name});
+              await request("PATCH",releaseUrl,{release:{name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name},updateMask:"rulesetName"});
             } else {
               await request("POST",`https://firebaserules.googleapis.com/v1/projects/${project}/releases?releaseId=cloud.firestore`,
                 {name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name});
