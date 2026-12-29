@@ -62,6 +62,20 @@ async function main() {
     assert.equal(login.status,200);
     assert.ok(login.body.session.token);
 
+    const pwaLogin=await request('/v1/auth/login','POST',{
+      identity:phone,password,device_label:'Legacy PWA contract test'
+    });
+    assert.equal(pwaLogin.status,200);
+    assert.equal(pwaLogin.body.actor.kind,'carrier');
+    assert.equal(pwaLogin.body.actor.state,'pending');
+    assert.equal(pwaLogin.body.actor.display_name,'Test Courier');
+    assert.ok(pwaLogin.body.token);
+    assert.equal(pwaLogin.body.token,pwaLogin.body.session.token);
+    const pwaMe=await request('/v1/auth/me','GET',undefined,pwaLogin.body.token);
+    assert.equal(pwaMe.status,200);
+    const pwaSessions=await request('/v1/auth/sessions','GET',undefined,pwaLogin.body.token);
+    assert.ok(pwaSessions.body.sessions.some(session=>session.device_label==='Legacy PWA contract test'));
+
     const me=await request('/v1/auth/me','GET',undefined,token);
     assert.equal(me.status,200);
     assert.equal(me.body.operator.role,'carrier');
