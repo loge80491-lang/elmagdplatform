@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { resolveLoginProfile, resolveLoginDestination } from "./auth-profile.mjs";
+import { resolveLoginProfile, resolveLoginDestination, normalizeEgyptianPhone } from "./auth-profile.mjs";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","projectId","appId"];
@@ -29,13 +29,6 @@ let user=null, profile=null, pickup=null, destination=null, selectedVehicleType=
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
-function normalizeEgyptianPhone(rawPhone){
- let digits=String(rawPhone||"").replace(/\D/g,"");
- if(digits.startsWith("0020"))digits=digits.slice(2);
- if(digits.length===11&&digits.startsWith("01"))return "20"+digits.slice(1);
- if(digits.length===12&&digits.startsWith("201"))return digits;
- throw new Error("أدخل رقم موبايل مصري صحيحًا يبدأ بـ 01 ويتكون من 11 رقمًا.");
-}
 async function saveContactPhone(uid,rawPhone,role){
  const phone=normalizeEgyptianPhone(rawPhone);
  const collectionName=role==="captain"?"captains":"users";
@@ -164,10 +157,7 @@ async function handleAuth(mode,btn){
  authButtons.forEach(button=>setBusy(button,true));
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
-  if(mode==="register"){
-   const digits=contactPhone.replace(/\D/g,"");
-   if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا قبل إنشاء الحساب.");
-  }
+  if(mode==="register")normalizeEgyptianPhone(contactPhone);
   let credential;
   if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
