@@ -243,6 +243,11 @@ async function main() {
     const mine=await request('/v1/shipments/mine','GET',undefined,login.body.session.token);
     assert.equal(mine.status,200);
     assert.ok(mine.body.shipments.some(item=>item.id===createdBody.shipment.id));
+    const carrierPwaMine=await request('/v1/carrier/shipments/mine','GET',undefined,login.body.session.token);
+    assert.equal(carrierPwaMine.status,200);
+    assert.ok(carrierPwaMine.body.shipments.some(item=>item.id===createdBody.shipment.id));
+    const courierWrongRole=await request('/v1/courier/shipments/mine','GET',undefined,login.body.session.token);
+    assert.equal(courierWrongRole.status,403);
 
     const assigned=await request(`/v1/shipments/${createdBody.shipment.id}/assign`,'POST',{
       courierId:courierRegistration.body.operator.id
@@ -255,6 +260,12 @@ async function main() {
     assert.equal(duplicateAssignment.status,409);
     const courierMine=await request('/v1/shipments/mine','GET',undefined,courierLogin.body.session.token);
     assert.ok(courierMine.body.shipments.some(item=>item.id===createdBody.shipment.id));
+    const courierPwaMine=await request('/v1/courier/shipments/mine','GET',undefined,courierLogin.body.session.token);
+    assert.equal(courierPwaMine.status,200);
+    assert.ok(courierPwaMine.body.shipments.some(item=>item.id===createdBody.shipment.id));
+    assert.equal(courierPwaMine.body.shipments.find(item=>item.id===createdBody.shipment.id).pickup.label,'Giza');
+    const carrierWrongRole=await request('/v1/carrier/shipments/mine','GET',undefined,courierLogin.body.session.token);
+    assert.equal(carrierWrongRole.status,403);
     for (const state of ['picked_up','in_transit','delivered']) {
       const transition=await request(`/v1/shipments/${createdBody.shipment.id}/state`,'POST',{state},courierLogin.body.session.token);
       assert.equal(transition.status,200);
