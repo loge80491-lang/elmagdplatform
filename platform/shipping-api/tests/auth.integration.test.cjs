@@ -411,7 +411,7 @@ async function main() {
     assert.ok(courierNotifications.body.notifications.some(item=>item.event_type==='shipping.shipment.delivered' && item.payload?.shipmentId===createdBody.shipment.id));
     const carrierNotifications=await request('/v1/shipping/notifications','GET',undefined,login.body.session.token);
     assert.equal(carrierNotifications.status,200);
-    assert.ok(carrierNotifications.body.notifications.some(item=>item.event_type==='shipment.courier_assigned' && item.shipment_id===createdBody.shipment.id));
+    assert.ok(carrierNotifications.body.notifications.some(item=>item.event_type==='shipping.shipment.assigned' && item.payload?.shipmentId===createdBody.shipment.id));
 
     const adminDb2=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
     const adminToken=crypto.randomBytes(32).toString('base64url');
