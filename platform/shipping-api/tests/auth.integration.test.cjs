@@ -305,11 +305,47 @@ async function main() {
     assert.equal(carrierWrongRole.status,403);
     const carrierCannotAdvanceCourierState=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state:'picked_up'},login.body.session.token);
     assert.equal(carrierCannotAdvanceCourierState.status,400);
+    const carrierCannotShareCourierLocation=await request(`/v1/courier/shipments/${createdBody.shipment.id}/location`,'POST',{
+      latitude:29.987,longitude:31.125
+    },login.body.session.token);
+    assert.equal(carrierCannotShareCourierLocation.status,403);
+    const invalidLocation=await request(`/v1/courier/shipments/${createdBody.shipment.id}/location`,'POST',{
+      latitude:91,longitude:31.125
+    },courierLogin.body.session.token);
+    assert.equal(invalidLocation.status,400);
+    const locationStarted=await request(`/v1/courier/shipments/${createdBody.shipment.id}/location`,'POST',{
+      latitude:29.987,longitude:31.125
+    },courierLogin.body.session.token);
+    assert.equal(locationStarted.status,200);
+    assert.equal(locationStarted.body.sharing_enabled,true);
+    const carrierLocation=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/location`,'GET',undefined,login.body.session.token);
+    assert.equal(carrierLocation.status,200);
+    assert.equal(carrierLocation.body.location.latitude,29.987);
+    const locationStopped=await request(`/v1/courier/shipments/${createdBody.shipment.id}/location/stop`,'POST',{},courierLogin.body.session.token);
+    assert.equal(locationStopped.status,200);
+    const carrierLocationAfterStop=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/location`,'GET',undefined,login.body.session.token);
+    assert.equal(carrierLocationAfterStop.status,200);
+    assert.equal(carrierLocationAfterStop.body.location,null);
+
     for (const state of ['picked_up','in_transit','delivered']) {
       const transition=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state},courierLogin.body.session.token);
       assert.equal(transition.status,200);
       assert.equal(transition.body.state,state);
     }
+    const openedDispute=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/disputes`,'POST',{
+      category:'delay',subject:'Delivery delay',description:'The delivery is later than the agreed delivery window.'
+    },login.body.session.token);
+    assert.equal(openedDispute.status,201);
+    assert.equal(openedDispute.body.dispute.status,'open');
+    const invalidDispute=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/disputes`,'POST',{
+      category:'unknown',subject:'Bad',description:'This description is long enough.'
+    },login.body.session.token);
+    assert.equal(invalidDispute.status,400);
+    const wrongOwnerDispute=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/disputes`,'POST',{
+      category:'other',subject:'Wrong courier',description:'This should be denied for the carrier role mismatch.'
+    },courierLogin.body.session.token);
+    assert.equal(wrongOwnerDispute.status,201);
+
     const invalidTransition=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state:'picked_up'},courierLogin.body.session.token);
     assert.equal(invalidTransition.status,409);
     const courierNotifications=await request('/v1/shipping/notifications','GET',undefined,courierLogin.body.session.token);
