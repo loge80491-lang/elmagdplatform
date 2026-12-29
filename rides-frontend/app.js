@@ -3,6 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { resolveLoginProfile } from "./auth-profile.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","projectId","appId"];
@@ -177,16 +178,37 @@ async function handleAuth(mode,btn){
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
-   credential=await createUserWithEmailAndPassword(auth,email,password);
-   const u=credential.user;
-   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   try{
+    credential=await createUserWithEmailAndPassword(auth,email,password);
+   }catch(createError){
+    // Recover an interrupted first registration: Auth may exist even if the profile write did not finish.
+    if(createError.code!=="auth/email-already-in-use")throw createError;
+    credential=await signInWithEmailAndPassword(auth,email,password);
+   }
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
-  const u=credential.user, {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
-  if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
-  if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
-  if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
+  const u=credential.user;
+  let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
+  let profilePlan=resolveLoginProfile({
+   userProfile:snap.exists()?snap.data():null,
+   captainProfile:captainSnap.exists()?captainSnap.data():null,
+   selectedRole:role
+  });
+  if(profilePlan.action==="create-customer"){
+   const recoveredName=name||u.displayName||email.split("@")[0]||"عميل";
+   await setDoc(doc(db,"users",u.uid),{displayName:recoveredName,role:"customer",createdAt:serverTimestamp()});
+   ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
+   profilePlan=resolveLoginProfile({
+    userProfile:snap.exists()?snap.data():null,
+    captainProfile:captainSnap.exists()?captainSnap.data():null,
+    selectedRole:role
+   });
+  }
+  if(profilePlan.action==="missing")throw new Error("لا يوجد ملف كابتن مرتبط بهذا الحساب. لا يمكن إنشاء حساب كابتن ذاتيًا؛ تواصل مع الإدارة.");
+  if(profilePlan.action==="role-mismatch")throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
+  if(profilePlan.action!=="use")throw new Error("تعذر استعادة ملف الحساب. أعد المحاولة بعد التأكد من الاتصال.");
+  if(profilePlan.role!==role)throw new Error("هذا الحساب مسجل كـ"+(profilePlan.role==="captain"?"كابتن":"عميل")+"؛ اختر نوع الحساب الصحيح.");
   if(contactPhone){
    try{await saveContactPhone(u.uid,contactPhone,role);}
    catch(phoneError){
@@ -361,7 +383,7 @@ async function hydrateUser(u){
   const {userSnap:us,captainSnap:cs}=await readProfileDocuments(u.uid);
   profile=us.exists()?us.data():cs.exists()?{role:"captain",...cs.data()}:null;
   if(profile?.blocked===true){msg("authMessage","هذا الحساب موقوف. تواصل مع إدارة المجد.");await signOut(auth);return;}
-  if(!profile){msg("authMessage","لم يكتمل إعداد الحساب. سجّل خروجًا ثم أعد المحاولة.");await signOut(auth);return;}
+  if(!profile){show("auth",true);show("app",false);msg("authMessage","تم تسجيل الدخول، لكن ملف الحساب غير مكتمل. اختر «تسجيل الدخول» لإصلاح الملف تلقائيًا، أو تواصل مع الإدارة إذا كان الحساب لكابتن.");return;}
   show("auth",false);show("app",true);msg("welcome","مرحبًا "+(profile.displayName||u.email)+(phoneSaveWarning?" — تعذر حفظ رقم واتساب؛ يمكنك إعادة إدخاله لاحقًا.":""));
   if(profile.role==="customer"){show("customerBox",true);initRequestMap();setTimeout(()=>requestMap.invalidateSize(),150);show("captainBox",false);msg("accountState","حساب عميل");}
   else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
