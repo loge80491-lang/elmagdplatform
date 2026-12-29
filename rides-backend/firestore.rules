@@ -252,7 +252,6 @@ service cloud.firestore {
                   && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))));
       allow update, delete: if false;
     }
-
     // Admin bootstrap records are provisioned only in Firebase Console.
     match /adminUsers/{uid} {
       allow read: if isAdmin() && request.auth.uid == uid;
@@ -292,7 +291,8 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
   }
-})
+}
+)
         && request.resource.data.phone.size() >= 10
         && request.resource.data.phone.size() <= 15
         && request.resource.data.phoneUpdatedAt == request.time
@@ -395,7 +395,6 @@ service cloud.firestore {
                   && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))));
       allow update, delete: if false;
     }
-
     // Admin bootstrap records are provisioned only in Firebase Console.
     match /adminUsers/{uid} {
       allow read: if isAdmin() && request.auth.uid == uid;
