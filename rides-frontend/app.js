@@ -25,7 +25,7 @@ const call=name=>async data=>{
  }
 };
 const $=id=>document.getElementById(id);
-let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, registrationInProgress=false, adminLoginInProgress=false, requestedAuthMode="login", liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
+let user=null, profile=null, pickup=null, destination=null, selectedVehicleType="car", selectionMode="pickup", requestMap=null, requestMarkers={}, activeTrip=null, stopOwnTrips=null, stopAvailableTrips=null, stopLocations=null, stopChat=null, stopOffers=null, chatTripId=null, watchId=null, watchTripId=null, lastGpsAt=0, presenceWatchId=null, lastPresenceGpsAt=0, registrationInProgress=false, adminLoginInProgress=false, requestedAuthMode="login", liveMap=null, liveMapTripId=null, liveMarkers={}, phoneSaveWarning=false;
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
@@ -239,7 +239,29 @@ $("resetPassword").onclick=async()=>{
  finally{setBusy(btn,false);}
 };
 $("signOut").onclick=()=>signOut(auth);
-$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
+$("captainOnline").onclick=async()=>{
+ const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;
+ try{
+  if(next==="online"){
+   const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:5000}));
+   await call("setCaptainAvailability")({availability:"online"});
+   profile.availability="online";
+   await call("updateCaptainPresence")({location:point(pos.coords.latitude,pos.coords.longitude)});
+   startCaptainPresenceTracking();
+   subscribeCaptainTrips();
+   msg("captainStatus","متصل — يتم استقبال الدعوات من أقرب الكباتن ضمن 15 كم.");
+  }else{
+   if(presenceWatchId!==null)navigator.geolocation.clearWatch(presenceWatchId);
+   presenceWatchId=null;
+   await call("setCaptainAvailability")({availability:"offline"});
+   profile.availability="offline";
+   if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}
+   msg("captainStatus","غير متصل — لن تصلك طلبات جديدة");
+  }
+  $("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";
+ }catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}
+ finally{$("captainOnline").disabled=false;}
+};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
@@ -259,6 +281,15 @@ $("requestTrip").onclick=async()=>{
   tx.set(eventRef,{actorId:user.uid,from:null,to:"requested",at:serverTimestamp()});
   tx.set(locationRef,{customerId:user.uid,captainId:null,createdAt:serverTimestamp()});
  });
+ try{
+  const dispatched=await call("dispatchNearbyCaptains")({tripId});
+  msg("accountState",dispatched.data.invitedCount>0
+    ? "تم إرسال الطلب إلى أقرب "+dispatched.data.invitedCount+" كابتن داخل نطاق 15 كم."
+    : "تم تسجيل الطلب، ولا يوجد كابتن مؤهل داخل نطاق 15 كم حاليًا.");
+ }catch(dispatchError){
+  console.warn("Nearby captain dispatch failed",dispatchError.code||dispatchError.message);
+  msg("accountState","تم تسجيل الرحلة، لكن تعذر إرسال الدعوات للكباتن. راجع اتصال الخدمة.");
+ }
  await loadTrip(tripId);}
  catch(e){alert(e.message||"تعذر طلب الرحلة.");}finally{setBusy(btn,false);}
 };
@@ -371,14 +402,35 @@ function subscribeCustomerOffers(t){
  },err=>{const p=document.createElement("p");p.textContent="تعذر تحميل العروض: "+err.message;host.append(p);});
 }
 
+function startCaptainPresenceTracking(){
+ if(presenceWatchId!==null||!navigator.geolocation)return;
+ presenceWatchId=navigator.geolocation.watchPosition(async pos=>{
+  if(profile?.role!=="captain"||profile?.availability!=="online")return;
+  if(Date.now()-lastPresenceGpsAt<10000)return;lastPresenceGpsAt=Date.now();
+  try{await call("updateCaptainPresence")({location:point(pos.coords.latitude,pos.coords.longitude)});}
+  catch(e){console.warn("Captain presence update failed",e.code||e.message);}
+ },e=>msg("captainStatus","تعذر تحديث موقعك: "+e.message),{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
 function subscribeCaptainTrips(){
- if(stopAvailableTrips)stopAvailableTrips();const q=query(collection(db,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
- stopAvailableTrips=onSnapshot(q,snap=>{const el=$("availableTrips");el.replaceChildren();if(snap.empty){el.textContent="لا توجد رحلات متاحة الآن.";return;}
- snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة</strong><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
- const controls=document.createElement("div");controls.className="actions";const b=document.createElement("button");b.textContent="قبول الرحلة";b.onclick=async()=>{b.disabled=true;try{await acceptTripDirect(d.id);await loadTrip(d.id);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(d.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};controls.append(b,price,offer);card.append(controls);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
+ if(stopAvailableTrips)stopAvailableTrips();
+ const q=query(collection(db,"captainInvitations",user.uid,"trips"),where("status","==","invited"));
+ stopAvailableTrips=onSnapshot(q,async snap=>{
+  const el=$("availableTrips");el.replaceChildren();
+  if(snap.empty){el.textContent="لا توجد دعوات قريبة الآن.";return;}
+  for(const invitation of snap.docs){
+   const invite=invitation.data(),tripSnap=await getDoc(doc(db,"trips",invite.tripId));
+   if(!tripSnap.exists()||tripSnap.data().state!=="requested"||tripSnap.data().captainId)continue;
+   const t=tripSnap.data(),card=document.createElement("div");card.className="trip";
+   card.innerHTML=`<strong>طلب رحلة قريب — ${Number(invite.distanceKm).toFixed(1)} كم</strong><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
+   const controls=document.createElement("div");controls.className="actions";const b=document.createElement("button");b.textContent="قبول الرحلة";
+   b.onclick=async()=>{b.disabled=true;try{await acceptTripDirect(invite.tripId);await loadTrip(invite.tripId);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};
+   controls.append(b);card.append(controls);el.append(card);
+  }
+  if(!el.childElementCount)el.textContent="انتهت صلاحية الدعوات أو تم قبول الرحلة.";
+ },e=>msg("captainStatus","تعذر تحميل الدعوات: "+e.message));
 }
 async function hydrateUser(u){
- user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
+ user=u;if(!u){if(presenceWatchId!==null)navigator.geolocation?.clearWatch(presenceWatchId);presenceWatchId=null;stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
  try{
   const {userSnap:us,captainSnap:cs}=await readProfileDocuments(u.uid);
   profile=us.exists()?us.data():cs.exists()?{role:"captain",...cs.data()}:null;
@@ -386,7 +438,7 @@ async function hydrateUser(u){
   if(!profile){show("auth",true);show("app",false);msg("authMessage","تم تسجيل الدخول، لكن ملف الحساب غير مكتمل. اختر «تسجيل الدخول» لإصلاح الملف تلقائيًا، أو تواصل مع الإدارة إذا كان الحساب لكابتن.");return;}
   show("auth",false);show("app",true);msg("welcome","مرحبًا "+(profile.displayName||u.email)+(phoneSaveWarning?" — تعذر حفظ رقم واتساب؛ يمكنك إعادة إدخاله لاحقًا.":""));
   if(profile.role==="customer"){show("customerBox",true);initRequestMap();setTimeout(()=>requestMap.invalidateSize(),150);show("captainBox",false);msg("accountState","حساب عميل");}
-  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
+  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الدعوات القريبة فقط");startCaptainPresenceTracking();subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
