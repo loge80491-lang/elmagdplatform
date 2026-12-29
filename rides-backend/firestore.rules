@@ -147,7 +147,156 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'customer'
         && !exists(/databases/$(database)/documents/captains/$(uid))
-        && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
+        && request.resource.data.keys().hasAll(['displayName','role','phone','phoneUpdatedAt','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayName','role','phone','phoneUpdatedAt','createdAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]+
+      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
+      allow delete: if false;
+    }
+    match /captains/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationStatus','availability','adminUpdatedAt','adminUpdatedBy','blocked','blockedReason','blockedAt']) && ((!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationStatus','availability'])) || (request.resource.data.verificationStatus in ['pending','verified','rejected','suspended'] && request.resource.data.availability == 'offline')) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked','blockedReason','blockedAt']) || (request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time)) && request.resource.data.adminUpdatedBy == request.auth.uid);
+      allow create, delete: if false;
+    }
+    match /trips/{tripId} {
+      allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
+      allow read: if isAdmin() || tripMember(resource.data)
+        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
+      allow create: if validTripCreate(tripId);
+      allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
+      allow delete: if false;
+    }
+    match /trips/{tripId} {
+      match /offers/{captainId} {
+        allow read: if signedIn()
+          && (get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+            || request.auth.uid == captainId);
+        allow create: if validOfferCreate(tripId, captainId);
+        allow update: if validOfferResponse(tripId, captainId);
+        allow delete: if false;
+      }
+    }
+    match /trips/{tripId}/messages/{messageId} {
+      function parentTrip() {
+        return get(/databases/$(database)/documents/trips/$(tripId)).data;
+      }
+      function activeTripMember() {
+        return tripMember(parentTrip())
+          && parentTrip().state in ['accepted', 'arrived', 'started'];
+      }
+      allow read: if activeTripMember();
+      allow create: if activeTripMember()
+        && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+    match /tripLocations/{tripId} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data)
+        && get(/databases/$(database)/documents/trips/$(tripId)).data.state in ['accepted', 'arrived', 'started'];
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['customerId','captainId','createdAt'])
+        && request.resource.data.keys().hasOnly(['customerId','captainId','createdAt'])
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.captainId == null
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerId','captainId','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.customerId == resource.data.customerId
+        && request.resource.data.captainId == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == resource.data.customerId
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
+        && (request.auth.uid == resource.data.customerId
+          || (request.auth.uid == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
+            && request.resource.data.captainId == request.auth.uid));
+      allow delete: if false;
+    }
+    match /tripEvents/{tripId}/events/{eventId} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId))
+        && tripMember(get(/databases/$(database)/documents/trips/$(tripId)).data);
+      allow create: if (eventId == 'created' && signedIn()
+        && request.resource.data.keys().hasAll(['actorId','from','to','at'])
+        && request.resource.data.keys().hasOnly(['actorId','from','to','at'])
+        && request.resource.data.actorId == request.auth.uid && request.resource.data.from == null
+        && request.resource.data.to == 'requested' && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.requestedAt == request.time)
+        || (signedIn() && request.resource.data.keys().hasAll(['actorId','from','to','at'])
+          && request.resource.data.keys().hasOnly(['actorId','from','to','at','captainId','price'])
+          && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
+          && ((eventId == 'accept_' + request.auth.uid && request.resource.data.from == 'requested'
+              && request.resource.data.to == 'accepted'
+              && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted')
+            || (eventId.matches('offer_.*_(accept|reject)') && request.resource.data.captainId is string
+              && get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+              && ((request.resource.data.to == 'accepted'
+                  && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId)
+                || (request.resource.data.to == 'offer_rejected'
+                  && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))));
+      allow update, delete: if false;
+    }
+
+    // Admin bootstrap records are provisioned only in Firebase Console.
+    match /adminUsers/{uid} {
+      allow read: if isAdmin() && request.auth.uid == uid;
+      allow create, update, delete: if false;
+    }
+    match /adminSettings/{settingId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && settingId == 'main'
+        && request.resource.data.keys().hasOnly(['commissionPercent','baseFare','perKm','perMinute','minimumFare','tariffEnabled','tariffVersion','updatedAt','updatedBy'])
+        && (!('commissionPercent' in request.resource.data) || (request.resource.data.commissionPercent is number && request.resource.data.commissionPercent >= 0 && request.resource.data.commissionPercent <= 50))
+        && (!('baseFare' in request.resource.data) || (request.resource.data.baseFare is number && request.resource.data.baseFare >= 0 && request.resource.data.baseFare <= 10000))
+        && (!('perKm' in request.resource.data) || (request.resource.data.perKm is number && request.resource.data.perKm >= 0 && request.resource.data.perKm <= 1000))
+        && (!('perMinute' in request.resource.data) || (request.resource.data.perMinute is number && request.resource.data.perMinute >= 0 && request.resource.data.perMinute <= 1000))
+        && (!('minimumFare' in request.resource.data) || (request.resource.data.minimumFare is number && request.resource.data.minimumFare >= 0 && request.resource.data.minimumFare <= 10000))
+        && (!('tariffEnabled' in request.resource.data) || request.resource.data.tariffEnabled is bool)
+        && (!('tariffVersion' in request.resource.data) || (request.resource.data.tariffVersion is string && request.resource.data.tariffVersion.size() <= 40))
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+    match /adminAudit/{auditId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actor == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.action is string
+        && request.resource.data.action.size() <= 80;
+      allow update, delete: if false;
+    }
+    match /wallets/{captainId} {
+      allow read: if isAdmin();
+      // Wallet crediting is intentionally disabled in the no-Blaze phase.
+      allow create, update, delete: if false;
+    }
+    match /walletLedger/{entryId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+})
+        && request.resource.data.phone.size() >= 10
+        && request.resource.data.phone.size() <= 15
+        && request.resource.data.phoneUpdatedAt == request.time
+        && request.resource.data.createdAt == request.time;
       allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
       allow delete: if false;
     }
