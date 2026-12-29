@@ -1,6 +1,6 @@
 {
-  "appId": "com.elmagdeg.rides.staging",
-  "appName": "رحلات المجد - تجريبي",
+  "appId": "com.elmagdeg.rides",
+  "appName": "رحلات المجد",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": { "allowMixedContent": false }
