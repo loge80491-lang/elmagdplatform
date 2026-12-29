@@ -5,10 +5,12 @@ on:
       - work/shipping-rides-parity-20261230
     paths:
       - "platform/shipping-api/**"
+      - "platform/backend/public/shipping-app/**"
       - ".github/workflows/shipping-atomic-lifecycle.yml"
   pull_request:
     paths:
       - "platform/shipping-api/**"
+      - "platform/backend/public/shipping-app/**"
       - ".github/workflows/shipping-atomic-lifecycle.yml"
   workflow_dispatch:
 permissions:
@@ -50,6 +52,8 @@ jobs:
       - name: Syntax checks
         working-directory: platform/shipping-api
         run: npm run check
+      - name: Validate Shipping PWA JavaScript syntax
+        run: node --check platform/backend/public/shipping-app/app.js
       - name: Apply Shipping-only migrations to disposable database
         working-directory: platform/shipping-api
         run: npm run migrate
