@@ -101,7 +101,7 @@ jobs:
           if guard not in source:
               if anchor not in source:
                   raise SystemExit("Firebase CLI getAccessToken anchor was not found; refusing deploy.")
-              source = source.replace(anchor, guard + '\\n  ' + anchor, 1)
+              source = source.replace(anchor, guard + chr(10) + '  ' + anchor, 1)
           if seeded not in source or guard not in source:
               raise SystemExit("Firebase CLI token injection patch was incomplete; refusing deploy.")
           p.write_text(source)
