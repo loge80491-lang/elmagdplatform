@@ -54,6 +54,11 @@ jobs:
           export_environment_variables: true
 
 
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: elmagd-rides-staging
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -75,14 +80,34 @@ jobs:
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
 
-          # google-github-actions/auth exports an external-account ADC file.
-          # Firebase CLI uses ADC directly; do not inject short-lived OAuth tokens
-          # into private firebase-tools internals.
-          test -n "${GOOGLE_APPLICATION_CREDENTIALS:-}"
-          test -f "$GOOGLE_APPLICATION_CREDENTIALS"
-          gcloud auth list --filter=status:ACTIVE --format='value(account)' >/dev/null
+          # Firebase CLI 15.22.3 does not consume external-account ADC here.
+          # Mint a short-lived OAuth token via gcloud's WIF-backed credentials
+          # and bridge it into Firebase CLI. No service-account key is created.
+          test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
+          export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          test -n "$GOOGLE_OAUTH_ACCESS_TOKEN"
 
-          npx --yes firebase-tools@15.22.3 deploy --debug --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
+          npm install --no-save --no-audit --no-fund firebase-tools@15.22.3
+          APIV2_FILE="$PWD/node_modules/firebase-tools/lib/apiv2.js"
+          test -f "$APIV2_FILE"
+          node - "$APIV2_FILE" <<'NODE'
+          const fs = require("fs");
+          const file = process.argv[2];
+          let source = fs.readFileSync(file, "utf8");
+          const signature = "async function getAccessToken() {";
+          const bridge = signature + "\n  if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN) return process.env.GOOGLE_OAUTH_ACCESS_TOKEN;";
+          if (source.includes("process.env.GOOGLE_OAUTH_ACCESS_TOKEN")) {
+            console.log("OAuth bridge already present");
+          } else if (source.includes(signature)) {
+            source = source.replace(signature, bridge);
+            fs.writeFileSync(file, source);
+            console.log("Installed WIF OAuth token bridge in Firebase CLI");
+          } else {
+            throw new Error("Firebase CLI getAccessToken signature changed; refusing deployment");
+          }
+          NODE
+
+          ./node_modules/.bin/firebase deploy --debug --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
 
       - name: Remove temporary Google credentials
         if: always()
