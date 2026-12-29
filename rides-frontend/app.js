@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { resolveLoginProfile } from "./auth-profile.js";
+import { resolveLoginProfile } from "./auth-profile.mjs";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","projectId","appId"];
