@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { processBatch } = require('../scripts/outbox-worker');
 const {spawn} = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
