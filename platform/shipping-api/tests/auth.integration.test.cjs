@@ -393,17 +393,21 @@ async function main() {
     assert.equal(terminalLocation.body.location,null);
     // Notifications are materialized asynchronously from the durable outbox.
     // Drain bounded batches here so this integration test verifies the real delivery path.
-    for (let attempt=0;attempt<10;attempt++) {
-      await processBatch();
-      const delivered=await db.query(
-        "SELECT 1 FROM shipping.notifications WHERE operator_id=$1 AND event_type='shipment.state.delivered' AND payload->>'shipmentId'=$2 LIMIT 1",
-        [courierRegistration.body.operator.id,createdBody.shipment.id]
-      );
-      if (delivered.rowCount) break;
-    }
+    const notificationDb=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
+    await notificationDb.connect();
+    try {
+      for (let attempt=0;attempt<10;attempt++) {
+        await processBatch();
+        const delivered=await notificationDb.query(
+          "SELECT 1 FROM shipping.notifications WHERE operator_id=$1 AND event_type='shipping.shipment.delivered' AND payload->>'shipmentId'=$2 LIMIT 1",
+          [courierRegistration.body.operator.id,createdBody.shipment.id]
+        );
+        if (delivered.rowCount) break;
+      }
+    } finally { await notificationDb.end(); }
     const courierNotifications=await request('/v1/shipping/notifications','GET',undefined,courierLogin.body.session.token);
     assert.equal(courierNotifications.status,200);
-    assert.ok(courierNotifications.body.notifications.some(item=>item.event_type==='shipment.state.delivered' && item.shipment_id===createdBody.shipment.id));
+    assert.ok(courierNotifications.body.notifications.some(item=>item.event_type==='shipping.shipment.delivered' && item.payload?.shipmentId===createdBody.shipment.id));
     const carrierNotifications=await request('/v1/shipping/notifications','GET',undefined,login.body.session.token);
     assert.equal(carrierNotifications.status,200);
     assert.ok(carrierNotifications.body.notifications.some(item=>item.event_type==='shipment.courier_assigned' && item.shipment_id===createdBody.shipment.id));
