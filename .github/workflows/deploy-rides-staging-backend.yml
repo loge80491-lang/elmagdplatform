@@ -54,7 +54,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24.18.0"
+          node-version: "20"
 
       - name: Install backend dependencies
         working-directory: rides-backend/functions
@@ -71,17 +71,33 @@ jobs:
           set -euo pipefail
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
+          export GOOGLE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          test -n "$GOOGLE_ACCESS_TOKEN"
           node <<'NODE'
           const fs = require("fs");
-          const { GoogleAuth } = require("./functions/node_modules/google-auth-library");
           (async () => {
             const project = process.env.GCLOUD_PROJECT;
             if (project !== "elmagd-rides-staging") throw new Error("Refusing non-staging target");
-            const auth = new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]});
-            const client = await auth.getClient();
+            const token = process.env.GOOGLE_ACCESS_TOKEN;
+            if (!token) throw new Error("gcloud did not provide an access token");
             const request = async (method, url, data) => {
-              const response = await client.request({method,url,data});
-              return response.data;
+              const response = await fetch(url, {
+                method,
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  "Content-Type": "application/json"
+                },
+                ...(data === undefined ? {} : {body: JSON.stringify(data)})
+              });
+              const body = await response.text();
+              let parsed;
+              try { parsed = body ? JSON.parse(body) : {}; } catch { parsed = {raw: body}; }
+              if (!response.ok) {
+                const error = new Error(`Google API ${response.status}: ${JSON.stringify(parsed)}`);
+                error.status = response.status;
+                throw error;
+              }
+              return parsed;
             };
             const rules = fs.readFileSync("firestore.rules","utf8");
             const ruleset = await request("POST",
@@ -91,7 +107,7 @@ jobs:
             const releaseUrl = `https://firebaserules.googleapis.com/v1/projects/${project}/releases/cloud.firestore`;
             let exists = false;
             try { await request("GET",releaseUrl); exists = true; }
-            catch (e) { if (e.response?.status !== 404) throw e; }
+            catch (e) { if (e.status !== 404) throw e; }
             if (exists) {
               await request("PATCH",releaseUrl+"?updateMask=rulesetName",{name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name});
             } else {
@@ -101,8 +117,9 @@ jobs:
             const release = await request("GET",releaseUrl);
             if (release.rulesetName !== ruleset.name) throw new Error("Firestore release verification mismatch");
             console.log("Firestore rules released and verified:", release.rulesetName);
-          })().catch(e => { console.error(e.response?.data || e.message); process.exit(1); });
+          })().catch(e => { console.error(e.message); process.exit(1); });
           NODE
+          unset GOOGLE_ACCESS_TOKEN
 
       - name: Deploy callable Cloud Functions with gcloud (Gen 2)
         working-directory: rides-backend
