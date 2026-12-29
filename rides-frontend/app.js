@@ -171,9 +171,19 @@ async function handleAuth(mode,btn){
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
-  const u=credential.user, {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
+  const u=credential.user;
+  let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
-  if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
+  // Recover an Auth account whose customer profile write failed during an earlier registration.
+  // This is allowed only after successful email/password sign-in, and never for captain/admin roles.
+  if(!snap.exists()&&!captainSnap.exists()&&mode==="login"&&role==="customer"){
+   if(!name||!contactPhone)throw new Error("هذا البريد لديه حساب دخول لكن ملف العميل لم يكتمل. أدخل الاسم ورقم الهاتف ثم سجّل الدخول لاستكمال إنشاء الملف.");
+   const digits=contactPhone.replace(/\D/g,"");
+   if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا لاستكمال ملف العميل.");
+   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
+  }
+  if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. إذا كان الحساب أُنشئ سابقًا ولم يكتمل، أدخل الاسم ورقم الهاتف واختر حساب عميل لاستكماله.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
   if(contactPhone){
    try{await saveContactPhone(u.uid,contactPhone,role);}
@@ -210,6 +220,11 @@ $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocati
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
  try{if(!pickup)throw new Error("اضغط «موقعي الحالي» لتحديد نقطة الانطلاق.");if(!validPoint(destination))throw new Error("ابحث عن الوجهة أو اضغط على موقعها في الخريطة.");
+ // Best-effort duplicate-active-trip guard. Firestore client queries cannot make this
+ // atomic across devices; server-side enforcement would require a trusted backend transaction.
+ const existing=await getDocs(query(collection(db,"trips"),where("customerId","==",user.uid)));
+ const activeExisting=existing.docs.find(item=>["requested","accepted","arrived","started"].includes(item.data().state));
+ if(activeExisting){await loadTrip(activeExisting.id);throw new Error("لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة جديدة.");}
  const tripId=requestId();
  const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","created"), locationRef=doc(db,"tripLocations",tripId);
  const batch=writeBatch(db);
@@ -347,7 +362,12 @@ async function hydrateUser(u){
   else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
-  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
+  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{
+   const active=s.docs.find(item=>["requested","accepted","arrived","started"].includes(item.data().state));
+   const latest=active||s.docs[0];
+   if(profile?.role==="customer")$("requestTrip").disabled=Boolean(active);
+   if(latest)loadTrip(latest.id);
+  });
  }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
 }
 onAuthStateChanged(auth,u=>{if(registrationInProgress||adminLoginInProgress)return;hydrateUser(u);});
