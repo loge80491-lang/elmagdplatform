@@ -55,13 +55,17 @@ async function processBatch() {
       [BATCH_SIZE]
     );
     for (const event of claimed.rows) {
+      await client.query('SAVEPOINT shipping_outbox_event');
       try {
         await deliverOne(client,event);
+        await client.query('RELEASE SAVEPOINT shipping_outbox_event');
         await client.query(
           'UPDATE shipping.integration_outbox SET delivered_at=now(),locked_until=NULL,last_error=\'\' WHERE event_id=$1',
           [event.event_id]
         );
       } catch (error) {
+        await client.query('ROLLBACK TO SAVEPOINT shipping_outbox_event');
+        await client.query('RELEASE SAVEPOINT shipping_outbox_event');
         const attempts = event.attempt_count + 1;
         const dead = attempts >= MAX_ATTEMPTS;
         const delaySeconds = Math.min(3600, 15 * (2 ** Math.min(attempts - 1, 8)));
