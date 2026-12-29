@@ -52,10 +52,6 @@ jobs:
           project_id: elmagd-rides-staging
           create_credentials_file: true
           export_environment_variables: true
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase,https://www.googleapis.com/auth/cloudplatformprojects.readonly,openid,email
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase,https://www.googleapis.com/auth/cloudplatformprojects.readonly,openid,email
 
       - name: Set up Google Cloud CLI
         uses: google-github-actions/setup-gcloud@v2
@@ -90,7 +86,7 @@ jobs:
           APIV2_FILE="$(dirname "$FIREBASE_ENTRY")/../apiv2.js"
           test -f "$APIV2_FILE"
 
-          export GOOGLE_OAUTH_ACCESS_TOKEN="${{ steps.auth.outputs.access_token }}"
+          export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
           test -n "$GOOGLE_OAUTH_ACCESS_TOKEN"
 
           python3 - "$APIV2_FILE" <<'PY'
