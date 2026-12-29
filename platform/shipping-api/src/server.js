@@ -649,16 +649,27 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
-    if (req.method==='GET' && url.pathname==='/v1/shipments/mine') {
+    const shipmentListAliases={
+      '/v1/carrier/shipments/mine':'carrier',
+      '/v1/courier/shipments/mine':'courier'
+    };
+    if (req.method==='GET' && (url.pathname==='/v1/shipments/mine' || Object.hasOwn(shipmentListAliases,url.pathname))) {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
+      const requiredRole=shipmentListAliases[url.pathname];
+      if (requiredRole && operator.role!==requiredRole) return json(res,403,{error:'wrong_account_role'});
+      if (!['carrier','courier'].includes(operator.role)) return json(res,403,{error:'shipping_partner_required'});
       const limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit')||25)));
       const cursor=url.searchParams.get('before');
       const column=operator.role==='carrier'?'carrier_id':'courier_id';
       const result=await pool.query(
-        `SELECT id,tracking_code,state,package_description,delivery_fee,cod_amount,created_at,updated_at
-         FROM shipping.shipments WHERE ${column}=$1 AND ($2::timestamptz IS NULL OR created_at<$2)
-         ORDER BY created_at DESC LIMIT $3`,
+        `SELECT s.id,s.tracking_code,s.state,s.sender,s.recipient,s.pickup,s.destination,
+          s.package_description,s.delivery_fee,s.cod_amount,s.courier_id,c.display_name AS courier_name,
+          s.created_at,s.updated_at
+         FROM shipping.shipments s
+         LEFT JOIN shipping.operators c ON c.id=s.courier_id
+         WHERE s.${column}=$1 AND ($2::timestamptz IS NULL OR s.created_at<$2)
+         ORDER BY s.created_at DESC LIMIT $3`,
         [operator.id,cursor,limit]
       );
       return json(res,200,{shipments:result.rows});
