@@ -1,4 +1,5 @@
 name: Deploy Elmagd Rides Backend (Staging)
+run-name: Staging deploy • ${{ github.ref_name }} • ${{ github.sha }}
 
 on:
   workflow_dispatch:
