@@ -31,3 +31,18 @@ Render does not inherit the GitHub Actions Workload Identity Federation identity
 
 ## Current decision
 Do not create a Render service yet. The current source is callable, not Express, and an HTTP adapter has not yet been implemented or tested. Creating a service now would produce a non-functional or insecure deployment.
+
+
+## Latest Staging deployment evidence — 2026-12-29
+- GitHub Actions run `52620229719` authenticated successfully through the configured WIF provider.
+- The same run built the TypeScript functions successfully and published/verified the Firestore rules release in `elmagd-rides-staging`.
+- The first Gen 2 callable deployment, `createTrip`, failed with the exact Google response:
+  `403: Read access to project 'elmagd-rides-staging' was denied: please check billing account associated and retry`.
+- This is a project billing/access gate, not a WIF authentication failure and not a TypeScript build failure. The logs do not establish that any callable function was deployed.
+- The workflow's Firestore Rules step did complete and verify the release. No Production project was targeted.
+- The parallel rides CI and Staging APK workflows were still running when this assessment was refreshed; their final outcomes must be checked before declaring the commit fully green.
+
+## Revised implementation decision
+Do not create a Render service or switch the frontend yet. The code currently relies on Admin SDK transactional reads/writes, server timestamps, and privileged admin collections. A Firebase ID token by itself does not reproduce Admin SDK privileges; using the Firestore REST API under end-user rules would materially change the authorization model and transaction behavior unless each operation is deliberately redesigned and tested.
+
+The next safe engineering increment is therefore an isolated HTTP adapter prototype that shares extracted domain/service functions with the existing callable wrappers, while preserving the callable path as rollback. Before selecting Render identity or changing frontend routing, prove one end-to-end Staging operation with verified Firebase ID token handling, equivalent authorization, transactional idempotency, and emulator/integration coverage. Keep privileged admin operations out of the prototype until the identity and audit model is proven.
