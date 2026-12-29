@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveLoginProfile } from "../auth-profile.mjs";
+import { resolveLoginProfile, resolveLoginDestination } from "../auth-profile.mjs";
 
 test("uses an existing customer profile without replacing it", () => {
   const profile = { role: "customer", displayName: "Existing" };
@@ -37,5 +37,30 @@ test("does not reinterpret a malformed user profile as a customer", () => {
   assert.deepEqual(
     resolveLoginProfile({ userProfile: { role: "admin" }, selectedRole: "customer" }),
     { action: "role-mismatch", role: "admin" }
+  );
+});
+
+test("routes an authorized admin to the separate dashboard even when customer is selected", () => {
+  assert.deepEqual(
+    resolveLoginDestination({ isAdmin: true, selectedRole: "customer" }),
+    { action: "admin-dashboard" }
+  );
+});
+
+test("does not allow a non-admin to enter the admin destination", () => {
+  assert.deepEqual(
+    resolveLoginDestination({ isAdmin: false, selectedRole: "admin" }),
+    { action: "deny-admin" }
+  );
+});
+
+test("keeps customers and captains in the shared app", () => {
+  assert.deepEqual(
+    resolveLoginDestination({ isAdmin: false, selectedRole: "customer" }),
+    { action: "customer-captain-app" }
+  );
+  assert.deepEqual(
+    resolveLoginDestination({ isAdmin: false, selectedRole: "captain" }),
+    { action: "customer-captain-app" }
   );
 });
