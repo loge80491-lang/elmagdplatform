@@ -51,7 +51,7 @@ async function processBatch() {
          AND next_attempt_at<=now()
          AND (locked_until IS NULL OR locked_until<now())
        ORDER BY created_at,event_id
-       FOR UPDATE SKIP LOCKED LIMIT $1`,
+       LIMIT $1 FOR UPDATE SKIP LOCKED`,
       [BATCH_SIZE]
     );
     for (const event of claimed.rows) {
