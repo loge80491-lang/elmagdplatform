@@ -377,6 +377,30 @@ async function main() {
         [adminId,adminTokenHash]
       );
     } finally { await adminDb2.end(); }
+    const adminOpenDisputes=await request('/v1/admin/disputes?status=open','GET',undefined,adminToken);
+    assert.equal(adminOpenDisputes.status,200);
+    assert.ok(adminOpenDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
+    const adminReviewDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'in_review',note:'Reviewing the delivery evidence.'
+    },adminToken);
+    assert.equal(adminReviewDispute.status,200);
+    assert.equal(adminReviewDispute.body.dispute.status,'in_review');
+    const adminInReviewDisputes=await request('/v1/admin/disputes?status=in_review','GET',undefined,adminToken);
+    assert.ok(adminInReviewDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
+    const adminResolveDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'resolved',note:'Resolved after reviewing the evidence.'
+    },adminToken);
+    assert.equal(adminResolveDispute.status,200);
+    assert.equal(adminResolveDispute.body.dispute.status,'resolved');
+    const closedDisputeReview=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'rejected',note:'Attempt to change a closed dispute.'
+    },adminToken);
+    assert.equal(closedDisputeReview.status,409);
+    const invalidDisputeReview=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'resolved',note:'no'
+    },adminToken);
+    assert.equal(invalidDisputeReview.status,400);
+
     const pendingPartners=await request('/v1/admin/partners?status=pending','GET',undefined,adminToken);
     assert.equal(pendingPartners.status,200);
     assert.ok(pendingPartners.body.partners.some(item=>item.id===courierRegistration.body.operator.id));
