@@ -263,7 +263,7 @@ async function main() {
     const courierPwaMine=await request('/v1/courier/shipments/mine','GET',undefined,courierLogin.body.session.token);
     assert.equal(courierPwaMine.status,200);
     assert.ok(courierPwaMine.body.shipments.some(item=>item.id===createdBody.shipment.id));
-    assert.equal(courierPwaMine.body.shipments.find(item=>item.id===createdBody.shipment.id).pickup.label,'Giza');
+    assert.equal(courierPwaMine.body.shipments.find(item=>item.id===createdBody.shipment.id).pickup.city,'Giza');
     const carrierWrongRole=await request('/v1/carrier/shipments/mine','GET',undefined,courierLogin.body.session.token);
     assert.equal(carrierWrongRole.status,403);
     for (const state of ['picked_up','in_transit','delivered']) {
