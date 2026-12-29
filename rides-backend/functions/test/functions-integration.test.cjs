@@ -140,6 +140,9 @@ test("callable dispatch invites only the nearest 20 of 25+ eligible captains wit
   const customer=await makeActor("dispatch-customer");
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Dispatch Customer",role:"customer"});
   const pickup=point(30.0444,31.2357), destination=point(30.06,31.25);
+  // Keep this fixture independent from captains registered in earlier integration tests.
+  const priorPresence=await adminDb.collection("captainPresence").get();
+  await Promise.all(priorPresence.docs.map(snapshot=>snapshot.ref.delete()));
   const captainIds=[];
   for(let i=0;i<25;i++){
     const captainId="dispatch-near-"+i+"-"+serial;
