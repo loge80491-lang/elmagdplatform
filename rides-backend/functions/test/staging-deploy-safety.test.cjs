@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const deployHelper = path.resolve(__dirname, "../../scripts/deploy-staging-firestore.mjs");
-const validStagingId = "elmaged-staging-30153";
+const validStagingId = "elmagd-rides-staging";
 
 function runDeploy(projectId, confirmation) {
   const env = { ...process.env };
