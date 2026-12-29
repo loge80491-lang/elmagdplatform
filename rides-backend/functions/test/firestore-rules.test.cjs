@@ -33,7 +33,9 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const assignedCaptain=env.authenticatedContext("privacy-captain-1").firestore();
   const verified=env.authenticatedContext("captain-verified").firestore();
   const pending=env.authenticatedContext("captain-pending").firestore();
-  await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",createdAt:new Date()}));
+  await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",phone:"201012345678",phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(customer,"users","missing-phone"),{displayName:"No Phone",role:"customer",createdAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(customer,"users","invalid-phone"),{displayName:"Bad Phone",role:"customer",phone:"123",phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()}));
   await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"captains","privacy-customer-1"),{displayName:"Self approved",verificationStatus:"verified"}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
@@ -76,7 +78,7 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
   const customerId="trip-create-customer";
   const db=env.authenticatedContext(customerId).firestore();
   await assertSucceeds(setDoc(doc(db,"users",customerId),{
-    displayName:"Trip Creator",role:"customer",createdAt:serverTimestamp()
+    displayName:"Trip Creator",role:"customer",phone:"201012345678",phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()
   }));
   const tripId="trip-create-valid-0001";
   const pickup={lat:30.0444,lng:31.2357}, destination={lat:30.0626,lng:31.2497};
