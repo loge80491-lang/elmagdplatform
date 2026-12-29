@@ -2,6 +2,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { canTransition, type TripState } from "./trip-state";
+import { rankNearbyCaptains } from "./dispatch";
 
 initializeApp();
 const db = getFirestore();
@@ -166,6 +167,44 @@ export const updateCaptainLocation = onCall(async r=>{
   return {tripId,updated:true};
 });
 
+
+
+/** Update a verified online captain's latest GPS position for nearby matching. */
+export const updateCaptainPresence = onCall(async r=>{
+  const captainId=uid(r), {location}=r.data??{};
+  if(!pointOk(location)) throw new HttpsError("invalid-argument","إحداثيات موقع الكابتن غير صحيحة");
+  const ref=db.collection("captains").doc(captainId);
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref), d=snap.data();
+    if(!snap.exists||d?.role!=="captain"||d?.verificationStatus!=="verified"||d?.availability!=="online"||d?.blocked===true)
+      throw new HttpsError("permission-denied","يجب أن يكون الكابتن معتمدًا ومتصلًا لتحديث موقعه");
+    tx.update(ref,{lastLocation:{lat:location.lat,lng:location.lng},lastLocationAt:FieldValue.serverTimestamp()});
+  });
+  return {updated:true};
+});
+
+/** Invite only the 20 nearest eligible captains within 15 km of the pickup. */
+export const dispatchNearbyCaptains = onCall(async r=>{
+  const customerId=uid(r), {tripId}=r.data??{};
+  if(typeof tripId!=="string"||tripId.length<8) throw new HttpsError("invalid-argument","رقم الرحلة غير صحيح");
+  const tripRef=db.collection("trips").doc(tripId), trip=await tripRef.get();
+  if(!trip.exists||trip.data()?.customerId!==customerId)
+    throw new HttpsError("permission-denied","الرحلة غير متاحة لهذا الحساب");
+  const d=trip.data()!;
+  if(d.state!=="requested"||d.captainId) throw new HttpsError("failed-precondition","الرحلة لم تعد تبحث عن كابتن");
+  if(!pointOk(d.pickup)) throw new HttpsError("failed-precondition","موقع الانطلاق غير صالح");
+  const candidates=await db.collection("captains")
+    .where("availability","==","online").where("verificationStatus","==","verified").limit(500).get();
+  const ranked=rankNearbyCaptains(d.pickup,candidates.docs.map(s=>({id:s.id,...s.data()} as any)));
+  const batch=db.batch(), now=FieldValue.serverTimestamp();
+  for(const captain of ranked){
+    const ref=db.collection("captainInvitations").doc(captain.id).collection("trips").doc(tripId);
+    batch.set(ref,{tripId,captainId:captain.id,status:"invited",distanceKm:Math.round(captain.distanceKm*100)/100,
+      pickup:d.pickup,vehicleType:d.vehicleType??"car",createdAt:now});
+  }
+  await batch.commit();
+  return {tripId,invitedCount:ranked.length,radiusKm:15,maxCaptains:20};
+});
 
 /** A captain may request access, but only a trusted administrator may verify or enable the account. */
 export const requestCaptainAccess = onCall(async r=>{
