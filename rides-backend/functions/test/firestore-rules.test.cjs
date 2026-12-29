@@ -12,6 +12,23 @@ test.before(async()=>{
     firestore: { rules: fs.readFileSync(path.join(__dirname,"../../firestore.rules"),"utf8") }
   });
 });
+test("users can inspect only their own admin bootstrap record without gaining admin access", async () => {
+  const uid = "admin-probe-customer";
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "adminUsers", uid), {
+      role: "admin", enabled: false, email: "probe@example.invalid"
+    });
+  });
+  const ownDb = env.authenticatedContext(uid, { email: "probe@example.invalid" }).firestore();
+  const strangerDb = env.authenticatedContext("other-user", { email: "other@example.invalid" }).firestore();
+  const own = await assertSucceeds(getDoc(doc(ownDb, "adminUsers", uid)));
+  assert.equal(own.data().enabled, false);
+  await assertFails(getDoc(doc(strangerDb, "adminUsers", uid)));
+  await assertFails(setDoc(doc(ownDb, "adminUsers", uid), {
+    role: "admin", enabled: true, email: "probe@example.invalid"
+  }));
+});
+
 test("Firestore rules enforce participant privacy and server-only trip writes", async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db=ctx.firestore();
