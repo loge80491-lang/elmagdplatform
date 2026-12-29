@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
-          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
+          ./functions/node_modules/.bin/firebase deploy --debug --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
 
       - name: Remove temporary Google credentials
         if: always()
