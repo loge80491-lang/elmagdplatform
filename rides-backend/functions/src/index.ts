@@ -407,6 +407,7 @@ export const adminSetCaptainStatus = onCall(async r => {
   await db.runTransaction(async tx=>{
     const s=await tx.get(ref); if(!s.exists) throw new HttpsError("not-found","الكابتن غير موجود");
     tx.update(ref,{verificationStatus:status,availability:"offline",adminUpdatedAt:FieldValue.serverTimestamp(),adminUpdatedBy:actor});
+    tx.delete(db.collection("captainPresence").doc(captainId));
     tx.create(db.collection("adminAudit").doc(),{actor,action:"captain_status",targetId:captainId,status,at:FieldValue.serverTimestamp()});
   });
   return {updated:true};
@@ -419,6 +420,7 @@ export const adminSetAccountBlocked = onCall(async r => {
   await db.runTransaction(async tx=>{
     const s=await tx.get(ref); if(!s.exists) throw new HttpsError("not-found","الحساب غير موجود");
     tx.update(ref,{blocked,blockedReason:String(reason??"").slice(0,250),blockedAt:FieldValue.serverTimestamp(),adminUpdatedBy:actor,availability:accountType==="captain"?"offline":FieldValue.delete()});
+    if(accountType==="captain"&&blocked) tx.delete(db.collection("captainPresence").doc(accountId));
     tx.create(db.collection("adminAudit").doc(),{actor,action:"account_block",targetId:accountId,accountType,blocked,reason:String(reason??"").slice(0,250),at:FieldValue.serverTimestamp()});
   });
   return {updated:true};
