@@ -1,3 +1,9 @@
+export function resolveLoginDestination({ isAdmin = false, selectedRole = "customer" } = {}) {
+  if (isAdmin) return { action: "admin-dashboard" };
+  if (selectedRole === "admin") return { action: "deny-admin" };
+  return { action: "customer-captain-app" };
+}
+
 export function resolveLoginProfile({ userProfile = null, captainProfile = null, selectedRole = "customer" } = {}) {
   if (userProfile) {
     if (userProfile.role !== "customer") {
