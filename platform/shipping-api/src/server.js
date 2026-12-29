@@ -1276,17 +1276,6 @@ async function shutdown() {
 }
 process.on('SIGTERM',shutdown);
 process.on('SIGINT',shutdown);
-).exec(url.pathname);
-    if (req.method==='PATCH' && notificationReadMatch) {
-      const operator=await authenticate(req);
-      if (!operator) return json(res,401,{error:'unauthorized'});
-      const updated=await pool.query(
-        'UPDATE shipping.notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND operator_id=$2 RETURNING id,read_at',
-        [notificationReadMatch[1],operator.id]
-      );
-      if (!updated.rowCount) return json(res,404,{error:'notification_not_found'});
-      return json(res,200,{notification:updated.rows[0]});
-    }
 
     const publicTrackingMatch=/^\/v1\/tracking\/(MG[A-F0-9]{24})$/.exec(url.pathname);
     if (req.method==='GET' && publicTrackingMatch) {
