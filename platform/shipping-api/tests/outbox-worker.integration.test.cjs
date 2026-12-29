@@ -11,7 +11,8 @@ async function main() {
   const db = new Client({ connectionString:url, ssl:false });
   await db.connect();
   let operatorId;
-  let eventId;\n  let poisonEventId;
+  let eventId;
+  let poisonEventId;
   try {
     operatorId = (await db.query(
       "INSERT INTO shipping.operators(role,display_name,password_hash,status) VALUES('carrier','Outbox CI Carrier','ci-hash','approved') RETURNING id"
@@ -53,7 +54,8 @@ async function main() {
     assert.equal(duplicateCheck.rows[0].count,1,'reprocessing must not duplicate inbox notifications');
     console.log('Shipping outbox integration passed: durable inbox insert, delivery acknowledgement, idempotent retry, and dead-letter exhaustion.');
   } finally {
-    if (eventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[eventId]).catch(()=>{});\n    if (poisonEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[poisonEventId]).catch(()=>{});
+    if (eventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[eventId]).catch(()=>{});
+    if (poisonEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[poisonEventId]).catch(()=>{});
     if (operatorId) await db.query('DELETE FROM shipping.operators WHERE id=$1',[operatorId]).catch(()=>{});
     await db.end();
   }
