@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc, runTransaction } = require("firebase/firestore");
+const { doc, getDoc, setDoc, updateDoc, collection, collectionGroup, query, where, orderBy, getDocs, addDoc, serverTimestamp, deleteDoc, runTransaction } = require("firebase/firestore");
 
 let env;
 test.before(async()=>{
@@ -18,6 +18,7 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
     await setDoc(doc(db,"trips","owned"),{customerId:"privacy-customer-1",captainId:"privacy-captain-1",state:"started",requestedAt:new Date()});
     await setDoc(doc(db,"trips","owned","offers","privacy-captain-1"),{captainId:"privacy-captain-1",captainName:"Captain One",price:120,status:"pending"});
     await setDoc(doc(db,"trips","open"),{customerId:"customer-2",captainId:null,state:"requested",requestedAt:new Date()});
+    await setDoc(doc(db,"trips","open","invitedCaptains","captain-verified"),{captainId:"captain-verified",status:"invited"});
     await setDoc(doc(db,"trips","private"),{customerId:"customer-3",captainId:null,state:"requested",requestedAt:new Date()});
     await setDoc(doc(db,"trips","finished"),{customerId:"customer-4",captainId:"captain-4",state:"finished",requestedAt:new Date()});
     await setDoc(doc(db,"trips","cancelled"),{customerId:"customer-5",captainId:"captain-5",state:"cancelled",requestedAt:new Date()});
@@ -68,11 +69,12 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
   await assertSucceeds(getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
-  const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
-  const results=await assertSucceeds(getDocs(openQuery));
-  assert.ok(results.size>=2);
+  await assertFails(getDoc(doc(verified,"trips","private")));
+  const invitationQuery=query(collectionGroup(verified,"invitedCaptains"),where("captainId","==","captain-verified"),where("status","==","invited"));
+  const results=await assertSucceeds(getDocs(invitationQuery));
+  assert.equal(results.size,1);
 });
-test("Firestore rules allow only atomic customer trip creation with matching event and location", async () => {
+test("Firestore rules require trip creation through the trusted dispatch callable", async () => {
   const customerId="trip-create-customer";
   const db=env.authenticatedContext(customerId).firestore();
   await assertSucceeds(setDoc(doc(db,"users",customerId),{
@@ -80,44 +82,11 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
   }));
   const tripId="trip-create-valid-0001";
   const pickup={lat:30.0444,lng:31.2357}, destination={lat:30.0626,lng:31.2497};
-  await assertSucceeds(runTransaction(db,async tx=>{
-    const tripRef=doc(db,"trips",tripId);
-    const current=await tx.get(tripRef);
-    assert.equal(current.exists(),false);
-    tx.set(tripRef,{customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",requestedAt:serverTimestamp()});
-    tx.set(doc(db,"tripEvents",tripId,"events","created"),{
-      actorId:customerId,from:null,to:"requested",at:serverTimestamp()
-    });
-    tx.set(doc(db,"tripLocations",tripId),{
-      customerId,captainId:null,createdAt:serverTimestamp()
-    });
-  }));
-  await assertSucceeds(getDoc(doc(db,"trips",tripId)));
-  await assertSucceeds(getDoc(doc(db,"tripEvents",tripId,"events","created")));
-
-  await assertFails(runTransaction(db,async tx=>{
-    const id="trip-create-no-event";
-    const ref=doc(db,"trips",id);
-    await tx.get(ref);
-    tx.set(ref,{customerId,captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
-  }));
-  await assertFails(runTransaction(db,async tx=>{
-    const id="trip-create-bad-point";
-    const ref=doc(db,"trips",id);
-    await tx.get(ref);
-    tx.set(ref,{customerId,captainId:null,pickup:{lat:91,lng:31},destination,state:"requested",requestedAt:serverTimestamp()});
-    tx.set(doc(db,"tripEvents",id,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
-    tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
-  }));
-  await assertFails(runTransaction(db,async tx=>{
-    const id="trip-create-spoof";
-    const ref=doc(db,"trips",id);
-    await tx.get(ref);
-    tx.set(ref,{customerId:"another-user",captainId:null,pickup,destination,state:"requested",requestedAt:serverTimestamp()});
-    tx.set(doc(db,"tripEvents",id,"events","created"),{actorId:customerId,from:null,to:"requested",at:serverTimestamp()});
-    tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
+  await assertFails(setDoc(doc(db,"trips",tripId),{
+    customerId,captainId:null,pickup,destination,vehicleType:"car",state:"requested",requestedAt:serverTimestamp()
   }));
 });
+
 test("legacy Auth-only customer can create its missing profile without overwriting or self-approving", async () => {
   const uid = "legacy-auth-only-customer";
   const db = env.authenticatedContext(uid).firestore();
