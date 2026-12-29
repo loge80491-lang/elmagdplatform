@@ -159,7 +159,6 @@ async function handleAuth(mode,btn){
    window.location.replace("./admin/index.html");
    return;
   }
-  if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
    try{
@@ -174,6 +173,13 @@ async function handleAuth(mode,btn){
   }
   const u=credential.user;
   let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
+  // Create a pending captain profile through the trusted callable; documents can be completed later.
+  // Dispatch remains disabled until the admin verifies the captain.
+  if(role==="captain"&&!snap.exists()&&!captainSnap.exists()){
+   const captainName=name||u.displayName||email.split("@")[0]||"كابتن";
+   await call("requestCaptainAccess")({displayName:captainName});
+   ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
+  }
   let profilePlan=resolveLoginProfile({
    userProfile:snap.exists()?snap.data():null,
    captainProfile:captainSnap.exists()?captainSnap.data():null,
