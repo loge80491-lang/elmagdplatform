@@ -161,7 +161,7 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid))
           && get(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid)).data.status == 'invited');
       allow create: if false;
-      allow update: if false; // All trip state and acceptance changes go through trusted callables.
+      allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
       allow delete: if false;
     }
     match /trips/{tripId} {
