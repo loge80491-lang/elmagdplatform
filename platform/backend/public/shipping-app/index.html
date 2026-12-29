@@ -138,6 +138,17 @@
       <div id="eventsPanel" class="panel events-panel"><div class="panel-head"><h2>آخر التحديثات</h2><a href="/track">صفحة التتبع العامة</a></div><div id="events" class="events-list">—</div></div>
       <p class="footnote">حافظ على سرية بيانات العملاء. لا تشارك رقم التتبع إلا مع الأطراف المعنية بالشحنة.</p>
     </section>
+    <section id="locationDialog" class="location-dialog" role="dialog" aria-modal="true" aria-labelledby="locationDialogTitle" hidden>
+      <div class="location-dialog-card">
+        <div class="location-dialog-head">
+          <div><p class="eyebrow">تتبع المندوب</p><h2 id="locationDialogTitle">موقع الشحنة</h2><p id="locationStatus" class="location-status" role="status">جارٍ تحميل الموقع…</p></div>
+          <button id="closeLocationDialog" class="quiet" type="button" aria-label="إغلاق خريطة الموقع">إغلاق</button>
+        </div>
+        <div class="location-map-wrap"><iframe id="locationMap" title="خريطة موقع مندوب الشحن" loading="lazy" referrerpolicy="no-referrer" hidden></iframe><div id="locationMapEmpty" class="location-map-empty">لا يوجد موقع حديث متاح حاليًا.</div></div>
+        <div class="location-dialog-foot"><time id="locationUpdatedAt">لم يصل تحديث موقع بعد</time><div><button id="refreshShipmentLocation" class="secondary" type="button">تحديث الموقع</button><a id="openLocationMap" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح الخريطة كاملة</a></div></div>
+        <p class="note">يظهر الموقع للشركة المالكة للشحنة فقط، ويختفي إذا توقف المندوب عن المشاركة أو مرّ أكثر من دقيقتين على آخر تحديث.</p>
+      </div>
+    </section>
     <footer>المجد للشحن · <a href="/track">تتبع شحنة</a></footer>
   </main>
   <script src="/shipping-app/app.js" defer></script>
