@@ -265,12 +265,19 @@ service cloud.firestore {
               && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.auth.uid
               && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted')
             || (request.resource.data.captainId is string
+              && !userBlocked(request.auth.uid)
               && get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
+              && get(/databases/$(database)/documents/trips/$(tripId)/offers/$(request.resource.data.captainId)).data.status == 'pending'
               && ((eventId == 'offer_' + request.resource.data.captainId + '_accept'
+                  && request.resource.data.from == 'requested'
                   && request.resource.data.to == 'accepted'
+                  && request.resource.data.price == get(/databases/$(database)/documents/trips/$(tripId)/offers/$(request.resource.data.captainId)).data.price
+                  && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
+                  && get(/databases/$(database)/documents/trips/$(tripId)).data.captainId == null
                   && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId
                   && getAfter(/databases/$(database)/documents/trips/$(tripId)/offers/$(request.resource.data.captainId)).data.status == 'accepted')
                 || (eventId == 'offer_' + request.resource.data.captainId + '_reject'
+                  && request.resource.data.from == 'offer_pending'
                   && request.resource.data.to == 'offer_rejected'
                   && getAfter(/databases/$(database)/documents/trips/$(tripId)/offers/$(request.resource.data.captainId)).data.status == 'rejected'
                   && (get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
