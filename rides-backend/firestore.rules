@@ -264,11 +264,15 @@ service cloud.firestore {
               && request.resource.data.to == 'accepted'
               && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.auth.uid
               && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted')
-            || (eventId.matches('offer_.*_(accept|reject)') && request.resource.data.captainId is string
+            || (request.resource.data.captainId is string
               && get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
-              && ((request.resource.data.to == 'accepted'
-                  && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId)
-                || (request.resource.data.to == 'offer_rejected'
+              && ((eventId == 'offer_' + request.resource.data.captainId + '_accept'
+                  && request.resource.data.to == 'accepted'
+                  && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId == request.resource.data.captainId
+                  && getAfter(/databases/$(database)/documents/trips/$(tripId)/offers/$(request.resource.data.captainId)).data.status == 'accepted')
+                || (eventId == 'offer_' + request.resource.data.captainId + '_reject'
+                  && request.resource.data.to == 'offer_rejected'
+                  && getAfter(/databases/$(database)/documents/trips/$(tripId)/offers/$(request.resource.data.captainId)).data.status == 'rejected'
                   && (get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested'
                     || (get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
                       && get(/databases/$(database)/documents/trips/$(tripId)).data.captainId != request.resource.data.captainId)))))));
