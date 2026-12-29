@@ -56,7 +56,7 @@ platform database.
 | POST | `/v1/shipping/shipments/:uuid/disputes` | Open a validated dispute as the owning approved carrier/courier |
 | GET | `/v1/admin/disputes?status=open` | List disputes for an approved Shipping admin |
 | POST | `/v1/admin/disputes/:uuid/review` | Move a dispute through review/resolution with a mandatory note |
-| GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |
+| GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |\n| GET | `/v1/shipping/notifications` | Read the authenticated operator's durable notification inbox and unread count |\n| PATCH | `/v1/shipping/notifications/:uuid/read` | Mark an owned notification as read |
 
 ## Security and lifecycle notes
 
@@ -72,7 +72,7 @@ platform database.
 - Accepting an offer locks the quote request, validates the approved carrier and offer, creates the shipment, records its event, awards the request, declines competing offers, and writes an outbox event in one transaction. Repeating the same acceptance returns the original shipment.
 - Tracking codes are generated server-side from cryptographic randomness.
 - Courier live location requires explicit in-app action and browser permission, is scoped to the currently assigned courier and owning carrier, is hidden after two minutes, and is cleared on stop or terminal shipment states.
-- Dispute creation and admin review are role-scoped and audited; a dedicated browser admin UI remains separate work.
+- Dispute creation and admin review are role-scoped and audited; a dedicated browser admin UI remains separate work.\n- Outbox delivery is handled by `npm run worker:outbox`: it claims rows with `SKIP LOCKED`, writes idempotent operator inbox records, retries failures with capped exponential backoff, and moves exhausted events to a dead-letter state. Run it as a separate persistent worker process; it does not send push notifications.
 - The API does not expose marketplace, merchant, mobility, or engineering routes.
 - No OTP/SMS provider, document object-storage provider (private local persistent directory is used), push provider, marketplace fulfilment bridge, settlement/payment processing, or production deployment is configured yet.
 
