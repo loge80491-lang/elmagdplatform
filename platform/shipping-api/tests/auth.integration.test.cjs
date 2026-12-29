@@ -326,6 +326,10 @@ async function main() {
     const carrierLocationAfterStop=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/location`,'GET',undefined,login.body.session.token);
     assert.equal(carrierLocationAfterStop.status,200);
     assert.equal(carrierLocationAfterStop.body.location,null);
+    const locationRestarted=await request(`/v1/courier/shipments/${createdBody.shipment.id}/location`,'POST',{
+      latitude:29.988,longitude:31.126
+    },courierLogin.body.session.token);
+    assert.equal(locationRestarted.status,200);
 
     for (const state of ['picked_up','in_transit','delivered']) {
       const transition=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state},courierLogin.body.session.token);
@@ -341,13 +345,16 @@ async function main() {
       category:'unknown',subject:'Bad',description:'This description is long enough.'
     },login.body.session.token);
     assert.equal(invalidDispute.status,400);
-    const wrongOwnerDispute=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/disputes`,'POST',{
+    const courierDispute=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/disputes`,'POST',{
       category:'other',subject:'Wrong courier',description:'This should be denied for the carrier role mismatch.'
     },courierLogin.body.session.token);
-    assert.equal(wrongOwnerDispute.status,201);
+    assert.equal(courierDispute.status,201);
 
     const invalidTransition=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state:'picked_up'},courierLogin.body.session.token);
     assert.equal(invalidTransition.status,409);
+    const terminalLocation=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/location`,'GET',undefined,login.body.session.token);
+    assert.equal(terminalLocation.status,200);
+    assert.equal(terminalLocation.body.location,null);
     const courierNotifications=await request('/v1/shipping/notifications','GET',undefined,courierLogin.body.session.token);
     assert.equal(courierNotifications.status,200);
     assert.ok(courierNotifications.body.notifications.some(item=>item.event_type==='shipment.state.delivered' && item.shipment_id===createdBody.shipment.id));
