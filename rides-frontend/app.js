@@ -29,10 +29,15 @@ let user=null, profile=null, pickup=null, destination=null, selectedVehicleType=
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
+function normalizeEgyptianPhone(rawPhone){
+ let digits=String(rawPhone||"").replace(/\\D/g,"");
+ if(digits.startsWith("0020"))digits=digits.slice(2);
+ if(digits.length===11&&digits.startsWith("01"))return "20"+digits.slice(1);
+ if(digits.length===12&&digits.startsWith("201"))return digits;
+ throw new Error("أدخل رقم موبايل مصري صحيحًا يبدأ بـ 01 ويتكون من 11 رقمًا.");
+}
 async function saveContactPhone(uid,rawPhone,role){
- let phone=String(rawPhone).replace(/[^0-9]/g,"");
- if(phone.startsWith("0"))phone="20"+phone.slice(1);
- if(phone.length<10||phone.length>15)throw new Error("رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا.");
+ const phone=normalizeEgyptianPhone(rawPhone);
  const collectionName=role==="captain"?"captains":"users";
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
