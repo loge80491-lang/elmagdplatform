@@ -30,7 +30,7 @@ const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
 function normalizeEgyptianPhone(rawPhone){
- let digits=String(rawPhone||"").replace(/\\D/g,"");
+ let digits=String(rawPhone||"").replace(/\D/g,"");
  if(digits.startsWith("0020"))digits=digits.slice(2);
  if(digits.length===11&&digits.startsWith("01"))return "20"+digits.slice(1);
  if(digits.length===12&&digits.startsWith("201"))return digits;
