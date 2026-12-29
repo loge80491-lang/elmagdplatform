@@ -402,6 +402,45 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
+    const legacyShipmentStatusMatch=/^\\/v1\\/carrier\\/shipments\\/([0-9a-f-]{36})\\/status$/.exec(url.pathname);
+    if (req.method==='POST' && legacyShipmentStatusMatch) {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      if (!['carrier','courier'].includes(operator.role) || operator.status!=='approved') {
+        return json(res,403,{error:'approved_shipping_partner_required'});
+      }
+      const body=await readBody(req);
+      const allowed=operator.role==='courier'
+        ? ['picked_up','in_transit','delivered','failed','returned']
+        : ['failed','returned'];
+      if (!allowed.includes(body.state)) return json(res,400,{error:'invalid_state_for_role'});
+      const ownerColumn=operator.role==='carrier'?'carrier_id':'courier_id';
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const shipment=(await client.query(
+          `SELECT id,state FROM shipping.shipments WHERE id=$1 AND ${ownerColumn}=$2 FOR UPDATE`,
+          [legacyShipmentStatusMatch[1],operator.id]
+        )).rows[0];
+        if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'not_found'}); }
+        await client.query('UPDATE shipping.shipments SET state=$1,updated_at=now() WHERE id=$2',[body.state,shipment.id]);
+        await client.query(
+          'INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,from_state,to_state,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+          [shipment.id,operator.id,`shipment.state.${body.state}`,shipment.state,body.state,JSON.stringify({source:'legacy-pwa',role:operator.role})]
+        );
+        await client.query(
+          'INSERT INTO shipping.integration_outbox(event_type,payload) VALUES($1,$2::jsonb)',
+          [`shipping.shipment.${body.state}`,JSON.stringify({shipmentId:shipment.id,actorId:operator.id,state:body.state,role:operator.role})]
+        );
+        await client.query('COMMIT');
+        return json(res,200,{ok:true,shipmentId:shipment.id,fromState:shipment.state,state:body.state});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        if (error.code==='23514') return json(res,409,{error:'invalid_state_transition'});
+        throw error;
+      } finally { client.release(); }
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/courier/dispatch-profile') {
       const courier=await authenticate(req);
       if (!courier) return json(res,401,{error:'unauthorized'});
