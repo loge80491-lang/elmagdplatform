@@ -8,7 +8,7 @@ const target = resolve(process.cwd(), "www");
 // Rides must never use the Shipping Firebase project or live production data
 // as a substitute for an isolated rides staging environment.
 const stagingConfig = await readFile(resolve(source, "firebase-config.staging.js"), "utf8");
-const projectId = stagingConfig.match(/projectId\\s*:\\s*["']([^"']+)["']/)?.[1];
+const projectId = stagingConfig.match(/projectId\s*:\s*["']([^"']+)["']/)?.[1];
 const expectedProjectId = process.env.ELMAGD_RIDES_STAGING_PROJECT_ID;
 
 if (!expectedProjectId) {
