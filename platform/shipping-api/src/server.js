@@ -420,7 +420,22 @@ const server = http.createServer(async (req, res) => {
         if (body.decision==='approve' && target.status!=='pending') {
           await client.query('ROLLBACK'); return json(res,409,{error:'partner_not_pending'});
         }
+        if (body.decision==='approve') {
+          const requiredTypes=target.role==='carrier'
+            ? ['commercial_register','tax_card','representative_id']
+            : ['national_id','driving_license','vehicle_registration'];
+          const accepted=(await client.query(
+            "SELECT DISTINCT document_type FROM shipping.partner_documents WHERE operator_id=$1 AND review_status='accepted' AND (document_type NOT IN ('driving_license','vehicle_registration') OR expires_on>CURRENT_DATE)",
+            [target.id]
+          )).rows.map(row=>row.document_type);
+          const missing=requiredTypes.filter(type=>!accepted.includes(type));
+          if (missing.length) {
+            await client.query('ROLLBACK');
+            return json(res,409,{error:'required_documents_missing',missing});
+          }
+        }
         await client.query('UPDATE shipping.operators SET status=$1,updated_at=now() WHERE id=$2',[nextStatus,target.id]);
+        await client.query('UPDATE shipping.partner_upload_tokens SET revoked_at=now() WHERE operator_id=$1 AND revoked_at IS NULL',[target.id]);
         await client.query(
           'INSERT INTO shipping.partner_review_events(operator_id,reviewer_operator_id,decision,note) VALUES($1,$2,$3,$4)',
           [target.id,admin.id,nextStatus,note]
