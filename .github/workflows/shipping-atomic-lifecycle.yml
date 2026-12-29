@@ -36,6 +36,8 @@ jobs:
       SHIPPING_RUNTIME_TEST_DATABASE_URL: postgresql://shipping_runtime_test:ci-shipping-runtime-only@localhost:5432/elmagd_shipping_isolated
       SESSION_TOKEN_PEPPER: ci-shipping-session-pepper-32-characters-minimum
       PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: "5432"
       MIGRATION_CONFIRM_DATABASE: elmagd_shipping_isolated
     steps:
       - uses: actions/checkout@v4
