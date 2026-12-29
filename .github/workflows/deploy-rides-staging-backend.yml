@@ -53,10 +53,6 @@ jobs:
           create_credentials_file: true
           export_environment_variables: true
 
-      - name: Set up Google Cloud CLI
-        uses: google-github-actions/setup-gcloud@v2
-        with:
-          project_id: elmagd-rides-staging
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -79,35 +75,12 @@ jobs:
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
 
-          # Resolve the exact firebase-tools package selected by npx; do not patch
-          # an arbitrary stale copy from the npm cache.
-          FIREBASE_ENTRY="$(npx --yes --package firebase-tools@15.22.3 -c 'readlink -f "$(command -v firebase)"')"
-          test -f "$FIREBASE_ENTRY"
-          APIV2_FILE="$(dirname "$FIREBASE_ENTRY")/../apiv2.js"
-          test -f "$APIV2_FILE"
-
-          export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
-          test -n "$GOOGLE_OAUTH_ACCESS_TOKEN"
-
-          python3 - "$APIV2_FILE" <<'PY'
-          import pathlib, sys
-          p = pathlib.Path(sys.argv[1]).resolve()
-          source = p.read_text()
-          old = 'let accessToken = "";'
-          seeded = 'let accessToken = process.env.GOOGLE_OAUTH_ACCESS_TOKEN || "";'
-          guard = 'if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN) return process.env.GOOGLE_OAUTH_ACCESS_TOKEN;'
-          anchor = 'const valid = auth.haveValidTokens(refreshToken, []);'
-          if old in source:
-              source = source.replace(old, seeded, 1)
-          if guard not in source:
-              if anchor not in source:
-                  raise SystemExit("Firebase CLI getAccessToken anchor was not found; refusing deploy.")
-              source = source.replace(anchor, guard + chr(10) + '  ' + anchor, 1)
-          if seeded not in source or guard not in source:
-              raise SystemExit("Firebase CLI token injection patch was incomplete; refusing deploy.")
-          p.write_text(source)
-          print("Patched Firebase CLI getAccessToken:", p)
-          PY
+          # google-github-actions/auth exports an external-account ADC file.
+          # Firebase CLI uses ADC directly; do not inject short-lived OAuth tokens
+          # into private firebase-tools internals.
+          test -n "${GOOGLE_APPLICATION_CREDENTIALS:-}"
+          test -f "$GOOGLE_APPLICATION_CREDENTIALS"
+          gcloud auth list --filter=status:ACTIVE --format='value(account)' >/dev/null
 
           npx --yes firebase-tools@15.22.3 deploy --debug --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
 
