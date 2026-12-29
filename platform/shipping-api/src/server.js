@@ -709,7 +709,7 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{sessions:result.rows});
     }
 
-    const revokeSessionMatch=/^\\/v1\\/auth\\/sessions\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/revoke$/.exec(url.pathname);
+    const revokeSessionMatch=/^\/v1\/auth\/sessions\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/revoke$/.exec(url.pathname);
     if (req.method==='POST' && revokeSessionMatch) {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
