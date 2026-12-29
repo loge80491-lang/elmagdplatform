@@ -1,0 +1,70 @@
+name: Rides Android APK (Production Config QA)
+
+on:
+  pull_request:
+    paths:
+      - "rides-frontend/**"
+      - "rides-android/**"
+      - ".github/workflows/rides-android-production-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-production-config-qa-apk:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rides-android/package.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Capacitor
+        working-directory: rides-android
+        run: npm install --no-audit --no-fund
+      - name: Prepare verified production Firebase web assets
+        working-directory: rides-android
+        run: npm run prepare:production
+      - name: Verify production application identity
+        working-directory: rides-android
+        run: |
+          node -e 'const c=require("./capacitor.config.json"); if(c.appId!=="com.elmagdeg.rides" || c.appName!=="رحلات المجد") process.exit(1);'
+          npx cap add android
+      - name: Ensure Android network and location permissions
+        working-directory: rides-android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+          permissions = '''<uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+          '''
+          if "ACCESS_FINE_LOCATION" not in s:
+              s = s.replace(marker, marker + "\n    " + permissions)
+          p.write_text(s)
+          PY
+          npx cap sync android
+      - name: Build installable Android QA APK
+        working-directory: rides-android/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rides-almagd-android-production-qa-debug
+          path: rides-android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
