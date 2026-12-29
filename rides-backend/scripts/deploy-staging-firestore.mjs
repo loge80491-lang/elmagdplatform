@@ -10,10 +10,8 @@ const projectId = process.env.STAGING_PROJECT_ID;
 const confirmation = process.env.CONFIRM_STAGING_PROJECT_ID;
 const productionProjectId = "elmagd-dddd4";
 
-// Explicitly allow the owner's separately supplied staging project, plus the
-// established staging namespace. Keep production blocked independently.
-const isAllowedStagingProject = projectId === "elmaged-staging-30153"
-  || /^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId);
+// Fail closed: only the exact, explicitly approved Staging project is accepted.
+const isAllowedStagingProject = projectId === "elmagd-rides-staging";
 if (!projectId || !isAllowedStagingProject || projectId === productionProjectId) {
   throw new Error("رفض النشر: STAGING_PROJECT_ID يجب أن يكون مشروع Staging مستقلًا بالبادئة المعتمدة.");
 }
