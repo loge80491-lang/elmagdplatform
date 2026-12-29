@@ -808,7 +808,7 @@ const server = http.createServer(async (req, res) => {
             [shipmentId,courier.id]
           )).rows[0];
           await client.query(
-            "INSERT INTO shipping.delivery_locations(shipment_id,courier_id,sharing_enabled) VALUES($1,$2,false) ON CONFLICT(shipment_id) DO UPDATE SET latitude=NULL,longitude=NULL,location_at=NULL,sharing_enabled=false,stopped_at=now() WHERE shipping.delivery_locations.courier_id=EXCLUDED.courier_id",
+            "INSERT INTO shipping.delivery_locations(shipment_id,courier_id,sharing_enabled,stopped_at) VALUES($1,$2,false,now()) ON CONFLICT(shipment_id) DO UPDATE SET courier_id=EXCLUDED.courier_id,latitude=NULL,longitude=NULL,location_at=NULL,sharing_enabled=false,consented_at=NULL,stopped_at=now()",
             [shipmentId,courier.id]
           );
           if (prior?.sharing_enabled) {
@@ -852,7 +852,7 @@ const server = http.createServer(async (req, res) => {
       if (!['carrier','courier'].includes(operator.role)) return json(res,403,{error:'shipping_partner_required'});
       const ownerColumn=operator.role==='carrier'?'s.carrier_id':'s.courier_id';
       const result=await pool.query(
-        'SELECT l.latitude,l.longitude,l.location_at,l.sharing_enabled FROM shipping.shipments s LEFT JOIN shipping.delivery_locations l ON l.shipment_id=s.id WHERE s.id=$1 AND '+ownerColumn+'=$2',
+        'SELECT l.latitude,l.longitude,l.location_at,l.sharing_enabled FROM shipping.shipments s LEFT JOIN shipping.delivery_locations l ON l.shipment_id=s.id AND l.courier_id=s.courier_id WHERE s.id=$1 AND '+ownerColumn+'=$2',
         [shipmentLocationMatch[1],operator.id]
       );
       if (!result.rowCount) return json(res,404,{error:'shipment_not_found'});
