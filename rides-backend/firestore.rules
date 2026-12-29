@@ -150,7 +150,7 @@ service cloud.firestore {
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
       allow read: if isAdmin() || tripMember(resource.data)
-        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
+        || (signedIn() && exists(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid)));
       allow create: if validTripCreate(tripId);
       allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
       allow delete: if false;
@@ -164,6 +164,10 @@ service cloud.firestore {
         allow update: if validOfferResponse(tripId, captainId);
         allow delete: if false;
       }
+    }
+    match /{path=**}/invitedCaptains/{captainId} {
+      allow read: if signedIn() && request.auth.uid == captainId;
+      allow write: if false;
     }
     match /trips/{tripId}/messages/{messageId} {
       function parentTrip() {
