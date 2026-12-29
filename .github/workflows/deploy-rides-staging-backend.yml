@@ -73,20 +73,7 @@ jobs:
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
           export GOOGLE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
           test -n "$GOOGLE_ACCESS_TOKEN"
-          node <<'TOKEN_CHECK'
-          (async () => {
-            const token = process.env.GOOGLE_ACCESS_TOKEN;
-            const response = await fetch("https://oauth2.googleapis.com/tokeninfo?access_token=" + encodeURIComponent(token));
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-              console.error("OAuth tokeninfo rejected gcloud token:", response.status, data.error_description || data.error || "no details");
-              process.exit(1);
-            }
-            console.log("OAuth token validated; expires_in:", data.expires_in);
-            console.log("OAuth scopes:", data.scope || "(not returned)");
-            console.log("OAuth audience:", data.aud || "(not returned)");
-          })().catch(e => { console.error("OAuth token validation failed:", e.message); process.exit(1); });
-          TOKEN_CHECK
+          echo "WIF access token acquired; validating it directly against Firestore Rules API."
           node <<'NODE'
           const fs = require("fs");
           (async () => {
