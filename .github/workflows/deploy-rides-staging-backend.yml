@@ -45,6 +45,7 @@ jobs:
           project_id: elmagd-rides-staging
           create_credentials_file: true
           export_environment_variables: true
+          token_format: access_token
 
       - name: Set up Google Cloud CLI
         uses: google-github-actions/setup-gcloud@v2
@@ -67,11 +68,12 @@ jobs:
       - name: Deploy Firestore rules through Rules REST API using WIF ADC
         working-directory: rides-backend
         shell: bash
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
-          export GOOGLE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
           test -n "$GOOGLE_ACCESS_TOKEN"
           echo "WIF access token acquired; validating it directly against Firestore Rules API."
           node <<'NODE'
