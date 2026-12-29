@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveLoginProfile, resolveLoginDestination } from "../auth-profile.mjs";
+import { resolveLoginProfile, resolveLoginDestination, normalizeEgyptianPhone } from "../auth-profile.mjs";
 
 test("uses an existing customer profile without replacing it", () => {
   const profile = { role: "customer", displayName: "Existing" };
@@ -63,4 +63,21 @@ test("keeps customers and captains in the shared app", () => {
     resolveLoginDestination({ isAdmin: false, selectedRole: "captain" }),
     { action: "customer-captain-app" }
   );
+});
+
+test("normalizes an Egyptian mobile number entered with the local 01 prefix", () => {
+  assert.equal(normalizeEgyptianPhone("01123456789"), "201123456789");
+});
+
+test("accepts an Egyptian mobile number entered with the +20 country prefix", () => {
+  assert.equal(normalizeEgyptianPhone("+20 11 2345 6789"), "201123456789");
+});
+
+test("accepts the Egyptian mobile number entered with the 0020 international prefix", () => {
+  assert.equal(normalizeEgyptianPhone("0020 11 2345 6789"), "201123456789");
+});
+
+test("rejects invalid Egyptian mobile lengths and prefixes", () => {
+  assert.throws(() => normalizeEgyptianPhone("0101234567"), /رقم موبايل مصري صحيح/);
+  assert.throws(() => normalizeEgyptianPhone("02112345678"), /رقم موبايل مصري صحيح/);
 });
