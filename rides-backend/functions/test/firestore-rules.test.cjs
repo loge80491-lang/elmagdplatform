@@ -276,3 +276,19 @@ test("Firestore rules restrict live GPS updates to each trip participant and own
   captain:{lat:30.6,lng:31.6,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()
  }));
 });
+
+test("Firestore rules reject forged offer audit events without a pending-to-final offer transition", async()=>{
+ const customerId="forged-event-customer", captainId="forged-event-captain", tripId="forged-event-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer",blocked:false});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested"});
+  await setDoc(doc(db,"trips",tripId,"offers",captainId),{
+   captainId,captainName:"Captain",price:100,status:"rejected",requestId:"forged-event-offer",createdAt:new Date()
+  });
+ });
+ const customer=env.authenticatedContext(customerId).firestore();
+ await assertFails(setDoc(doc(customer,"tripEvents",tripId,"events","offer_"+captainId+"_reject"),{
+  actorId:customerId,captainId,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()
+ }));
+});
