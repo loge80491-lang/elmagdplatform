@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   build-debug-apk:
+    if: ${{ vars.ELMAGD_RIDES_STAGING_PROJECT_ID != '' }}
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
