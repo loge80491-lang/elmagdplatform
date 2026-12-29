@@ -202,6 +202,42 @@ async function main() {
     assert.equal(acceptedReplayBody.replayed,true);
     assert.equal(acceptedReplayBody.shipment.id,acceptedBody.shipment.id);
 
+    // Exercise the exact legacy PWA create route and snake_case payload.
+    const legacyPwaKey=`legacy-pwa-shipment-${process.pid}`;
+    const legacyPwaPayload={
+      sender:{name:'PWA Sender',phone:'+201000000001'},
+      recipient:{name:'PWA Recipient',phone:'+201000000002'},
+      pickup:{label:'Giza pickup'},
+      destination:{label:'Cairo destination'},
+      package_description:'PWA contract parcel',
+      delivery_fee:45,
+      cod_amount:25
+    };
+    const legacyPwaCreated=await fetch(base+'/v1/carrier/shipments',{
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':legacyPwaKey},
+      body:JSON.stringify(legacyPwaPayload)
+    });
+    const legacyPwaBody=await legacyPwaCreated.json();
+    assert.equal(legacyPwaCreated.status,201);
+    assert.ok(legacyPwaBody.shipment.id);
+    assert.ok(legacyPwaBody.shipment.tracking_code.startsWith('MG'));
+    const legacyPwaReplay=await fetch(base+'/v1/carrier/shipments',{
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':legacyPwaKey},
+      body:JSON.stringify(legacyPwaPayload)
+    });
+    const legacyPwaReplayBody=await legacyPwaReplay.json();
+    assert.equal(legacyPwaReplay.status,200);
+    assert.equal(legacyPwaReplayBody.replayed,true);
+    assert.equal(legacyPwaReplayBody.shipment.id,legacyPwaBody.shipment.id);
+    const legacyPwaMissingDescription=await fetch(base+'/v1/carrier/shipments',{
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:`Bearer ${login.body.session.token}`,'idempotency-key':`legacy-pwa-missing-${process.pid}`},
+      body:JSON.stringify({...legacyPwaPayload,package_description:''})
+    });
+    assert.equal(legacyPwaMissingDescription.status,400);
+
     const idempotencyKey=`shipment-test-${process.pid}-000001`;
     const payload={
       customerSubject:'customer-ci',customerIssuer:'ci-issuer',
@@ -319,7 +355,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, admin partner approval/suspension audit, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
