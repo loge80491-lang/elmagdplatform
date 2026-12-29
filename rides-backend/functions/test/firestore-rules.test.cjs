@@ -124,6 +124,7 @@ test("Firestore rules allow only verified online captain to atomically accept an
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
   await setDoc(doc(db,"captains","unverified-accept"),{role:"captain",verificationStatus:"pending",availability:"online"});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"invitedCaptains",captainId),{captainId,status:"invited"});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
  const db=env.authenticatedContext(captainId).firestore(), tripRef=doc(db,"trips",tripId);
@@ -162,6 +163,7 @@ test("Firestore rules accept one valid offer atomically and block spoofed offer 
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online",displayName:"Offer Captain"});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"trips",tripId,"invitedCaptains",captainId),{captainId,status:"invited"});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
  const captainDb=env.authenticatedContext(captainId).firestore();
