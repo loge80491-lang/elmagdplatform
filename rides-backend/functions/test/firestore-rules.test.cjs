@@ -118,6 +118,34 @@ test("Firestore rules allow only atomic customer trip creation with matching eve
     tx.set(doc(db,"tripLocations",id),{customerId,captainId:null,createdAt:serverTimestamp()});
   }));
 });
+test("legacy Auth-only customer can create its missing profile without overwriting or self-approving", async () => {
+  const uid = "legacy-auth-only-customer";
+  const db = env.authenticatedContext(uid).firestore();
+  const profileRef = doc(db, "users", uid);
+  const missing = await assertSucceeds(getDoc(profileRef));
+  assert.equal(missing.exists(), false);
+
+  await assertSucceeds(setDoc(profileRef, {
+    displayName: "Recovered Customer",
+    role: "customer",
+    createdAt: serverTimestamp()
+  }));
+  const recovered = await assertSucceeds(getDoc(profileRef));
+  assert.equal(recovered.data().role, "customer");
+  assert.equal(recovered.data().displayName, "Recovered Customer");
+
+  await assertFails(setDoc(profileRef, {
+    displayName: "Attempted overwrite",
+    role: "customer",
+    createdAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "captains", uid), {
+    role: "captain",
+    verificationStatus: "verified",
+    availability: "online"
+  }));
+});
+
 test.after(async()=>{if(env)await env.cleanup();});
 
 test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
