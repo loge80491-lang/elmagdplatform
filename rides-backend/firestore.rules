@@ -175,7 +175,10 @@ service cloud.firestore {
       }
     }
     match /{path=**}/invitedCaptains/{captainId} {
-      allow read: if signedIn() && request.auth.uid == captainId;
+      // Collection-group listeners must be provably scoped to the signed-in captain.
+      allow get: if signedIn() && request.auth.uid == captainId
+        && resource.data.captainId == request.auth.uid;
+      allow list: if signedIn() && resource.data.captainId == request.auth.uid;
       allow write: if false;
     }
     match /trips/{tripId}/messages/{messageId} {
