@@ -4,12 +4,16 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const {spawn} = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const {Client} = require('pg');
 
 const port=Number(process.env.SHIPPING_AUTH_TEST_PORT || 18765);
 const base=`http://127.0.0.1:${port}`;
+const privateDocumentsDir=path.join(os.tmpdir(),`shipping-api-documents-${process.pid}`);
+fs.mkdirSync(privateDocumentsDir,{recursive:true,mode:0o700});
 const child=spawn(process.execPath,[path.join(__dirname,'..','src','server.js')],{
-  env:{...process.env,PORT:String(port),SESSION_TOKEN_PEPPER:'ci-shipping-session-pepper-32-characters-minimum',PGSSLMODE:'disable'},
+  env:{...process.env,PORT:String(port),SESSION_TOKEN_PEPPER:'ci-shipping-session-pepper-32-characters-minimum',PGSSLMODE:'disable',PRIVATE_DOCUMENTS_DIR:privateDocumentsDir},
   stdio:['ignore','pipe','pipe']
 });
 let output='';
@@ -27,8 +31,8 @@ async function waitReady() {
   }
   throw new Error(`Shipping API did not become ready: ${output}`);
 }
-async function request(route,method='GET',body,token) {
-  const headers={};
+async function request(route,method='GET',body,token,extraHeaders={}) {
+  const headers={...extraHeaders};
   if(body) headers['content-type']='application/json';
   if(token) headers.authorization=`Bearer ${token}`;
   const response=await fetch(base+route,{method,headers,body:body?JSON.stringify(body):undefined});
@@ -51,6 +55,38 @@ async function main() {
       role:'carrier',displayName:'Test Courier',phoneE164:phone,password
     });
     assert.equal(duplicate.status,409);
+    const pwaApplicantPhone=`+201000${String(process.pid+2).slice(-6).padStart(6,'0')}`;
+    const pwaApplication=await request('/v1/partners/applications','POST',{
+      kind:'carrier',display_name:'PWA Test Carrier',phone_e164:pwaApplicantPhone,
+      email:`pwa-${process.pid}@example.test`,password
+    });
+    assert.equal(pwaApplication.status,201);
+    assert.equal(pwaApplication.body.application.kind,'carrier');
+    assert.ok(pwaApplication.body.upload_token);
+    const originalUploadToken=pwaApplication.body.upload_token;
+    const resumedApplication=await request(`/v1/partners/applications/${pwaApplication.body.application.id}/upload-token`,'POST',{
+      identity:pwaApplicantPhone,password
+    });
+    assert.equal(resumedApplication.status,200);
+    assert.notEqual(resumedApplication.body.upload_token,originalUploadToken);
+    const pngBase64=Buffer.from([137,80,78,71,13,10,26,10,0]).toString('base64');
+    const oldUploadToken=await request(`/v1/partners/applications/${pwaApplication.body.application.id}/documents`,'POST',{
+      document_type:'commercial_register',file_name:'register.png',file_base64:pngBase64
+    },undefined,{'x-application-upload-token':originalUploadToken});
+    assert.equal(oldUploadToken.status,401);
+    const disallowedDocument=await request(`/v1/partners/applications/${pwaApplication.body.application.id}/documents`,'POST',{
+      document_type:'driving_license',file_name:'license.png',file_base64:pngBase64
+    },undefined,{'x-application-upload-token':resumedApplication.body.upload_token});
+    assert.equal(disallowedDocument.status,400);
+    const uploadedPartnerDocuments=[];
+    for (const documentType of ['commercial_register','tax_card','representative_id']) {
+      const uploaded=await request(`/v1/partners/applications/${pwaApplication.body.application.id}/documents`,'POST',{
+        document_type:documentType,file_name:`${documentType}.png`,file_base64:pngBase64
+      },undefined,{'x-application-upload-token':resumedApplication.body.upload_token});
+      assert.equal(uploaded.status,201);
+      uploadedPartnerDocuments.push(uploaded.body.document);
+    }
+
     const courierPhone=`+201000${String(process.pid+1).slice(-6).padStart(6,'0')}`;
     const courierRegistration=await request('/v1/auth/register','POST',{
       role:'courier',displayName:'Test Courier Partner',phoneE164:courierPhone,password
@@ -426,6 +462,7 @@ async function main() {
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
+    fs.rmSync(privateDocumentsDir,{recursive:true,force:true});
   }
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
