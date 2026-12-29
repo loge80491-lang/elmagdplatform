@@ -42,11 +42,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: platform/shipping-api/package-lock.json
       - name: Install isolated Shipping API dependencies
         working-directory: platform/shipping-api
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Syntax checks
         working-directory: platform/shipping-api
         run: npm run check
