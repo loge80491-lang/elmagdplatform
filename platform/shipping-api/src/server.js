@@ -771,6 +771,139 @@ const server = http.createServer(async (req, res) => {
       }});
     }
 
+    const courierLocationMatch=/^\/v1\/courier\/shipments\/([0-9a-f-]{36})\/location$/.exec(url.pathname);
+    const courierLocationStopMatch=/^\/v1\/courier\/shipments\/([0-9a-f-]{36})\/location\/stop$/.exec(url.pathname);
+    if ((req.method==='POST' && courierLocationMatch) || (req.method==='POST' && courierLocationStopMatch)) {
+      const courier=await authenticate(req);
+      if (!courier) return json(res,401,{error:'unauthorized'});
+      if (courier.role!=='courier' || courier.status!=='approved') return json(res,403,{error:'approved_courier_required'});
+      const shipmentId=(courierLocationMatch||courierLocationStopMatch)[1];
+      const stopping=!!courierLocationStopMatch;
+      const body=stopping?{}:await readBody(req);
+      const latitude=Number(body.latitude), longitude=Number(body.longitude);
+      if (!stopping && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+          !Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
+        return json(res,400,{error:'invalid_coordinates'});
+      }
+      if (!await rateLimit(stopping?'courier-location-stop':'courier-location-update',courier.id,stopping?20:30)) {
+        return json(res,429,{error:'rate_limited'});
+      }
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const shipment=(await client.query(
+          "SELECT id,state FROM shipping.shipments WHERE id=$1 AND courier_id=$2 FOR UPDATE",
+          [shipmentId,courier.id]
+        )).rows[0];
+        if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'shipment_not_found'}); }
+        if (stopping) {
+          const prior=(await client.query(
+            'SELECT sharing_enabled FROM shipping.delivery_locations WHERE shipment_id=$1 AND courier_id=$2 FOR UPDATE',
+            [shipmentId,courier.id]
+          )).rows[0];
+          await client.query(
+            "INSERT INTO shipping.delivery_locations(shipment_id,courier_id,sharing_enabled) VALUES($1,$2,false) ON CONFLICT(shipment_id) DO UPDATE SET latitude=NULL,longitude=NULL,location_at=NULL,sharing_enabled=false,stopped_at=now() WHERE shipping.delivery_locations.courier_id=EXCLUDED.courier_id",
+            [shipmentId,courier.id]
+          );
+          if (prior?.sharing_enabled) {
+            await client.query(
+              "INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,payload) VALUES($1,$2,'shipment.location_stopped','{}'::jsonb)",
+              [shipmentId,courier.id]
+            );
+          }
+          await client.query('COMMIT');
+          return json(res,200,{ok:true,sharing_enabled:false});
+        }
+        if (!['assigned','picked_up','in_transit'].includes(shipment.state)) {
+          await client.query('ROLLBACK'); return json(res,409,{error:'location_sharing_not_allowed_for_state'});
+        }
+        const prior=(await client.query(
+          'SELECT sharing_enabled FROM shipping.delivery_locations WHERE shipment_id=$1 AND courier_id=$2 FOR UPDATE',
+          [shipmentId,courier.id]
+        )).rows[0];
+        await client.query(
+          "INSERT INTO shipping.delivery_locations(shipment_id,courier_id,latitude,longitude,location_at,sharing_enabled,consented_at,stopped_at) VALUES($1,$2,$3,$4,now(),true,now(),NULL) ON CONFLICT(shipment_id) DO UPDATE SET latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,location_at=now(),sharing_enabled=true,consented_at=COALESCE(shipping.delivery_locations.consented_at,now()),stopped_at=NULL WHERE shipping.delivery_locations.courier_id=EXCLUDED.courier_id",
+          [shipmentId,courier.id,latitude,longitude]
+        );
+        if (!prior?.sharing_enabled) {
+          await client.query(
+            "INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,payload) VALUES($1,$2,'shipment.location_sharing_started','{}'::jsonb)",
+            [shipmentId,courier.id]
+          );
+        }
+        await client.query('COMMIT');
+        return json(res,200,{ok:true,sharing_enabled:true});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
+    const shipmentLocationMatch=/^\/v1\/shipping\/shipments\/([0-9a-f-]{36})\/location$/.exec(url.pathname);
+    if (req.method==='GET' && shipmentLocationMatch) {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      if (!['carrier','courier'].includes(operator.role)) return json(res,403,{error:'shipping_partner_required'});
+      const ownerColumn=operator.role==='carrier'?'s.carrier_id':'s.courier_id';
+      const result=await pool.query(
+        \`SELECT l.latitude,l.longitude,l.location_at,l.sharing_enabled
+         FROM shipping.shipments s
+         LEFT JOIN shipping.delivery_locations l ON l.shipment_id=s.id
+         WHERE s.id=$1 AND \${ownerColumn}=$2\`,
+        [shipmentLocationMatch[1],operator.id]
+      );
+      if (!result.rowCount) return json(res,404,{error:'shipment_not_found'});
+      const location=result.rows[0];
+      const fresh=location.sharing_enabled && location.location_at &&
+        Date.now()-new Date(location.location_at).getTime() <= 120000;
+      return json(res,200,{sharing_enabled:!!location.sharing_enabled,
+        location:fresh?{latitude:Number(location.latitude),longitude:Number(location.longitude),updated_at:location.location_at}:null});
+    }
+
+    const shipmentDisputesMatch=/^\/v1\/shipping\/shipments\/([0-9a-f-]{36})\/disputes$/.exec(url.pathname);
+    if (req.method==='POST' && shipmentDisputesMatch) {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      if (!['carrier','courier'].includes(operator.role) || operator.status!=='approved') {
+        return json(res,403,{error:'approved_shipping_partner_required'});
+      }
+      const body=await readBody(req);
+      const category=String(body.category||'');
+      const subject=typeof body.subject==='string'?body.subject.trim():'';
+      const description=typeof body.description==='string'?body.description.trim():'';
+      if (!['delay','damage','missing_item','payment','conduct','other'].includes(category) ||
+          subject.length<5 || subject.length>160 || description.length<10 || description.length>4000) {
+        return json(res,400,{error:'invalid_dispute'});
+      }
+      const ownerColumn=operator.role==='carrier'?'carrier_id':'courier_id';
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const shipment=(await client.query(
+          \`SELECT id FROM shipping.shipments WHERE id=$1 AND \${ownerColumn}=$2 FOR UPDATE\`,
+          [shipmentDisputesMatch[1],operator.id]
+        )).rows[0];
+        if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'shipment_not_found'}); }
+        const created=(await client.query(
+          "INSERT INTO shipping.disputes(shipment_id,opened_by_operator_id,category,subject,description) VALUES($1,$2,$3,$4,$5) RETURNING id,shipment_id,category,subject,description,status,created_at",
+          [shipment.id,operator.id,category,subject,description]
+        )).rows[0];
+        await client.query(
+          "INSERT INTO shipping.dispute_events(dispute_id,actor_operator_id,event_type,to_status,note) VALUES($1,$2,'dispute.opened','open',$3)",
+          [created.id,operator.id,subject]
+        );
+        await client.query(
+          "INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,payload) VALUES($1,$2,'shipment.dispute_opened',$3::jsonb)",
+          [shipment.id,operator.id,JSON.stringify({disputeId:created.id,category})]
+        );
+        await client.query('COMMIT');
+        return json(res,201,{dispute:created});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
     const shipmentMatch=/^\/v1\/shipments\/([0-9a-f-]{36})$/.exec(url.pathname);
     if (req.method==='GET' && shipmentMatch) {
       const operator=await authenticate(req);
