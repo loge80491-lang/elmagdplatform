@@ -308,18 +308,22 @@ const server = http.createServer(async (req, res) => {
     }
 
     const assignMatch=/^\/v1\/shipments\/([0-9a-f-]{36})\/assign$/.exec(url.pathname);
-    if (req.method==='POST' && assignMatch) {
+    const legacyAssignRoute=req.method==='POST' && url.pathname==='/v1/carrier/shipments/assign';
+    if (req.method==='POST' && (assignMatch || legacyAssignRoute)) {
       const carrier=await authenticate(req);
       if (!carrier) return json(res,401,{error:'unauthorized'});
       if (carrier.role!=='carrier' || carrier.status!=='approved') return json(res,403,{error:'approved_carrier_required'});
       const body=await readBody(req);
-      if (typeof body.courierId!=='string') return json(res,400,{error:'courier_id_required'});
+      const shipmentId=assignMatch?.[1] || body.shipment_id;
+      const courierId=body.courierId || body.courier_id;
+      if (typeof shipmentId!=='string' || !/^[0-9a-f-]{36}$/i.test(shipmentId)) return json(res,400,{error:'shipment_id_required'});
+      if (typeof courierId!=='string' || !/^[0-9a-f-]{36}$/i.test(courierId)) return json(res,400,{error:'courier_id_required'});
       const client=await pool.connect();
       try {
         await client.query('BEGIN');
         const shipment=(await client.query(
           'SELECT id,state,courier_id FROM shipping.shipments WHERE id=$1 AND carrier_id=$2 FOR UPDATE',
-          [assignMatch[1],carrier.id]
+          [shipmentId,carrier.id]
         )).rows[0];
         if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'not_found'}); }
         if (shipment.state!=='created' || shipment.courier_id) {
@@ -327,7 +331,7 @@ const server = http.createServer(async (req, res) => {
         }
         const courier=(await client.query(
           "SELECT id FROM shipping.operators WHERE id=$1 AND role='courier' AND status='approved'",
-          [body.courierId]
+          [courierId]
         )).rows[0];
         if (!courier) { await client.query('ROLLBACK'); return json(res,404,{error:'eligible_courier_not_found'}); }
         const profile=(await client.query(
