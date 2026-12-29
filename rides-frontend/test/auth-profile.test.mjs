@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveLoginProfile } from "../auth-profile.js";
+import { resolveLoginProfile } from "../auth-profile.mjs";
 
 test("uses an existing customer profile without replacing it", () => {
   const profile = { role: "customer", displayName: "Existing" };
