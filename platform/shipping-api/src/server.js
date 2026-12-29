@@ -822,7 +822,7 @@ const server = http.createServer(async (req, res) => {
           [shipmentId,courier.id]
         )).rows[0];
         await client.query(
-          "INSERT INTO shipping.delivery_locations(shipment_id,courier_id,latitude,longitude,location_at,sharing_enabled,consented_at,stopped_at) VALUES($1,$2,$3,$4,now(),true,now(),NULL) ON CONFLICT(shipment_id) DO UPDATE SET latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,location_at=now(),sharing_enabled=true,consented_at=COALESCE(shipping.delivery_locations.consented_at,now()),stopped_at=NULL WHERE shipping.delivery_locations.courier_id=EXCLUDED.courier_id",
+          "INSERT INTO shipping.delivery_locations(shipment_id,courier_id,latitude,longitude,location_at,sharing_enabled,consented_at,stopped_at) VALUES($1,$2,$3,$4,now(),true,now(),NULL) ON CONFLICT(shipment_id) DO UPDATE SET courier_id=EXCLUDED.courier_id,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,location_at=now(),sharing_enabled=true,consented_at=CASE WHEN shipping.delivery_locations.courier_id IS DISTINCT FROM EXCLUDED.courier_id THEN now() ELSE COALESCE(shipping.delivery_locations.consented_at,now()) END,stopped_at=NULL",
           [shipmentId,courier.id,latitude,longitude]
         );
         if (!prior?.sharing_enabled) {
@@ -846,10 +846,7 @@ const server = http.createServer(async (req, res) => {
       if (!['carrier','courier'].includes(operator.role)) return json(res,403,{error:'shipping_partner_required'});
       const ownerColumn=operator.role==='carrier'?'s.carrier_id':'s.courier_id';
       const result=await pool.query(
-        \`SELECT l.latitude,l.longitude,l.location_at,l.sharing_enabled
-         FROM shipping.shipments s
-         LEFT JOIN shipping.delivery_locations l ON l.shipment_id=s.id
-         WHERE s.id=$1 AND \${ownerColumn}=$2\`,
+        'SELECT l.latitude,l.longitude,l.location_at,l.sharing_enabled FROM shipping.shipments s LEFT JOIN shipping.delivery_locations l ON l.shipment_id=s.id WHERE s.id=$1 AND '+ownerColumn+'=$2',
         [shipmentLocationMatch[1],operator.id]
       );
       if (!result.rowCount) return json(res,404,{error:'shipment_not_found'});
@@ -880,7 +877,7 @@ const server = http.createServer(async (req, res) => {
       try {
         await client.query('BEGIN');
         const shipment=(await client.query(
-          \`SELECT id FROM shipping.shipments WHERE id=$1 AND \${ownerColumn}=$2 FOR UPDATE\`,
+          'SELECT id FROM shipping.shipments WHERE id=$1 AND '+ownerColumn+'=$2 FOR UPDATE',
           [shipmentDisputesMatch[1],operator.id]
         )).rows[0];
         if (!shipment) { await client.query('ROLLBACK'); return json(res,404,{error:'shipment_not_found'}); }
