@@ -166,7 +166,7 @@ const server = http.createServer(async (req, res) => {
         }
         const updated=(await client.query(
           `UPDATE shipping.disputes SET status=$1,resolution_note=$2,
-             resolved_by=CASE WHEN $1 IN ('resolved','rejected') THEN $3 ELSE NULL END,
+             resolved_by=CASE WHEN $1 IN ('resolved','rejected') THEN $3::uuid ELSE NULL END,
              resolved_at=CASE WHEN $1 IN ('resolved','rejected') THEN now() ELSE NULL END
            WHERE id=$4
            RETURNING id,shipment_id,status,resolution_note,resolved_by,resolved_at`,
