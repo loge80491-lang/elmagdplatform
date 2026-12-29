@@ -10,6 +10,7 @@ remaining compatibility work and contract tests are complete.
 | Private partner documents | Not implemented; private storage and upload grants are still required |
 | Login/logout and session inventory/revocation | Native API endpoints exist. Login now also accepts PWA fields `identity` and `device_label`, and returns compatibility aliases `actor` and `token`; this is a limited login bridge, not full PWA compatibility |
 | Carrier shipment creation/listing | Legacy PWA `POST /v1/carrier/shipments` now accepts the observed nested sender/recipient/pickup/destination payload, `package_description`, snake_case fee fields, and mandatory idempotency key; it derives an internal carrier subject rather than claiming a customer identity. The exact request shape, replay behavior, and missing-description rejection have integration coverage. PWA list alias `GET /v1/carrier/shipments/mine` returns shipment addresses and assigned courier summary |
+| Partner application and document upload | PWA-compatible `POST /v1/partners/applications`, credential-checked upload-token recovery, 48-hour single-token grants, role-specific PDF/JPEG/PNG uploads (4 MiB each, 12 per application), private filesystem storage, and admin-only list/download/review endpoints. Partner approval is blocked until all role-required documents are accepted and driving/vehicle licenses are unexpired. Persistent `PRIVATE_DOCUMENTS_DIR` must be configured outside the public web root before deployment |
 | Courier dispatch profile | Implemented at `GET/PATCH /v1/courier/dispatch-profile`; the PWA's `available`, `service_zones`, and `max_active_shipments` fields are accepted and returned |
 | Courier shipment listing/state updates | PWA list alias `GET /v1/courier/shipments/mine` and legacy status alias `POST /v1/carrier/shipments/:uuid/status` added with role-scoped ownership and database-enforced transitions; native routes remain available |
 | Carrier assignment/eligible couriers | PWA assignment alias `POST /v1/carrier/shipments/assign` accepts `shipment_id`/`courier_id`; native assignment route and eligible-courier lookup remain available |
@@ -25,7 +26,7 @@ remaining compatibility work and contract tests are complete.
 ## Release gate
 
 - Keep the existing PWA/Android client on its current tested contract for now.
-- Complete partner document storage and actual PWA payload/response compatibility checks.
+- Configure a persistent private `PRIVATE_DOCUMENTS_DIR` outside the public web root; the upload, resume, admin download/review, and document-gated approval flows now have integration coverage.
 - Extend the activity feed into a durable notification inbox and implement an outbox delivery worker with retry/dead-letter handling.
 - Verify signed marketplace fulfilment events and replay protection without granting Shipping access to shared schemas.
 - Add contract tests using the actual PWA request payloads and response shapes for every actor workflow.
