@@ -9,10 +9,10 @@ remaining compatibility work and contract tests are complete.
 | Partner registration | Basic carrier/courier registration exists at `POST /v1/auth/register`; full resumable partner application workflow is not implemented |
 | Private partner documents | Not implemented; private storage and upload grants are still required |
 | Login/logout and session inventory/revocation | Native API endpoints exist. Login now also accepts PWA fields `identity` and `device_label`, and returns compatibility aliases `actor` and `token`; this is a limited login bridge, not full PWA compatibility |
-| Carrier shipment creation/listing | Implemented at `POST /v1/shipments` and `GET /v1/shipments/mine` with idempotent creation |
+| Carrier shipment creation/listing | Creation remains a distinct native contract at `POST /v1/shipments`; PWA list alias `GET /v1/carrier/shipments/mine` now returns shipment addresses and assigned courier summary. Legacy `/v1/carrier/shipments` creation is not yet compatible |
 | Courier dispatch profile | Implemented at `GET/PATCH /v1/courier/dispatch-profile` |
-| Courier shipment listing/state updates | Implemented through `GET /v1/shipments/mine` and `POST /v1/shipments/:uuid/state` |
-| Carrier assignment/eligible couriers | Implemented at `POST /v1/shipments/:uuid/assign` and `GET /v1/carrier/couriers/eligible` |
+| Courier shipment listing/state updates | PWA list alias `GET /v1/courier/shipments/mine` and legacy status alias `POST /v1/carrier/shipments/:uuid/status` added with role-scoped ownership and database-enforced transitions; native routes remain available |
+| Carrier assignment/eligible couriers | PWA assignment alias `POST /v1/carrier/shipments/assign` accepts `shipment_id`/`courier_id`; native assignment route and eligible-courier lookup remain available |
 | Carrier quote discovery and offers | Implemented at `GET /v1/carrier/shipping-quote-requests`, `GET /v1/carrier/shipping-quote-offers/mine`, and `POST /v1/shipping/quote-requests/:uuid/offers` |
 | Guest customer quote flow | Implemented at `POST /v1/customer/quote-requests`, `GET /v1/customer/quote-requests/:uuid/offers`, and `POST /v1/customer/quote-requests/:uuid/accept`; customer receives a one-time access token |
 | Public shipment tracking | Implemented at `GET /v1/tracking/:trackingCode` with a privacy-limited response |
@@ -36,7 +36,7 @@ No production URL, PWA client, or Android configuration has been switched to the
 - Login field/response aliases have been added and an integration test covers the existing PWA login payload, actor shape, token alias and device label. Other authentication flows still need explicit verification.
 - Partner signup client calls `/v1/partners/applications` and expects an application plus upload token; isolated API currently exposes basic `/v1/auth/register` and returns an operator/session. These flows are not interchangeable.
 - Shipment client posts to `/v1/carrier/shipments` with snake_case fields; isolated API expects `/v1/shipments`, camelCase customer identifiers and a mandatory `Idempotency-Key` header.
-- Client also calls legacy carrier/courier shipment listing, state, assignment, dispatch, location, disputes, notifications, marketplace order and quote endpoints. Do not assume these paths are compatible merely because analogous domain operations exist under different routes.
-- The API currently exposes `operator`/`session.token` as its native response and adds `actor`/`token` aliases only to login. Other PWA response contracts remain unverified.
+- PWA shipment list aliases, carrier assignment payload, and role-scoped status alias now have integration coverage. Legacy shipment creation, dispatch-profile payload shape, location, disputes, notifications, marketplace orders, and some quote response shapes still require direct contract verification.
+- The API currently exposes `operator`/`session.token` as its native response and adds `actor`/`token` aliases only to login. List and assignment aliases are scoped to the observed PWA contract; other PWA response contracts remain unverified.
 
 Do not solve remaining differences with loose aliases or by silently dropping required fields. Introduce a typed client adapter and contract tests for each actor flow, or deliberately migrate the screens and their form requirements to the isolated API contract. Preserve the current shared-backend client until the migration is complete.
