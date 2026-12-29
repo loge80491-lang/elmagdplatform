@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f2040">
+  <meta name="description" content="تطبيق المجد للشحن لإدارة الشحنات وإسناد المندوبين ومتابعة الحالات.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>تطبيق المجد للشحن</title>
+  <link rel="manifest" href="/shipping-app/manifest.webmanifest">
+  <link rel="icon" href="/shipping-app/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/shipping-app/app.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/shipping-app/"><img src="/shipping-app/icon.svg" alt=""><span>المجد <small>للشحن والتوصيل</small></span></a>
+      <div class="top-actions"><span id="connection" class="pill">غير متصل</span><button id="install" class="quiet" hidden>تثبيت التطبيق</button><button id="logout" class="quiet" hidden>خروج</button></div>
+    </header>
+
+    <section id="auth" class="auth-grid">
+      <div class="intro">
+        <p class="eyebrow">ELMAGD SHIPPING</p>
+        <h1>إدارة الشحنات<br><span>من مكان واحد</span></h1>
+        <p>بوابة مستقلة لشركات الشحن والمندوبين: إنشاء الشحنة، إسنادها، وتحديث مراحل التسليم.</p>
+        <ul><li>أرقام تتبع فريدة</li><li>سجل حالات موثق</li><li>واجهة مخصصة حسب نوع الحساب</li></ul>
+        <p class="note">التتبع يعرض الحالة المسجلة فقط؛ لا يعرض موقع GPS مباشرًا أو موعد وصول مضمونًا.</p>
+      </div>
+      <div class="panel auth-panel">
+        <div class="tabs"><button class="tab active" data-tab="login">تسجيل الدخول</button><button class="tab" data-tab="signup">طلب حساب</button></div>
+        <form id="loginForm">
+          <h2>مرحبًا بعودتك</h2>
+          <label>البريد الإلكتروني أو الهاتف<input id="identity" autocomplete="username" required></label>
+          <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary">دخول آمن</button>
+          <p id="loginError" class="error" role="alert"></p>
+        </form>
+        <form id="signupForm" hidden>
+          <h2>طلب انضمام</h2>
+          <label>نوع الحساب<select name="kind"><option value="carrier">شركة شحن</option><option value="courier">مندوب توصيل</option></select></label>
+          <label>الاسم أو اسم الشركة<input name="display_name" required minlength="2"></label>
+          <label>رقم الهاتف<input name="phone_e164" inputmode="tel"></label>
+          <label>البريد الإلكتروني<input name="email" type="email"></label>
+          <label>كلمة المرور (12 حرفًا على الأقل)<input name="password" type="password" required minlength="12"></label>
+          <button class="primary">إرسال طلب الانضمام</button>
+          <p id="signupMessage" class="message" role="status"></p>
+        </form>
+        <form id="resumeApplicationForm" class="form-grid">
+          <h3>استكمال طلب سابق</h3>
+          <label>رقم طلب الانضمام<input id="resumeApplicationId" required autocomplete="off"></label>
+          <label>البريد أو الهاتف المستخدم في الطلب<input id="resumeApplicationIdentity" required autocomplete="username"></label>
+          <label>كلمة المرور<input id="resumeApplicationPassword" type="password" required autocomplete="current-password"></label>
+          <button class="secondary">استعادة رفع المستندات</button>
+          <p id="resumeApplicationMessage" class="message" role="status"></p>
+        </form>
+        <section id="applicationDocuments" class="panel" hidden>
+          <h3>استكمال مستندات التحقق</h3>
+          <p class="note">ارفع ملفات PDF أو JPG أو PNG، بحد أقصى 4 ميجابايت للملف. تظل الملفات خاصة ولا يطلع عليها إلا فريق الإدارة. لا تغلق الصفحة قبل رفع المستندات.</p>
+          <form id="applicationDocumentForm" class="form-grid">
+            <label>نوع المستند<select id="applicationDocumentType" required><option value="commercial_register">السجل التجاري</option><option value="tax_card">البطاقة الضريبية</option><option value="representative_id">هوية ممثل الشركة</option><option value="national_id">بطاقة الرقم القومي</option><option value="driving_license">رخصة القيادة</option><option value="vehicle_registration">ترخيص المركبة</option></select></label>
+            <label>الملف (PDF / JPG / PNG)<input id="applicationDocumentFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+            <label>تاريخ انتهاء المستند (إلزامي لرخصة القيادة وترخيص المركبة)<input id="applicationDocumentExpiry" type="date"></label>
+            <button class="primary">رفع المستند الخاص</button>
+          </form>
+          <p id="applicationDocumentMessage" class="message" role="status"></p>
+        </section>
+      </div>
+    </section>
+
+    <section id="workspace" hidden>
+      <div class="welcome">
+        <div><p class="eyebrow">مساحة التشغيل</p><h1 id="welcomeTitle">أهلاً بك</h1><p id="roleLabel" class="muted"></p></div>
+        <button id="refresh" class="quiet">تحديث البيانات</button>
+      </div>
+      <nav id="workspaceNav" class="workspace-nav" aria-label="التنقل داخل التطبيق">
+        <button type="button" data-nav-target="shipments">الشحنات</button>
+        <button type="button" data-nav-target="carrierCreate" data-nav-roles="carrier">إنشاء شحنة</button>
+        <button type="button" data-nav-target="shippingQuotes" data-nav-roles="carrier">طلبات التسعير</button>
+        <button type="button" data-nav-target="ordersPanel" data-nav-roles="courier">طلبات المتجر</button>
+        <button type="button" data-nav-target="courierProfile" data-nav-roles="courier">إعدادات المندوب</button>
+        <button type="button" data-nav-target="sessionPanel">الأمان والجلسات</button>
+        <button type="button" data-nav-target="eventsPanel">آخر التحديثات</button>
+      </nav>
+      <div id="notice" class="notice" role="status"></div>
+      <section class="panel" id="sessionPanel">
+        <div class="section-title"><div><p class="eyebrow">الأمان</p><h2>الأجهزة والجلسات</h2></div><button id="refreshSessions" class="secondary" type="button">تحديث</button></div>
+        <div id="sessionList" class="events"><div class="empty">جارٍ تحميل الجلسات…</div></div>
+      </section>
+      <section id="courierProfile" class="panel" hidden>
+        <div class="panel-head"><div><p class="eyebrow">إعدادات المندوب</p><h2>التوافر ونطاق التوصيل</h2></div><span class="chip">المندوب</span></div>
+        <form id="dispatchForm" class="form-grid">
+          <label class="wide availability"><input id="dispatchAvailable" name="available" type="checkbox"> أنا متاح لاستلام شحنات جديدة</label>
+          <label class="wide">مناطق الخدمة (افصل بينها بفاصلة)<input id="dispatchZones" name="zones" placeholder="مثال: المعادي، حلوان، الجيزة" required></label>
+          <label>أقصى عدد شحنات نشطة<input id="dispatchCapacity" name="capacity" type="number" min="1" max="20" step="1" value="2" required></label>
+          <button class="primary">حفظ إعدادات التوزيع</button>
+        </form>
+        <p class="note">لن تظهر للشركة إلا إذا كان الحساب معتمدًا، والتوافر مفعّلًا، والمنطقتان ضمن نطاق خدمتك، ولم تتجاوز الحد النشط.</p>
+      </section>
+      <div id="carrierCreate" class="panel" hidden>
+        <div class="panel-head"><div><p class="eyebrow">شحنة جديدة</p><h2>إنشاء شحنة</h2></div><span class="chip">شركة الشحن</span></div>
+        <form id="shipmentForm" class="form-grid">
+          <label>اسم المرسل<input name="sender_name" required></label>
+          <label>هاتف المرسل<input name="sender_phone" inputmode="tel"></label>
+          <label>اسم المستلم<input name="recipient_name" required></label>
+          <label>هاتف المستلم<input name="recipient_phone" inputmode="tel"></label>
+          <label class="wide">عنوان الاستلام<input name="pickup" required></label>
+          <label class="wide">عنوان التسليم<input name="destination" required></label>
+          <label class="wide">وصف محتويات الشحنة<input name="package_description" required minlength="3" maxlength="1000" placeholder="مثال: مستندات أو قطع غيار أو طرد"></label>
+          <label>رسوم الشحن (جنيه)<input name="delivery_fee" type="number" min="0" step="0.01"></label>
+          <label>التحصيل عند التسليم (جنيه)<input name="cod_amount" type="number" min="0" step="0.01"></label>
+          <button class="primary wide">إنشاء الشحنة وإصدار رقم التتبع</button>
+        </form>
+      </div>
+      <section id="shippingQuotes" class="panel" hidden>
+        <div class="panel-head"><div><p class="eyebrow">منافسة عروض الشحن</p><h2>طلبات تسعير متاحة</h2></div><span id="quoteRequestCount" class="count">0</span></div>
+        <form id="quoteOfferForm" class="form-grid">
+          <label class="wide">طلب الشحن<select id="quoteRequestId" required><option value="">اختر طلبًا مفتوحًا</option></select></label>
+          <label>قيمة عرض الشحن (جنيه)<input id="quoteOfferAmount" type="number" min="0.01" step="0.01" required></label>
+          <label class="wide">تفاصيل العرض / مدة التوصيل<input id="quoteOfferNote" maxlength="1000" placeholder="مثال: التوصيل خلال يوم عمل"></label>
+          <button class="primary">إرسال عرض السعر</button>
+        </form>
+        <div id="quoteRequestList" class="shipment-grid"><div class="empty">لا توجد طلبات تسعير.</div></div>
+        <h3>عروضي السابقة</h3>
+        <div id="myQuoteOffers" class="events-list">—</div>
+      </section>
+      <div class="section-title"><div><p class="eyebrow">سجل التشغيل</p><h2>الشحنات</h2></div><span id="shipmentCount" class="count">0</span></div>
+      <div id="shipments" class="shipment-grid"><div class="empty">لا توجد شحنات لعرضها.</div></div>
+      <section id="ordersPanel" hidden>
+        <div class="section-title"><div><p class="eyebrow">توصيل طلبات المتجر</p><h2>الطلبات المسندة للمندوب</h2></div><span id="orderCount" class="count">0</span></div>
+        <div id="orders" class="shipment-grid"><div class="empty">لا توجد طلبات مسندة.</div></div>
+      </section>
+      <div id="eventsPanel" class="panel events-panel"><div class="panel-head"><h2>آخر التحديثات</h2><a href="/track">صفحة التتبع العامة</a></div><div id="events" class="events-list">—</div></div>
+      <p class="footnote">حافظ على سرية بيانات العملاء. لا تشارك رقم التتبع إلا مع الأطراف المعنية بالشحنة.</p>
+    </section>
+    <footer>المجد للشحن · <a href="/track">تتبع شحنة</a></footer>
+  </main>
+  <script src="/shipping-app/app.js" defer></script>
+</body>
+</html>

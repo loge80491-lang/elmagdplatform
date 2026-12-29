@@ -1,0 +1,21 @@
+{
+  "id": "/shipping-app/",
+  "name": "المجد للشحن",
+  "short_name": "المجد شحن",
+  "description": "إدارة الشحنات وإسناد المندوبين وتحديث حالات التسليم",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/shipping-app/",
+  "scope": "/shipping-app/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#0f2040",
+  "icons": [
+    {
+      "src": "/shipping-app/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

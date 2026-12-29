@@ -37,9 +37,9 @@ test('migration runner blocks a mismatched database confirmation', () => {
   assert.match(result.stderr, /Migration blocked/);
 });
 
-test('migration runner accepts exact host and database identity before attempting the driver load', () => {
+test('migration runner accepts exact host and database identity and reaches connection', () => {
   const result = run({ MIGRATION_CONFIRM_HOST: 'STAGING.EXAMPLE', MIGRATION_CONFIRM_PORT: '5432', MIGRATION_CONFIRM_DATABASE: 'elmagd_stage', PGSSLMODE: 'require' });
-  assert.match(result.stderr, /Cannot find module 'pg'/);
+  assert.match(result.stderr, /Migration failed:/);
   assert.doesNotMatch(result.stderr, /Migration blocked/);
 });
 
@@ -68,10 +68,10 @@ test('remote migration target blocks TLS-disabled connections before loading pg'
   assert.doesNotMatch(result.stderr, /Cannot find module 'pg'/);
 });
 
-test('remote migration target accepts explicit trusted TLS modes before loading pg', () => {
+test('remote migration target accepts explicit trusted TLS modes', () => {
   for (const mode of ['require', 'verify-full']) {
     const result = run({ MIGRATION_CONFIRM_HOST: 'staging.example', MIGRATION_CONFIRM_PORT: '5432', MIGRATION_CONFIRM_DATABASE: 'elmagd_stage', PGSSLMODE: mode });
-    assert.match(result.stderr, /Cannot find module 'pg'/, mode);
+    assert.match(result.stderr, /Migration failed:/, mode);
     assert.doesNotMatch(result.stderr, /Migration blocked/, mode);
   }
 });
@@ -83,7 +83,7 @@ test('local migration target may use TLS disabled for local development', () => 
     PGSSLMODE: 'disable',
     MIGRATION_CONFIRM_HOST: 'localhost', MIGRATION_CONFIRM_PORT: '5432', MIGRATION_CONFIRM_DATABASE: 'elmagd_platform'
   }});
-  assert.match(result.stderr, /Cannot find module 'pg'/);
+  assert.match(result.stderr, /Migration failed:/);
   assert.doesNotMatch(result.stderr, /Migration blocked/);
 });
 
@@ -94,6 +94,6 @@ test('local migration target without PGSSLMODE follows the shared loopback polic
     PGSSLMODE: '',
     MIGRATION_CONFIRM_HOST: 'localhost', MIGRATION_CONFIRM_PORT: '5432', MIGRATION_CONFIRM_DATABASE: 'elmagd_platform'
   }});
-  assert.match(result.stderr, /Cannot find module 'pg'/);
+  assert.match(result.stderr, /Migration failed:/);
   assert.doesNotMatch(result.stderr, /Migration blocked/);
 });

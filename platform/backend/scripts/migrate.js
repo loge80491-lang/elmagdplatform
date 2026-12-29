@@ -18,7 +18,16 @@ const files = [
   '010_actor_token_version.sql',
   '011_trip_location_retention.sql',
   '012_project_quotes.sql',
-  '013_shared_rate_limits.sql'
+  '013_shared_rate_limits.sql',
+  '014_shipping_quote_competition.sql',
+  '015_shipping_delivery_location.sql',
+  '016_shipping_disputes.sql',
+  '017_shipping_settlements.sql',
+  '018_partner_document_verification.sql',
+  '019_shipping_quote_expiry.sql',
+  '020_partner_document_expiry.sql',
+  '021_auth_verification_challenges.sql',
+  '022_actor_sessions.sql'
 ];
 
 function migrationPlan() {
