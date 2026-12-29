@@ -5,7 +5,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 const worker = path.resolve(__dirname, "../scripts/staging-dispatch-worker.mjs");
-const validTestId = "elmaged-staging-30153";
+const validTestId = "elmagd-rides-staging";
 
 function runWorker(projectId, envProjectId = projectId) {
   const env = { ...process.env };
