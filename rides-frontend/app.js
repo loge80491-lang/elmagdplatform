@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -28,10 +28,14 @@ let user=null, profile=null, pickup=null, destination=null, selectedVehicleType=
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
-async function saveContactPhone(uid,rawPhone,role){
+function normalizeContactPhone(rawPhone){
  let phone=String(rawPhone).replace(/[^0-9]/g,"");
  if(phone.startsWith("0"))phone="20"+phone.slice(1);
  if(phone.length<10||phone.length>15)throw new Error("رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا.");
+ return phone;
+}
+async function saveContactPhone(uid,rawPhone,role){
+ const phone=normalizeContactPhone(rawPhone);
  const collectionName=role==="captain"?"captains":"users";
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
@@ -42,7 +46,7 @@ const acceptTripDirect=async tripId=>{
   if(!trip.exists())throw new Error("الرحلة غير موجودة."); const d=trip.data();
   if(event.exists()){if(event.data().actorId===user.uid&&d.captainId===user.uid&&d.state!=="requested")return;throw new Error("سبق استخدام طلب القبول.");}
   if(d.state!=="requested"||d.captainId)throw new Error("الرحلة لم تعد متاحة.");
-  if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online")throw new Error("القبول متاح للكابتن المعتمد والمتصل فقط.");
+  if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online"||captain.data().blocked===true)throw new Error("القبول متاح للكابتن المعتمد والمتصل وغير المحظور فقط.");
   tx.update(tripRef,{captainId:user.uid,state:"accepted",acceptedAt:serverTimestamp()});
   tx.set(eventRef,{actorId:user.uid,from:"requested",to:"accepted",at:serverTimestamp()});
   tx.set(locationRef,{customerId:d.customerId,captainId:user.uid,updatedAt:serverTimestamp()},{merge:true});
@@ -53,7 +57,7 @@ const offerPriceDirect=async(tripId,price)=>{
  await runTransaction(db,async tx=>{
   const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
   if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("الرحلة لم تعد متاحة للعروض.");
-  if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online")throw new Error("تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط.");
+  if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online"||captain.data().blocked===true)throw new Error("تقديم العروض متاح للكباتن المعتمدين والمتصلين وغير المحظورين فقط.");
   if(old.exists()){if(old.data().captainId===user.uid)return;throw new Error("سبق إرسال عرض لهذه الرحلة من حسابك.");}
   tx.set(offerRef,{captainId:user.uid,captainName:String(captain.data().displayName||"كابتن").slice(0,100),price:Math.round(price*100)/100,status:"pending",requestId:requestId(),createdAt:serverTimestamp()});
  });
@@ -66,7 +70,7 @@ const respondToOfferDirect=async(tripId,captainId,decision)=>{
   if(event.exists()){if(event.data().actorId===user.uid&&event.data().captainId===captainId)return;throw new Error("سبق تسجيل الرد على هذا العرض.");}
   if(d.state!=="requested"||d.captainId||!offer.exists()||offer.data().status!=="pending")throw new Error("العرض لم يعد متاحًا.");
   if(decision==="reject"){tx.update(offerRef,{status:"rejected",respondedAt:serverTimestamp()});tx.set(eventRef,{actorId:user.uid,captainId,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()});return;}
-  const captain=await tx.get(captainRef); if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified")throw new Error("حساب الكابتن لم يعد معتمدًا.");
+  const captain=await tx.get(captainRef); if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online"||captain.data().blocked===true)throw new Error("حساب الكابتن لم يعد معتمدًا أو متصلًا أو تم إيقافه.");
   const price=offer.data().price;
   tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
   tx.update(offerRef,{status:"accepted",respondedAt:serverTimestamp()});
@@ -154,6 +158,7 @@ async function handleAuth(mode,btn){
  if(registrationInProgress)return;
  if(!$("authForm").reportValidity())return;
  registrationInProgress=true;
+ let createdAuthUser=null;
  const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
  authButtons.forEach(button=>setBusy(button,true));
  try{
@@ -174,12 +179,13 @@ async function handleAuth(mode,btn){
    window.location.replace("./admin/index.html");
    return;
   }
-  if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
+  if(mode==="register"&&role==="captain")throw new Error("تسجيل الكابتن الذاتي غير متاح؛ يلزم إنشاء الحساب واعتماده من الإدارة.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
-   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   createdAuthUser=u;
+   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",phone:normalizeContactPhone(contactPhone),phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()});
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
@@ -187,7 +193,7 @@ async function handleAuth(mode,btn){
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
   if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
-  if(contactPhone){
+  if(contactPhone&&mode!=="register"){
    try{await saveContactPhone(u.uid,contactPhone,role);}
    catch(phoneError){
     phoneSaveWarning=true;
@@ -197,6 +203,12 @@ async function handleAuth(mode,btn){
   }
   await hydrateUser(u);
  }catch(err){
+  if(createdAuthUser){
+   try{
+    const {userSnap,captainSnap}=await readProfileDocuments(createdAuthUser.uid);
+    if(!userSnap.exists()&&!captainSnap.exists())await deleteUser(createdAuthUser);
+   }catch(cleanupError){console.warn("Could not safely clean up an incomplete registration:",cleanupError.code||cleanupError.message);}
+  }
   adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}

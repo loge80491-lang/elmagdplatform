@@ -41,13 +41,22 @@ service cloud.firestore {
     function verifiedCaptain(uid) {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
-        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified';
+        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.get('blocked', false) != true;
+    }
+    function verifiedAvailableCaptain(uid) {
+      return signedIn()
+        && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.availability == 'online'
+        && get(/databases/$(database)/documents/captains/$(uid)).data.get('blocked', false) != true;
     }
     function verifiedOnlineCaptain() {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online'
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.get('blocked', false) != true;
     }
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
@@ -84,7 +93,7 @@ service cloud.firestore {
         && request.resource.data.state == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId'])
         && request.resource.data.acceptedOfferId == captainId && request.resource.data.acceptedAt == request.time
-        && verifiedCaptain(captainId)
+        && verifiedAvailableCaptain(captainId)
         && get(offerPath).data.status == 'pending' && getAfter(offerPath).data.status == 'accepted'
         && request.resource.data.agreedPrice == get(offerPath).data.price
         && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
@@ -114,7 +123,7 @@ service cloud.firestore {
     function validTripCreate(tripId) {
       let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/created;
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
-      return signedIn()
+      return signedIn() && !userBlocked(request.auth.uid)
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'customer'
         && request.resource.data.keys().hasAll(['customerId','captainId','pickup','destination','state','requestedAt'])
         && request.resource.data.keys().hasOnly(['customerId','captainId','pickup','destination','vehicleType','state','requestedAt'])
@@ -138,7 +147,17 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'customer'
         && !exists(/databases/$(database)/documents/captains/$(uid))
-        && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
+        && request.resource.data.keys().hasAll(['displayName','role','phone','phoneUpdatedAt','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayName','role','phone','phoneUpdatedAt','createdAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]+$')
+        && request.resource.data.phone.size() >= 10
+        && request.resource.data.phone.size() <= 15
+        && request.resource.data.phoneUpdatedAt == request.time
+        && request.resource.data.createdAt == request.time;
       allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
       allow delete: if false;
     }
@@ -237,7 +256,6 @@ service cloud.firestore {
                   && get(/databases/$(database)/documents/trips/$(tripId)).data.state == 'requested')))));
       allow update, delete: if false;
     }
-
     // Admin bootstrap records are provisioned only in Firebase Console.
     match /adminUsers/{uid} {
       allow read: if isAdmin() && request.auth.uid == uid;

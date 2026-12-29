@@ -160,17 +160,41 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
   assert.equal(captainDoc.verificationStatus, "verified");
   assert.equal(captainDoc.availability, "offline", "approval must not silently put a captain online");
 
+  await captain.call("setCaptainAvailability",{availability:"online"});
+  const staleOfferTrip=id("stale-offer-trip");
+  await customer.call("createTrip",{pickup:point(30.0444,31.2357),destination:point(30.0626,31.2497),requestId:staleOfferTrip});
+  await captain.call("offerPrice",{tripId:staleOfferTrip,price:180,requestId:id("stale-offer")});
   await admin.call("adminSetAccountBlocked", {
     accountId:captain.uid, accountType:"captain", blocked:true, reason:"integration test"
   });
   captainDoc = (await adminDb.collection("captains").doc(captain.uid).get()).data();
   assert.equal(captainDoc.blocked, true);
   assert.equal(captainDoc.availability, "offline");
+  await assert.rejects(captain.call("setCaptainAvailability",{availability:"online"}),
+    e => e.code === "functions/permission-denied");
+  const blockedCaptainLocationTrip=id("blocked-captain-location");
+  await adminDb.collection("trips").doc(blockedCaptainLocationTrip).set({
+    customerId:customer.uid,captainId:captain.uid,state:"accepted"
+  });
+  await assert.rejects(captain.call("updateCaptainLocation",{
+    tripId:blockedCaptainLocationTrip,location:point(30.0444,31.2357)
+  }),e=>e.code==="functions/permission-denied");
+  await assert.rejects(customer.call("respondToOffer",{tripId:staleOfferTrip,captainId:captain.uid,decision:"accept",requestId:id("accept-stale-blocked-offer")}),
+    e => e.code === "functions/failed-precondition");
+  assert.equal((await adminDb.collection("trips").doc(staleOfferTrip).get()).data().state,"requested",
+    "a customer must not accept a stale offer after its captain is blocked");
 
   await admin.call("adminSetAccountBlocked", {
     accountId:customer.uid, accountType:"customer", blocked:true, reason:"integration test"
   });
   assert.equal((await adminDb.collection("users").doc(customer.uid).get()).data().blocked, true);
+  const blockedCustomerLocationTrip=id("blocked-customer-location");
+  await adminDb.collection("trips").doc(blockedCustomerLocationTrip).set({
+    customerId:customer.uid,captainId:captain.uid,state:"accepted"
+  });
+  await assert.rejects(customer.call("updateCustomerLocation",{
+    tripId:blockedCustomerLocationTrip,location:point(30.0444,31.2357)
+  }),e=>e.code==="functions/permission-denied");
 
   const commission = await admin.call("adminSetCommission", {commissionPercent:12.5});
   assert.equal(commission.data.commissionPercent, 12.5);
