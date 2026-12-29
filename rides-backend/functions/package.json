@@ -9,7 +9,7 @@
     "build": "tsc",
     "test": "npm run build && npm run test:unit",
     "serve": "npm run build && firebase emulators:start --only functions,firestore,auth",
-    "test:unit": "node --test test/trip-state.test.cjs",
+    "test:unit": "node --test test/trip-state.test.cjs test/dispatch.test.cjs",
     "test:emulator": "node --test test/firestore-rules.test.cjs test/admin-firestore-rules.test.cjs test/functions-integration.test.cjs"
   },
   "dependencies": {
