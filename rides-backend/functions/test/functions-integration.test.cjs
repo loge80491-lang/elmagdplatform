@@ -103,12 +103,20 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await captainB.call("offerPrice",{tripId:offerTrip,price:175.5,requestId:id("offer-b")});
   const offerA=(await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data();
   assert.equal(offerA.price,150);assert.equal(offerA.status,"pending");
-  await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
   const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
   assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
   assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainB.uid).get()).data().status,"accepted");
   assert.equal((await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data().status,"rejected");
+  const competitorRejectEvent=await adminDb.collection("tripEvents").doc(offerTrip).collection("events").doc("offer_"+captainA.uid+"_reject").get();
+  assert.equal(competitorRejectEvent.exists,true);
+  assert.equal(competitorRejectEvent.data().to,"offer_rejected");
+  const rejectTrip=id("manual-reject-trip");
+  await customer.call("createTrip",{pickup,destination,requestId:rejectTrip});
+  await captainA.call("offerPrice",{tripId:rejectTrip,price:160,requestId:id("manual-reject-offer")});
+  await customer.call("respondToOffer",{tripId:rejectTrip,captainId:captainA.uid,decision:"reject",requestId:id("manual-reject-event")});
+  assert.equal((await adminDb.collection("trips").doc(rejectTrip).collection("offers").doc(captainA.uid).get()).data().status,"rejected");
+
   await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"arrived",requestId:id("offer-arrived")});
   await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"started",requestId:id("offer-started")});
   await captainB.call("advanceTrip",{tripId:offerTrip,nextState:"finished",requestId:id("offer-finished")});

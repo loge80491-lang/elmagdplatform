@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, writeBatch, collection, query, where, orderBy, onSnapshot, limit, getDocs } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
@@ -59,20 +59,8 @@ const offerPriceDirect=async(tripId,price)=>{
  });
 };
 const respondToOfferDirect=async(tripId,captainId,decision)=>{
- const tripRef=doc(db,"trips",tripId), offerRef=doc(db,"trips",tripId,"offers",captainId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_"+decision), captainRef=doc(db,"captains",captainId), locationRef=doc(db,"tripLocations",tripId);
- await runTransaction(db,async tx=>{
-  const [trip,offer,event]=await Promise.all([tx.get(tripRef),tx.get(offerRef),tx.get(eventRef)]);
-  if(!trip.exists()||trip.data().customerId!==user.uid)throw new Error("الرد متاح لصاحب الرحلة فقط."); const d=trip.data();
-  if(event.exists()){if(event.data().actorId===user.uid&&event.data().captainId===captainId)return;throw new Error("سبق تسجيل الرد على هذا العرض.");}
-  if(d.state!=="requested"||d.captainId||!offer.exists()||offer.data().status!=="pending")throw new Error("العرض لم يعد متاحًا.");
-  if(decision==="reject"){tx.update(offerRef,{status:"rejected",respondedAt:serverTimestamp()});tx.set(eventRef,{actorId:user.uid,captainId,from:"offer_pending",to:"offer_rejected",at:serverTimestamp()});return;}
-  const captain=await tx.get(captainRef); if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified")throw new Error("حساب الكابتن لم يعد معتمدًا.");
-  const price=offer.data().price;
-  tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:serverTimestamp(),acceptedOfferId:captainId});
-  tx.update(offerRef,{status:"accepted",respondedAt:serverTimestamp()});
-  tx.set(eventRef,{actorId:user.uid,captainId,price,from:"requested",to:"accepted",at:serverTimestamp()});
-  tx.set(locationRef,{customerId:user.uid,captainId,updatedAt:serverTimestamp()},{merge:true});
- });
+ const submit=call("respondToOffer");
+ await submit({tripId,captainId,decision,requestId:requestId()});
 };
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
@@ -183,9 +171,20 @@ async function handleAuth(mode,btn){
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
-  const u=credential.user, {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
+  const u=credential.user;
+  let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
   if(!snap.exists()&&captainSnap.exists()&&role!=="captain")throw new Error("هذا الحساب مسجل ككابتن؛ اختر نوع الحساب الصحيح.");
-  if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر «إنشاء حساب جديد» أولًا.");
+  // Recover an Auth account whose customer profile write failed during an earlier registration.
+  // This is allowed only after successful email/password sign-in, and never for captain/admin roles.
+  if(!snap.exists()&&!captainSnap.exists()&&mode==="login"&&role==="customer"){
+   if(!name){$("displayNameLabel").classList.remove("hidden");$("displayName").required=true;$("displayName").focus();throw new Error("هذا البريد لديه حساب دخول لكن ملف العميل لم يكتمل. اكتب الاسم في الخانة التي ظهرت، ثم اضغط تسجيل الدخول مرة أخرى.");}
+   if(!contactPhone){$("contactPhone").focus();throw new Error("أدخل رقم الهاتف لاستكمال ملف العميل، ثم اضغط تسجيل الدخول مرة أخرى.");}
+   const digits=contactPhone.replace(/\D/g,"");
+   if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا لاستكمال ملف العميل.");
+   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
+   ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
+  }
+  if(!snap.exists()&&!captainSnap.exists())throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. إذا كان الحساب أُنشئ سابقًا ولم يكتمل، أدخل الاسم ورقم الهاتف واختر حساب عميل لاستكماله.");
   if(snap.exists()&&snap.data().role!==role)throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
   if(contactPhone){
    try{await saveContactPhone(u.uid,contactPhone,role);}
@@ -217,26 +216,23 @@ $("resetPassword").onclick=async()=>{
  finally{setBusy(btn,false);}
 };
 $("signOut").onclick=()=>signOut(auth);
-$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{const r=await call("setCaptainAvailability")({availability:next});profile.availability=r.data.availability;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
+$("captainOnline").onclick=async()=>{const next=profile?.availability==="online"?"offline":"online";$("captainOnline").disabled=true;try{await updateDoc(doc(db,"captains",user.uid),{availability:next,updatedAt:serverTimestamp()});profile.availability=next;msg("captainStatus",next==="online"?"متصل — الرحلات المتاحة":"غير متصل — لن تصلك طلبات جديدة");$("captainOnline").textContent=next==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(next==="online")subscribeCaptainTrips();else if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}}catch(e){alert(e.message||"تعذر تغيير حالة الإتاحة.");}finally{$("captainOnline").disabled=false;}};
 $("useMyLocation").onclick=()=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(pos=>{pickup=point(pos.coords.latitude,pos.coords.longitude);msg("pickupStatus","تم تحديد موقع الانطلاق من GPS.");if(requestMap){requestMap.setView([pickup.lat,pickup.lng],16);updateRequestRoute();}resolve();},reject,{enableHighAccuracy:true,timeout:15000})).catch(()=>msg("pickupStatus","تعذر تحديد الموقع. تحقق من إذن الموقع."));
 $("requestTrip").onclick=async()=>{
  const btn=$("requestTrip");setBusy(btn,true);
  try{if(!pickup)throw new Error("اضغط «موقعي الحالي» لتحديد نقطة الانطلاق.");if(!validPoint(destination))throw new Error("ابحث عن الوجهة أو اضغط على موقعها في الخريطة.");
+ // Best-effort duplicate-active-trip guard. Firestore client queries cannot make this
+ // atomic across devices; server-side enforcement would require a trusted backend transaction.
+ const existing=await getDocs(query(collection(db,"trips"),where("customerId","==",user.uid)));
+ const activeExisting=existing.docs.find(item=>["requested","accepted","arrived","started"].includes(item.data().state));
+ if(activeExisting){await loadTrip(activeExisting.id);throw new Error("لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة جديدة.");}
  const tripId=requestId();
  const tripRef=doc(db,"trips",tripId), eventRef=doc(db,"tripEvents",tripId,"events","created"), locationRef=doc(db,"tripLocations",tripId);
- await runTransaction(db,async tx=>{
-  const existing=await tx.get(tripRef);
-  if(existing.exists()){
-   const current=existing.data();
-   const samePoint=(a,b)=>a&&b&&Number(a.lat)===Number(b.lat)&&Number(a.lng)===Number(b.lng);
-   if(current.customerId!==user.uid||!samePoint(current.pickup,pickup)||!samePoint(current.destination,destination))
-    throw new Error("معرّف طلب الرحلة مستخدم لطلب مختلف.");
-   return;
-  }
-  tx.set(tripRef,{customerId:user.uid,captainId:null,pickup,destination,vehicleType:selectedVehicleType,state:"requested",requestedAt:serverTimestamp()});
-  tx.set(eventRef,{actorId:user.uid,from:null,to:"requested",at:serverTimestamp()});
-  tx.set(locationRef,{customerId:user.uid,captainId:null,createdAt:serverTimestamp()});
- });
+ const batch=writeBatch(db);
+ batch.set(tripRef,{customerId:user.uid,captainId:null,pickup,destination,vehicleType:selectedVehicleType,state:"requested",requestedAt:serverTimestamp()});
+ batch.set(eventRef,{actorId:user.uid,from:null,to:"requested",at:serverTimestamp()});
+ batch.set(locationRef,{customerId:user.uid,captainId:null,createdAt:serverTimestamp()});
+ await batch.commit();
  await loadTrip(tripId);}
  catch(e){alert(e.message||"تعذر طلب الرحلة.");}finally{setBusy(btn,false);}
 };
@@ -325,7 +321,7 @@ function startLocationTracking(){
    if(activeTrip?.id!==trackingTripId||!["accepted","arrived","started"].includes(activeTrip?.state))return;
    if(Date.now()-lastGpsAt<4000)return;lastGpsAt=Date.now();
    const location=point(pos.coords.latitude,pos.coords.longitude);
-   try{await call(profile.role==="captain"?"updateCaptainLocation":"updateCustomerLocation")({tripId:trackingTripId,location});}catch(e){console.warn("Location update rejected",e.code||e.message);}
+   try{const field=profile.role==="captain"?"captain":"customer";await updateDoc(doc(db,"tripLocations",trackingTripId),{[field]:{lat:location.lat,lng:location.lng,updatedAt:serverTimestamp()},updatedAt:serverTimestamp()});}catch(e){console.warn("Location update rejected",e.code||e.message);}
   },e=>{if(watchTripId===trackingTripId){if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;}msg("liveStatus","تعذر الحصول على الموقع: "+e.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:12000});
  }
 }
@@ -367,7 +363,12 @@ async function hydrateUser(u){
   else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — الرحلات المتاحة");subscribeCaptainTrips();}else{msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
-  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
+  if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{
+   const active=s.docs.find(item=>["requested","accepted","arrived","started"].includes(item.data().state));
+   const latest=active||s.docs[0];
+   if(profile?.role==="customer")$("requestTrip").disabled=Boolean(active);
+   if(latest)loadTrip(latest.id);
+  });
  }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
 }
 onAuthStateChanged(auth,u=>{if(registrationInProgress||adminLoginInProgress)return;hydrateUser(u);});

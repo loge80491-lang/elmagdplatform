@@ -103,12 +103,18 @@ export const advanceTrip = onCall(async r=>{
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   let output:any;
   await db.runTransaction(async tx=>{
-    const [t,e,tariffSnap]=await Promise.all([
-      tx.get(trip),tx.get(event),tx.get(db.collection("adminSettings").doc("main"))
+    const [t,e,tariffSnap,userSnap,captainSnap]=await Promise.all([
+      tx.get(trip),tx.get(event),tx.get(db.collection("adminSettings").doc("main")),
+      tx.get(db.collection("users").doc(actor)),tx.get(db.collection("captains").doc(actor))
     ]);
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=t.data()!, state=d.state as State;
     if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
+    if(d.customerId===actor && (!userSnap.exists || userSnap.data()?.blocked===true))
+      throw new HttpsError("permission-denied","حساب العميل غير متاح لتنفيذ هذا الإجراء");
+    if(d.captainId===actor && (!captainSnap.exists || captainSnap.data()?.blocked===true
+      || captainSnap.data()?.verificationStatus!=="verified"))
+      throw new HttpsError("permission-denied","حساب الكابتن غير معتمد أو موقوف");
     if(e.exists) {
       if(e.data()?.actorId!==actor||e.data()?.to!==nextState)
         throw new HttpsError("already-exists","معرّف الطلب مستخدم لأمر مختلف");
@@ -151,9 +157,14 @@ export const updateCaptainLocation = onCall(async r=>{
   if(typeof tripId!=="string"||!pointOk(location))
     throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
   await db.runTransaction(async tx=>{
-    const trip=await tx.get(db.collection("trips").doc(tripId));
+    const [trip,captain]=await Promise.all([
+      tx.get(db.collection("trips").doc(tripId)),
+      tx.get(db.collection("captains").doc(captainId))
+    ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=trip.data()!;
+    if(!captain.exists||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified")
+      throw new HttpsError("permission-denied","حساب الكابتن غير معتمد أو موقوف");
     if(d.captainId!==captainId)
       throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
     if(!["accepted","arrived","started"].includes(d.state))
@@ -196,9 +207,14 @@ export const updateCustomerLocation = onCall(async r=>{
   if(typeof tripId!=="string"||!pointOk(location))
     throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
   await db.runTransaction(async tx=>{
-    const trip=await tx.get(db.collection("trips").doc(tripId));
+    const [trip,customer]=await Promise.all([
+      tx.get(db.collection("trips").doc(tripId)),
+      tx.get(db.collection("users").doc(customerId))
+    ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=trip.data()!;
+    if(!customer.exists||customer.data()?.blocked===true)
+      throw new HttpsError("permission-denied","حساب العميل موقوف");
     if(d.customerId!==customerId)
       throw new HttpsError("permission-denied","الموقع متاح لصاحب الرحلة فقط");
     if(!["accepted","arrived","started"].includes(d.state))
@@ -220,8 +236,8 @@ export const setCaptainAvailability = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
-    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified")
-      throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
+    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified"||snap.data()?.blocked===true)
+      throw new HttpsError("permission-denied","اعتماد الكابتن وعدم إيقاف الحساب مطلوبان قبل تفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
   });
   return {availability};
@@ -264,12 +280,12 @@ export const respondToOffer = onCall(async r => {
   const eventRef=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locationRef=db.collection("tripLocations").doc(tripId);
   await db.runTransaction(async tx=>{
-    const [trip,offer,event,captain,allOffers]=await Promise.all([
+    const [trip,offer,event,captain,allOffers,customer]=await Promise.all([
       tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId)),
-      tx.get(tripRef.collection("offers"))
+      tx.get(tripRef.collection("offers")),tx.get(db.collection("users").doc(customerId))
     ]);
-    if(!trip.exists||trip.data()?.customerId!==customerId)
-      throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة فقط");
+    if(!trip.exists||trip.data()?.customerId!==customerId||!customer.exists||customer.data()?.blocked===true)
+      throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة غير الموقوف فقط");
     if(!offer.exists||offer.data()?.status!=="pending")
       throw new HttpsError("failed-precondition","العرض لم يعد متاحًا");
     if(event.exists) throw new HttpsError("already-exists","تم استخدام requestId من قبل");
@@ -281,14 +297,21 @@ export const respondToOffer = onCall(async r => {
       tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
       return;
     }
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
-      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified"
+      ||captain.data()?.blocked===true||captain.data()?.availability!=="online")
+      throw new HttpsError("failed-precondition","الكابتن لم يعد معتمدًا ومتاحًا لاستقبال الرحلات");
     const price=offer.data()!.price;
     tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
     tx.set(locationRef,{customerId,captainId,updatedAt:FieldValue.serverTimestamp()},{merge:true});
-    allOffers.docs.forEach(docSnap=>{if(docSnap.id!==captainId&&docSnap.data().status==="pending")tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});});
+    allOffers.docs.forEach(docSnap=>{
+      if(docSnap.id!==captainId&&docSnap.data().status==="pending"){
+        tx.update(docSnap.ref,{status:"rejected",respondedAt:FieldValue.serverTimestamp()});
+        const rejectedEventRef=db.collection("tripEvents").doc(tripId).collection("events").doc("offer_"+docSnap.id+"_reject");
+        tx.create(rejectedEventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId:docSnap.id,at:FieldValue.serverTimestamp()});
+      }
+    });
   });
   return {tripId,state:decision==="accept"?"accepted":"requested"};
 });
@@ -320,6 +343,8 @@ export const getTripContacts = onCall(async r => {
   if(!["accepted","arrived","started"].includes(d.state)||(d.customerId!==actor&&d.captainId!==actor))
     throw new HttpsError("permission-denied","بيانات التواصل متاحة لطرفي الرحلة بعد القبول فقط");
   const [customer,captain]=await Promise.all([db.collection("users").doc(d.customerId).get(),db.collection("captains").doc(d.captainId).get()]);
+  if(!customer.exists||!captain.exists||customer.data()?.blocked===true||captain.data()?.blocked===true)
+    throw new HttpsError("permission-denied","بيانات التواصل غير متاحة لحساب موقوف");
   const clean=(v:any)=>({name:String(v?.displayName??"").slice(0,100),phone:String(v?.phone??"")});
   return {customer:clean(customer.data()),captain:clean(captain.data())};
 });
