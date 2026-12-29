@@ -237,8 +237,9 @@ export const setCaptainAvailability = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
-    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified")
-      throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
+    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified"
+      ||(availability==="online"&&snap.data()?.blocked===true))
+      throw new HttpsError("permission-denied","اعتماد الكابتن وعدم حظره مطلوبان لتفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
     const presenceRef=db.collection("captainPresence").doc(captainId);
     if(availability==="offline") tx.delete(presenceRef);
