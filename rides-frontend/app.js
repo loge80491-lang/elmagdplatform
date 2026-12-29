@@ -177,7 +177,8 @@ async function handleAuth(mode,btn){
   // Recover an Auth account whose customer profile write failed during an earlier registration.
   // This is allowed only after successful email/password sign-in, and never for captain/admin roles.
   if(!snap.exists()&&!captainSnap.exists()&&mode==="login"&&role==="customer"){
-   if(!name||!contactPhone)throw new Error("هذا البريد لديه حساب دخول لكن ملف العميل لم يكتمل. أدخل الاسم ورقم الهاتف ثم سجّل الدخول لاستكمال إنشاء الملف.");
+   if(!name){$("displayNameLabel").classList.remove("hidden");$("displayName").required=true;$("displayName").focus();throw new Error("هذا البريد لديه حساب دخول لكن ملف العميل لم يكتمل. اكتب الاسم في الخانة التي ظهرت، ثم اضغط تسجيل الدخول مرة أخرى.");}
+   if(!contactPhone){$("contactPhone").focus();throw new Error("أدخل رقم الهاتف لاستكمال ملف العميل، ثم اضغط تسجيل الدخول مرة أخرى.");}
    const digits=contactPhone.replace(/\D/g,"");
    if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا لاستكمال ملف العميل.");
    await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",createdAt:serverTimestamp()});
