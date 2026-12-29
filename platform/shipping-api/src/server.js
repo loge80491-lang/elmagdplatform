@@ -205,7 +205,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method==='POST' && url.pathname==='/v1/auth/login') {
       const body=await readBody(req);
-      const identifier=String(body.identifier || '').trim().toLowerCase();
+      // Accept both the isolated API contract and the existing shipping PWA field names.
+      const identifier=String(body.identifier || body.identity || '').trim().toLowerCase();
       if (identifier.length<3 || identifier.length>254 || typeof body.password!=='string') return json(res,400,{error:'invalid_credentials'});
       if (!await rateLimit('login-ip',req.socket.remoteAddress || 'unknown',10) ||
           !await rateLimit('login-id',identifier,6)) return json(res,429,{error:'rate_limited'});
@@ -220,9 +221,18 @@ const server = http.createServer(async (req, res) => {
           ['suspended','inactive'].includes(operator.status)) {
         return json(res,401,{error:'invalid_credentials'});
       }
-      const session=await createSession(operator,body.deviceLabel);
+      const session=await createSession(operator,body.deviceLabel || body.device_label || '');
       delete operator.password_hash;
-      return json(res,200,{operator,session});
+      const actor={
+        id:operator.id,
+        kind:operator.role,
+        state:operator.status,
+        display_name:operator.display_name,
+        phone_e164:operator.phone_e164,
+        email:operator.email
+      };
+      // Keep the native API response while exposing the legacy PWA aliases during migration.
+      return json(res,200,{operator,session,actor,token:session.token});
     }
 
     if (req.method==='POST' && url.pathname==='/v1/shipments') {
