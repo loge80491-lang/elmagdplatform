@@ -166,11 +166,10 @@ test("callable dispatch invites only the nearest 20 of 25+ eligible captains wit
   const invites=await adminDb.collection("trips").doc(tripId).collection("invitedCaptains").get();
   assert.equal(invites.size,20);
   const invitedIds=invites.docs.map(d=>d.id);
-  assert.ok(invitedIds.every(id=>captainIds.includes(id)));
+  assert.deepEqual([...invitedIds].sort(),captainIds.slice(0,20).sort());
   assert.ok(!invitedIds.includes(farId));
   const distances=invites.docs.map(d=>d.data().distanceKm);
   assert.ok(distances.every(d=>d<=15));
-  assert.deepEqual([...distances].sort((a,b)=>a-b),distances.sort((a,b)=>a-b));
 });
 
 test("admin integration: approval, blocking, commission, wallet idempotency and trip overview", async () => {
