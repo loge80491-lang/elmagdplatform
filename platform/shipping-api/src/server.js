@@ -1026,22 +1026,33 @@ const server = http.createServer(async (req, res) => {
     if (req.method==='GET' && url.pathname==='/v1/shipping/notifications') {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
-      if (!['carrier','courier'].includes(operator.role)) return json(res,403,{error:'shipping_partner_required'});
-      const ownerColumn=operator.role==='carrier'?'s.carrier_id':'s.courier_id';
-      const limit=Math.min(50,Math.max(1,Number(url.searchParams.get('limit')||20)));
-      const result=await pool.query(
-        `SELECT e.event_type,e.created_at,s.id AS shipment_id,s.tracking_code
-         FROM shipping.shipment_events e
-         JOIN shipping.shipments s ON s.id=e.shipment_id
-         WHERE ${ownerColumn}=$1
-         ORDER BY e.created_at DESC,e.id DESC
-         LIMIT $2`,
-        [operator.id,limit]
+      const limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit')||25)));
+      const unreadOnly=url.searchParams.get('unread')==='true';
+      const before=url.searchParams.get('before');
+      const [result,unread]=await Promise.all([
+        pool.query(
+          `SELECT id,event_id,event_type,payload,created_at,read_at
+           FROM shipping.notifications
+           WHERE operator_id=$1 AND ($2::boolean=false OR read_at IS NULL)
+             AND ($3::timestamptz IS NULL OR created_at<$3)
+           ORDER BY created_at DESC,id DESC LIMIT $4`,
+          [operator.id,unreadOnly,before,limit]
+        ),
+        pool.query('SELECT count(*)::int AS count FROM shipping.notifications WHERE operator_id=$1 AND read_at IS NULL',[operator.id])
+      ]);
+      return json(res,200,{notifications:result.rows,unreadCount:unread.rows[0].count});
+    }
+
+    const notificationReadMatch=/^\\/v1\\/shipping\\/notifications\\/([0-9a-f-]{36})\\/read$/.exec(url.pathname);
+    if (req.method==='PATCH' && notificationReadMatch) {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      const updated=await pool.query(
+        'UPDATE shipping.notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND operator_id=$2 RETURNING id,read_at',
+        [notificationReadMatch[1],operator.id]
       );
-      return json(res,200,{notifications:result.rows.map(row=>({
-        event_type:row.event_type,created_at:row.created_at,
-        shipment_id:row.shipment_id,tracking_code:row.tracking_code
-      }))});
+      if (!updated.rowCount) return json(res,404,{error:'notification_not_found'});
+      return json(res,200,{notification:updated.rows[0]});
     }
 
     const publicTrackingMatch=/^\/v1\/tracking\/(MG[A-F0-9]{24})$/.exec(url.pathname);
