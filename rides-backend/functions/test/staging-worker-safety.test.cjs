@@ -36,6 +36,14 @@ test("local dispatcher refuses project IDs outside the staging namespace", () =>
   assert.match(result.stderr, /رفض التشغيل/);
 });
 
+test("local dispatcher rejects the legacy staging project and lookalike IDs", () => {
+  for (const projectId of ["elmaged-staging-30153", "elmagd-rides-staging-extra"]) {
+    const result = runWorker(projectId);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /رفض التشغيل/);
+  }
+});
+
 test("local dispatcher requires the captain role in both candidate reads", () => {
   const source = fs.readFileSync(worker, "utf8");
   const roleGuard = 'verified: captain?.role === "captain" && captain?.verificationStatus === "verified",';
