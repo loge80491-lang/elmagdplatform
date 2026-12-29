@@ -2,9 +2,16 @@ name: Deploy Elmagd Rides Backend (Staging)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - test/nearby-dispatch-15km-max20
+    paths:
+      - ".github/workflows/deploy-rides-staging-backend.yml"
+      - "rides-backend/**"
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: elmagd-rides-staging-backend
@@ -12,46 +19,42 @@ concurrency:
 
 jobs:
   deploy-staging:
-    name: Deploy rules and Functions to isolated Firebase staging
+    name: Authenticate with Google WIF and deploy isolated rides staging
     runs-on: ubuntu-latest
     env:
-      FIREBASE_STAGING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
       ELMAGD_RIDES_STAGING_PROJECT_ID: ${{ vars.ELMAGD_RIDES_STAGING_PROJECT_ID }}
+      GOOGLE_WORKLOAD_IDENTITY_PROVIDER: projects/671778537062/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify isolated rides staging credentials
+      - name: Verify repository and isolated Firebase target
+        shell: bash
         run: |
-          test -n "$ELMAGD_RIDES_STAGING_PROJECT_ID" || {
-            echo "::error::Missing repository variable ELMAGD_RIDES_STAGING_PROJECT_ID. Provision a dedicated rides staging Firebase project first. No deployment was attempted."
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "loge80491-lang/elmagdplatform" || {
+            echo "::error::Unexpected repository; refusing deployment."
             exit 1
           }
-          case "$ELMAGD_RIDES_STAGING_PROJECT_ID" in
-            elmagd-dddd4|elmaged-staging-30153)
-              echo "::error::Refusing production or Shipping Firebase project for rides staging."
-              exit 1
-              ;;
-          esac
-          test -n "$FIREBASE_STAGING_SERVICE_ACCOUNT" || {
-            echo "::error::Missing FIREBASE_STAGING_SERVICE_ACCOUNT repository secret. No deployment was attempted."
+          test "$ELMAGD_RIDES_STAGING_PROJECT_ID" = "elmagd-rides-staging" || {
+            echo "::error::Missing or incorrect ELMAGD_RIDES_STAGING_PROJECT_ID. Expected elmagd-rides-staging."
             exit 1
           }
-          node --input-type=module <<'NODE'
-          const raw = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT;
-          let account;
-          try { account = JSON.parse(raw); } catch { throw new Error("Staging service account secret is not valid JSON."); }
-          const expected = process.env.ELMAGD_RIDES_STAGING_PROJECT_ID;
-          if (!expected || account.project_id !== expected) {
-            throw new Error("Refusing deployment: service account project_id does not match the dedicated rides staging project variable.");
-          }
-          NODE
+          test "$GOOGLE_WORKLOAD_IDENTITY_PROVIDER" = "projects/671778537062/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider"
 
-      - name: Configure temporary Firebase credentials
-        run: |
-          umask 077
-          printf '%s' "$FIREBASE_STAGING_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-staging-service-account.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-staging-service-account.json" >> "$GITHUB_ENV"
+      - name: Authenticate to Google Cloud using Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          project_id: elmagd-rides-staging
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
       - name: Install backend dependencies
         working-directory: rides-backend/functions
@@ -61,12 +64,18 @@ jobs:
         working-directory: rides-backend/functions
         run: npm run build
 
-      - name: Verify Firebase target and deploy only isolated staging rules and Functions
+      - name: Deploy only Firestore rules and Cloud Functions to rides staging
         working-directory: rides-backend
+        shell: bash
         run: |
-          node -e 'const a=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(a.project_id!==process.env.ELMAGD_RIDES_STAGING_PROJECT_ID) process.exit(1)'
-          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project "$ELMAGD_RIDES_STAGING_PROJECT_ID" --non-interactive
+          set -euo pipefail
+          test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
+          test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
+          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
 
-      - name: Remove temporary credentials
+      - name: Remove temporary Google credentials
         if: always()
-        run: rm -f "$RUNNER_TEMP/firebase-staging-service-account.json"
+        run: |
+          if [ -n "${{ steps.auth.outputs.credentials_file_path }}" ]; then
+            rm -f "${{ steps.auth.outputs.credentials_file_path }}"
+          fi
