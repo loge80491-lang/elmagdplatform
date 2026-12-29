@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, deleteUser } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -158,6 +158,7 @@ async function handleAuth(mode,btn){
  if(registrationInProgress)return;
  if(!$("authForm").reportValidity())return;
  registrationInProgress=true;
+ let createdAuthUser=null;
  const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
  authButtons.forEach(button=>setBusy(button,true));
  try{
@@ -178,12 +179,17 @@ async function handleAuth(mode,btn){
    window.location.replace("./admin/index.html");
    return;
   }
-  if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
-   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",phone:normalizeContactPhone(contactPhone),phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()});
+   createdAuthUser=u;
+   if(role==="captain"){
+    await call("requestCaptainAccess")({displayName:name});
+    await call("saveContactPhone")({phone:normalizeContactPhone(contactPhone)});
+   }else{
+    await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",phone:normalizeContactPhone(contactPhone),phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()});
+   }
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
@@ -201,6 +207,12 @@ async function handleAuth(mode,btn){
   }
   await hydrateUser(u);
  }catch(err){
+  if(createdAuthUser){
+   try{
+    const {userSnap,captainSnap}=await readProfileDocuments(createdAuthUser.uid);
+    if(!userSnap.exists()&&!captainSnap.exists())await deleteUser(createdAuthUser);
+   }catch(cleanupError){console.warn("Could not safely clean up an incomplete registration:",cleanupError.code||cleanupError.message);}
+  }
   adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
