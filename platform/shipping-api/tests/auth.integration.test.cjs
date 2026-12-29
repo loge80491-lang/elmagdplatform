@@ -391,6 +391,16 @@ async function main() {
     const terminalLocation=await request(`/v1/shipping/shipments/${createdBody.shipment.id}/location`,'GET',undefined,login.body.session.token);
     assert.equal(terminalLocation.status,200);
     assert.equal(terminalLocation.body.location,null);
+    // Notifications are materialized asynchronously from the durable outbox.
+    // Drain bounded batches here so this integration test verifies the real delivery path.
+    for (let attempt=0;attempt<10;attempt++) {
+      await processBatch();
+      const delivered=await db.query(
+        "SELECT 1 FROM shipping.notifications WHERE operator_id=$1 AND event_type='shipment.state.delivered' AND payload->>'shipmentId'=$2 LIMIT 1",
+        [courierRegistration.body.operator.id,createdBody.shipment.id]
+      );
+      if (delivered.rowCount) break;
+    }
     const courierNotifications=await request('/v1/shipping/notifications','GET',undefined,courierLogin.body.session.token);
     assert.equal(courierNotifications.status,200);
     assert.ok(courierNotifications.body.notifications.some(item=>item.event_type==='shipment.state.delivered' && item.shipment_id===createdBody.shipment.id));
