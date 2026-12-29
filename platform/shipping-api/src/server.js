@@ -150,6 +150,171 @@ const server = http.createServer(async (req, res) => {
       return json(res,404,{error:'not_found'});
     }
 
+    if (req.method==='POST' && url.pathname==='/v1/partners/applications') {
+      const ip=req.socket.remoteAddress || 'unknown';
+      if (!await rateLimit('partner-application-ip',ip,5)) return json(res,429,{error:'rate_limited'});
+      const body=await readBody(req);
+      const role=body.kind;
+      const displayName=typeof body.display_name==='string'?body.display_name.trim():'';
+      const phone=typeof body.phone_e164==='string' && body.phone_e164.trim()?body.phone_e164.trim():null;
+      const email=typeof body.email==='string' && body.email.trim()?body.email.trim().toLowerCase():null;
+      if (!['carrier','courier'].includes(role) || displayName.length<2 || displayName.length>160 ||
+          (!phone && !email) || (phone && !validPhone(phone)) || !validPassword(body.password)) {
+        return json(res,400,{error:'invalid_application_fields'});
+      }
+      if (email && (email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+        return json(res,400,{error:'invalid_email'});
+      }
+      if (phone && !await rateLimit('partner-application-phone',phone,3)) return json(res,429,{error:'rate_limited'});
+      if (email && !await rateLimit('partner-application-email',email,3)) return json(res,429,{error:'rate_limited'});
+      try {
+        const hash=await passwordHash(body.password);
+        const created=(await pool.query(
+          "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES($1,$2,$3,$4,$5,'pending') RETURNING id,role,display_name,status",
+          [role,displayName,phone,email,hash]
+        )).rows[0];
+        const uploadToken=await createPartnerUploadToken(created.id);
+        return json(res,201,{application:{id:created.id,kind:created.role,display_name:created.display_name,status:created.status},upload_token:uploadToken});
+      } catch(error) {
+        if (error.code==='23505') return json(res,409,{error:'application_already_exists'});
+        throw error;
+      }
+    }
+
+    const partnerUploadTokenMatch=/^\/v1\/partners\/applications\/([0-9a-f-]{36})\/upload-token$/.exec(url.pathname);
+    if (req.method==='POST' && partnerUploadTokenMatch) {
+      const ip=req.socket.remoteAddress || 'unknown';
+      if (!await rateLimit('partner-upload-token-ip',ip,5)) return json(res,429,{error:'rate_limited'});
+      const body=await readBody(req);
+      const identity=typeof body.identity==='string'?body.identity.trim():'';
+      if (!identity || !validPassword(body.password)) return json(res,400,{error:'invalid_resume_credentials'});
+      const operator=(await pool.query(
+        "SELECT id,role,display_name,password_hash FROM shipping.operators WHERE id=$1 AND status='pending' AND (phone_e164=$2 OR lower(email)=$3)",
+        [partnerUploadTokenMatch[1],identity.toLowerCase(),identity.toLowerCase()]
+      )).rows[0];
+      if (!operator || !await verifyPassword(body.password,operator.password_hash)) {
+        return json(res,401,{error:'application_credentials_invalid'});
+      }
+      const uploadToken=await createPartnerUploadToken(operator.id);
+      return json(res,200,{upload_token:uploadToken,kind:operator.role,application_id:operator.id});
+    }
+
+    const partnerDocumentsUploadMatch=/^\/v1\/partners\/applications\/([0-9a-f-]{36})\/documents$/.exec(url.pathname);
+    if (req.method==='POST' && partnerDocumentsUploadMatch) {
+      const uploadToken=String(req.headers['x-application-upload-token']||'');
+      if (!/^[A-Za-z0-9_-]{40,60}$/.test(uploadToken)) return json(res,401,{error:'application_upload_token_required'});
+      const grant=(await pool.query(
+        "SELECT t.operator_id,o.role FROM shipping.partner_upload_tokens t JOIN shipping.operators o ON o.id=t.operator_id WHERE t.operator_id=$1 AND t.token_hash=$2 AND t.revoked_at IS NULL AND t.expires_at>now() AND o.status='pending'",
+        [partnerDocumentsUploadMatch[1],tokenDigest(uploadToken)]
+      )).rows[0];
+      if (!grant) return json(res,401,{error:'application_upload_token_invalid'});
+      if (!await rateLimit('partner-document-upload',grant.operator_id,20)) return json(res,429,{error:'rate_limited'});
+      const body=await readBody(req,6*1024*1024);
+      const carrierTypes=['commercial_register','tax_card','representative_id'];
+      const courierTypes=['national_id','driving_license','vehicle_registration'];
+      const allowed=grant.role==='carrier'?carrierTypes:courierTypes;
+      if (!allowed.includes(body.document_type)) return json(res,400,{error:'document_type_not_allowed'});
+      if (typeof body.file_base64!=='string' || body.file_base64.length>Math.ceil(4*1024*1024*4/3)+8 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(body.file_base64) || body.file_base64.length%4!==0) {
+        return json(res,400,{error:'invalid_document_file'});
+      }
+      const bytes=Buffer.from(body.file_base64,'base64');
+      if (!bytes.length || bytes.length>4*1024*1024 || bytes.toString('base64')!==body.file_base64) {
+        return json(res,400,{error:'invalid_document_file'});
+      }
+      const mimeType=detectDocumentMime(bytes);
+      const extension=String(body.file_name||'').toLowerCase().split('.').pop();
+      const expectedExtension=mimeType==='application/pdf'?'pdf':mimeType==='image/jpeg'?['jpg','jpeg']:mimeType==='image/png'?'png':null;
+      if (!mimeType || !(Array.isArray(expectedExtension)?expectedExtension.includes(extension):extension===expectedExtension)) {
+        return json(res,400,{error:'document_type_mismatch'});
+      }
+      const expiresOn=body.expires_on||null;
+      if (['driving_license','vehicle_registration'].includes(body.document_type) && !expiresOn) {
+        return json(res,400,{error:'document_expiry_required'});
+      }
+      if (expiresOn && (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) ||
+          !(await pool.query('SELECT $1::date>CURRENT_DATE AS valid',[expiresOn])).rows[0].valid)) {
+        return json(res,400,{error:'document_expiry_invalid'});
+      }
+      const count=(await pool.query('SELECT count(*)::int AS total FROM shipping.partner_documents WHERE operator_id=$1',[grant.operator_id])).rows[0].total;
+      if (count>=12) return json(res,409,{error:'document_limit_reached'});
+      const directory=await privateDocumentDirectory();
+      const storageKey=crypto.randomUUID()+'.private';
+      const filePath=path.join(directory,storageKey);
+      await fs.writeFile(filePath,bytes,{flag:'wx',mode:0o600});
+      try {
+        const document=(await pool.query(
+          "INSERT INTO shipping.partner_documents(operator_id,document_type,storage_key,mime_type,byte_size,expires_on,review_status) VALUES($1,$2,$3,$4,$5,$6,'pending') RETURNING id,document_type,mime_type,byte_size,expires_on,review_status,created_at",
+          [grant.operator_id,body.document_type,storageKey,mimeType,bytes.length,expiresOn]
+        )).rows[0];
+        return json(res,201,{document});
+      } catch(error) {
+        await fs.unlink(filePath).catch(()=>{});
+        throw error;
+      }
+    }
+
+    const adminPartnerDocumentsMatch=/^\/v1\/admin\/partners\/([0-9a-f-]{36})\/documents$/.exec(url.pathname);
+    if (req.method==='GET' && adminPartnerDocumentsMatch) {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const result=await pool.query(
+        'SELECT id,document_type,mime_type,byte_size,expires_on,review_status,created_at FROM shipping.partner_documents WHERE operator_id=$1 ORDER BY created_at,id',
+        [adminPartnerDocumentsMatch[1]]
+      );
+      return json(res,200,{documents:result.rows});
+    }
+
+    const adminPartnerDocumentFileMatch=/^\/v1\/admin\/partners\/([0-9a-f-]{36})\/documents\/([0-9a-f-]{36})\/file$/.exec(url.pathname);
+    if (req.method==='GET' && adminPartnerDocumentFileMatch) {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const result=await pool.query(
+        'SELECT storage_key,mime_type,byte_size FROM shipping.partner_documents WHERE id=$1 AND operator_id=$2',
+        [adminPartnerDocumentFileMatch[2],adminPartnerDocumentFileMatch[1]]
+      );
+      if (!result.rowCount) return json(res,404,{error:'document_not_found'});
+      const directory=await privateDocumentDirectory();
+      const bytes=await fs.readFile(path.join(directory,path.basename(result.rows[0].storage_key)));
+      res.writeHead(200,{'Content-Type':result.rows[0].mime_type,'Content-Length':bytes.length,'Content-Disposition':'attachment; filename="shipping-partner-document"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+      res.end(bytes);
+      return;
+    }
+
+    const adminPartnerDocumentReviewMatch=/^\/v1\/admin\/partners\/([0-9a-f-]{36})\/documents\/([0-9a-f-]{36})\/review$/.exec(url.pathname);
+    if (req.method==='POST' && adminPartnerDocumentReviewMatch) {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const body=await readBody(req);
+      const decision=body.decision;
+      const note=typeof body.note==='string'?body.note.trim():'';
+      if (!['accepted','rejected'].includes(decision) || note.length<5 || note.length>1000) {
+        return json(res,400,{error:'invalid_document_review'});
+      }
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const document=(await client.query(
+          'SELECT id,operator_id FROM shipping.partner_documents WHERE id=$1 AND operator_id=$2 FOR UPDATE',
+          [adminPartnerDocumentReviewMatch[2],adminPartnerDocumentReviewMatch[1]]
+        )).rows[0];
+        if (!document) { await client.query('ROLLBACK'); return json(res,404,{error:'document_not_found'}); }
+        await client.query('UPDATE shipping.partner_documents SET review_status=$1 WHERE id=$2',[decision,document.id]);
+        await client.query(
+          'INSERT INTO shipping.partner_document_review_events(document_id,operator_id,reviewer_operator_id,decision,note) VALUES($1,$2,$3,$4,$5)',
+          [document.id,document.operator_id,admin.id,decision,note]
+        );
+        await client.query('COMMIT');
+        return json(res,200,{ok:true,documentId:document.id,review_status:decision});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/admin/disputes') {
       const admin=await authenticate(req);
       if (!admin) return json(res,401,{error:'unauthorized'});
