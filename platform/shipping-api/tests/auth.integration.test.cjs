@@ -249,8 +249,9 @@ async function main() {
     const courierWrongRole=await request('/v1/courier/shipments/mine','GET',undefined,login.body.session.token);
     assert.equal(courierWrongRole.status,403);
 
-    const assigned=await request(`/v1/shipments/${createdBody.shipment.id}/assign`,'POST',{
-      courierId:courierRegistration.body.operator.id
+    const assigned=await request('/v1/carrier/shipments/assign','POST',{
+      shipment_id:createdBody.shipment.id,
+      courier_id:courierRegistration.body.operator.id
     },login.body.session.token);
     assert.equal(assigned.status,200);
     assert.equal(assigned.body.state,'assigned');
