@@ -8,7 +8,9 @@ on:
       - test/nearby-dispatch-15km-max20
     paths:
       - ".github/workflows/deploy-rides-staging-backend.yml"
-      - "rides-backend/**"
+      - "rides-backend/functions/**"
+      - "rides-backend/firebase.json"
+      - "rides-backend/firestore.rules"
 
 permissions:
   contents: read
