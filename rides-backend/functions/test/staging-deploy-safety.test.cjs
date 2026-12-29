@@ -36,6 +36,14 @@ test("Firestore deploy helper refuses IDs outside the staging namespace", () => 
   assert.match(result.stderr, /رفض النشر/);
 });
 
+test("Firestore deploy helper rejects the legacy staging project and lookalike IDs", () => {
+  for (const projectId of ["elmaged-staging-30153", "elmagd-rides-staging-extra"]) {
+    const result = runDeploy(projectId, projectId);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /رفض النشر/);
+  }
+});
+
 test("Firestore deploy helper requires an exact second confirmation", () => {
   const result = runDeploy(validStagingId, "elmagd-rides-staging-other");
   assert.equal(result.status, 1);
