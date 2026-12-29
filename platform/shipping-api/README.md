@@ -24,7 +24,7 @@ platform database.
 | --- | --- | --- |
 | GET | `/healthz` | Database/schema readiness |
 | POST | `/v1/auth/register` | Register a carrier or courier; starts as pending |
-| POST | `/v1/partners/applications` | PWA partner application signup and one-time upload grant |
+| POST | `/v1/partners/applications` | PWA partner application signup and single active upload grant |
 | POST | `/v1/partners/applications/:uuid/upload-token` | Verify application identity/password and rotate the 48-hour upload grant |
 | POST | `/v1/partners/applications/:uuid/documents` | Upload a private PDF/JPEG/PNG partner document (4 MiB maximum) |
 | POST | `/v1/auth/login` | Password login by E.164 phone or email |
@@ -64,7 +64,7 @@ platform database.
 - Session tokens are random opaque values; only an HMAC digest is stored in PostgreSQL.
 - Sessions expire after 14 days and are revocable. Operators can list active sessions and revoke another session; the current session cannot be revoked through the remote-session route.
 - Authentication endpoints use database-backed per-minute rate counters.
-- New partners are pending and cannot create or dispatch shipments until separately reviewed. Required carrier/courier documents must be accepted before approval; driving and vehicle licenses must be unexpired. Document files are private, stored by random server-generated keys, and downloadable only by an approved Shipping admin. Upload grants are one-time rotating tokens with a 48-hour expiry. Partner and document review decisions are append-only audited.
+- New partners are pending and cannot create or dispatch shipments until separately reviewed. Required carrier/courier documents must be accepted before approval; driving and vehicle licenses must be unexpired. Document files are private, stored by random server-generated keys, and downloadable only by an approved Shipping admin. Upload grants are rotating single-active upload tokens with a 48-hour expiry. Partner and document review decisions are append-only audited.
 - Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
 - Courier assignment locks the shipment and dispatch profile, checks capacity/availability, and commits the assignment, event, and outbox record together.
 - Courier status updates are limited to the assigned courier; database transition rules and append-only event history protect the lifecycle.
