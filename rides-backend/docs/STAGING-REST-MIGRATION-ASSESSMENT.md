@@ -46,3 +46,12 @@ Do not create a Render service yet. The current source is callable, not Express,
 Do not create a Render service or switch the frontend yet. The code currently relies on Admin SDK transactional reads/writes, server timestamps, and privileged admin collections. A Firebase ID token by itself does not reproduce Admin SDK privileges; using the Firestore REST API under end-user rules would materially change the authorization model and transaction behavior unless each operation is deliberately redesigned and tested.
 
 The next safe engineering increment is therefore an isolated HTTP adapter prototype that shares extracted domain/service functions with the existing callable wrappers, while preserving the callable path as rollback. Before selecting Render identity or changing frontend routing, prove one end-to-end Staging operation with verified Firebase ID token handling, equivalent authorization, transactional idempotency, and emulator/integration coverage. Keep privileged admin operations out of the prototype until the identity and audit model is proven.
+
+
+## CI and Android Staging artifact verification — 2026-12-29
+- Rides CI run `52620237552` completed successfully, including Firestore rules and callable integration tests, frontend/admin syntax checks, Firebase project binding, and configuration validation.
+- Staging Android build run `52620237497` completed successfully and uploaded artifact `rides-almagd-android-staging-debug-parallel`.
+- Artifact ID: `18185643213`; SHA-256: `ac262c6b290e9d9e45734f481a72c55c934ff986f938456331ee0e285114b906`.
+- The artifact is available from the GitHub Actions run page until its listed expiry; it is a Staging debug build, not a Production release.
+- Production Config QA and R90 preflight also completed successfully.
+- The separate Staging backend deployment run still fails at the first Gen 2 function deployment with the previously recorded project billing/access 403. Successful CI and APK creation do not remove that deployment blocker.
