@@ -9,7 +9,7 @@
 <form id="authForm">
 <label id="displayNameLabel" class="hidden">الاسم عند إنشاء الحساب<input id="displayName" autocomplete="name" placeholder="اكتب الاسم الكامل"></label>
 <label>البريد الإلكتروني<input id="email" type="email" required autocomplete="email"></label>
-<label>رقم واتساب للتواصل بعد قبول الرحلة<input id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="مثال: 2010xxxxxxxx"></label>
+<label>رقم واتساب للتواصل بعد قبول الرحلة<input id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></label>
 <label>كلمة المرور<input id="password" type="password" required minlength="8" autocomplete="current-password"></label>
 <label>نوع الحساب<select id="role"><option value="customer">عميل</option><option value="captain">كابتن (يحتاج اعتماد الإدارة)</option><option value="admin">إدارة (حساب معتمد فقط)</option></select></label>
 <div class="auth-mode" role="group" aria-label="اختيار طريقة الدخول"><button id="loginMode" type="button" aria-pressed="true">تسجيل الدخول</button><button id="registerMode" type="button" class="secondary" aria-pressed="false">إنشاء حساب جديد</button></div><button id="authSubmit" type="submit">تسجيل الدخول</button><button id="resetPassword" type="button" class="secondary">نسيت كلمة المرور؟</button>
