@@ -34,8 +34,10 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const verified=env.authenticatedContext("captain-verified").firestore();
   const pending=env.authenticatedContext("captain-pending").firestore();
   await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",phone:"201012345678",phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()}));
-  await assertFails(setDoc(doc(customer,"users","missing-phone"),{displayName:"No Phone",role:"customer",createdAt:serverTimestamp()}));
-  await assertFails(setDoc(doc(customer,"users","invalid-phone"),{displayName:"Bad Phone",role:"customer",phone:"123",phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()}));
+  const missingPhone=env.authenticatedContext("missing-phone").firestore();
+  const invalidPhone=env.authenticatedContext("invalid-phone").firestore();
+  await assertFails(setDoc(doc(missingPhone,"users","missing-phone"),{displayName:"No Phone",role:"customer",createdAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(invalidPhone,"users","invalid-phone"),{displayName:"Bad Phone",role:"customer",phone:"123",phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()}));
   await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"captains","privacy-customer-1"),{displayName:"Self approved",verificationStatus:"verified"}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
