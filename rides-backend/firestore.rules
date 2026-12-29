@@ -238,7 +238,13 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Admin bootstrap records are provisioned only in Firebase Console.
+
+    // Invitations are server-created and visible only to the addressed captain.
+    match /captainInvitations/{captainId}/trips/{tripId} {
+      allow get, list: if signedIn() && request.auth.uid == captainId;
+      allow create, update, delete: if false;
+    }
+\n    // Admin bootstrap records are provisioned only in Firebase Console.
     match /adminUsers/{uid} {
       allow read: if isAdmin() && request.auth.uid == uid;
       allow create, update, delete: if false;
