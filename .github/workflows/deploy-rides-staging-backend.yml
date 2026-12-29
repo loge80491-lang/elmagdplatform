@@ -93,12 +93,19 @@ jobs:
           p = pathlib.Path(sys.argv[1]).resolve()
           source = p.read_text()
           old = 'let accessToken = "";'
-          new = 'let accessToken = process.env.GOOGLE_OAUTH_ACCESS_TOKEN || "";'
+          seeded = 'let accessToken = process.env.GOOGLE_OAUTH_ACCESS_TOKEN || "";'
+          guard = 'if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN) return process.env.GOOGLE_OAUTH_ACCESS_TOKEN;'
+          anchor = 'const valid = auth.haveValidTokens(refreshToken, []);'
           if old in source:
-              p.write_text(source.replace(old, new, 1))
-          elif new not in source:
-              raise SystemExit("Firebase CLI auth cache patch target was not found; refusing deploy.")
-          print("Patched Firebase CLI token cache:", p)
+              source = source.replace(old, seeded, 1)
+          if guard not in source:
+              if anchor not in source:
+                  raise SystemExit("Firebase CLI getAccessToken anchor was not found; refusing deploy.")
+              source = source.replace(anchor, guard + '\\n  ' + anchor, 1)
+          if seeded not in source or guard not in source:
+              raise SystemExit("Firebase CLI token injection patch was incomplete; refusing deploy.")
+          p.write_text(source)
+          print("Patched Firebase CLI getAccessToken:", p)
           PY
 
           npx --yes firebase-tools@15.22.3 deploy --debug --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
