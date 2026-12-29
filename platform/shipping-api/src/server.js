@@ -407,6 +407,9 @@ const server = http.createServer(async (req, res) => {
           'INSERT INTO shipping.integration_outbox(event_type,payload) VALUES($1,$2::jsonb)',
           [`shipping.shipment.${body.state}`,JSON.stringify({shipmentId:shipment.id,courierId:courier.id,state:body.state})]
         );
+        if (['delivered','failed','returned','cancelled'].includes(body.state)) {
+          await client.query('UPDATE shipping.delivery_locations SET latitude=NULL,longitude=NULL,location_at=NULL,sharing_enabled=false,stopped_at=now() WHERE shipment_id=$1',[shipment.id]);
+        }
         await client.query('COMMIT');
         return json(res,200,{ok:true,shipmentId:shipment.id,fromState:shipment.state,state:body.state});
       } catch (error) {
@@ -446,6 +449,9 @@ const server = http.createServer(async (req, res) => {
           'INSERT INTO shipping.integration_outbox(event_type,payload) VALUES($1,$2::jsonb)',
           [`shipping.shipment.${body.state}`,JSON.stringify({shipmentId:shipment.id,actorId:operator.id,state:body.state,role:operator.role})]
         );
+        if (['delivered','failed','returned','cancelled'].includes(body.state)) {
+          await client.query('UPDATE shipping.delivery_locations SET latitude=NULL,longitude=NULL,location_at=NULL,sharing_enabled=false,stopped_at=now() WHERE shipment_id=$1',[shipment.id]);
+        }
         await client.query('COMMIT');
         return json(res,200,{ok:true,shipmentId:shipment.id,fromState:shipment.state,state:body.state});
       } catch(error) {
