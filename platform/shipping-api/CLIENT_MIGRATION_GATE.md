@@ -16,7 +16,7 @@ remaining compatibility work and contract tests are complete.
 | Carrier quote discovery and offers | Implemented at `GET /v1/carrier/shipping-quote-requests`, `GET /v1/carrier/shipping-quote-offers/mine`, and `POST /v1/shipping/quote-requests/:uuid/offers` |
 | Guest customer quote flow | Implemented at `POST /v1/customer/quote-requests`, `GET /v1/customer/quote-requests/:uuid/offers`, and `POST /v1/customer/quote-requests/:uuid/accept`; customer receives a one-time access token |
 | Public shipment tracking | Implemented at `GET /v1/tracking/:trackingCode` with a privacy-limited response |
-| Shipping notifications | Outbox writes exist; delivery worker, recipient mapping, inbox API, and push provider are not implemented |
+| Shipping notifications | Role-scoped in-app activity feed now reads shipment events at `GET /v1/shipping/notifications`; durable read/unread inbox, outbox delivery worker, retry/dead-letter handling, and push provider remain unimplemented |
 | Store/marketplace order fulfilment | Not implemented; must be bridged by signed, timestamped, replay-protected, idempotent integration events without shared-database access |
 | OTP login, contact verification and password recovery | Not implemented; no delivery provider, challenge endpoints or recovery flow is active. Password login remains the only active authentication method. |
 
@@ -24,7 +24,7 @@ remaining compatibility work and contract tests are complete.
 
 - Keep the existing PWA/Android client on its current tested contract for now.
 - Complete partner document storage and actual PWA payload/response compatibility checks.
-- Implement the Shipping notification inbox and an outbox delivery worker with retry/dead-letter handling.
+- Extend the activity feed into a durable notification inbox and implement an outbox delivery worker with retry/dead-letter handling.
 - Verify signed marketplace fulfilment events and replay protection without granting Shipping access to shared schemas.
 - Add contract tests using the actual PWA request payloads and response shapes for every actor workflow.
 - Only after those checks pass, update the PWA API base and build a new Android staging artifact.
@@ -36,7 +36,7 @@ No production URL, PWA client, or Android configuration has been switched to the
 - Login field/response aliases have been added and an integration test covers the existing PWA login payload, actor shape, token alias and device label. Other authentication flows still need explicit verification.
 - Partner signup client calls `/v1/partners/applications` and expects an application plus upload token; isolated API currently exposes basic `/v1/auth/register` and returns an operator/session. These flows are not interchangeable.
 - Shipment client posts to `/v1/carrier/shipments` with snake_case fields; isolated API expects `/v1/shipments`, camelCase customer identifiers and a mandatory `Idempotency-Key` header.
-- PWA shipment list aliases, carrier assignment payload, and role-scoped status alias now have integration coverage. Legacy shipment creation, dispatch-profile payload shape, location, disputes, notifications, marketplace orders, and some quote response shapes still require direct contract verification.
+- PWA shipment list aliases, carrier assignment payload, and role-scoped status alias now have integration coverage. Legacy shipment creation, dispatch-profile payload shape, location, disputes, marketplace orders, and some quote response shapes still require direct contract verification. The notifications endpoint currently exposes shipment activity events only; it does not claim push delivery or read/unread state.
 - The API currently exposes `operator`/`session.token` as its native response and adds `actor`/`token` aliases only to login. List and assignment aliases are scoped to the observed PWA contract; other PWA response contracts remain unverified.
 
 Do not solve remaining differences with loose aliases or by silently dropping required fields. Introduce a typed client adapter and contract tests for each actor flow, or deliberately migrate the screens and their form requirements to the isolated API contract. Preserve the current shared-backend client until the migration is complete.
