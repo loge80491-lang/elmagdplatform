@@ -120,6 +120,74 @@ const server = http.createServer(async (req, res) => {
       return json(res,404,{error:'not_found'});
     }
 
+    if (req.method==='GET' && url.pathname==='/v1/admin/disputes') {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const status=url.searchParams.get('status') || 'open';
+      if (!['open','in_review','resolved','rejected'].includes(status)) return json(res,400,{error:'invalid_dispute_status'});
+      const result=await pool.query(
+        `SELECT d.id,d.shipment_id,d.category,d.subject,d.description,d.status,d.resolution_note,d.created_at,d.resolved_at,
+          s.tracking_code,o.display_name AS opened_by_name,o.role AS opened_by_role
+         FROM shipping.disputes d
+         JOIN shipping.shipments s ON s.id=d.shipment_id
+         LEFT JOIN shipping.operators o ON o.id=d.opened_by_operator_id
+         WHERE d.status=$1
+         ORDER BY d.created_at ASC LIMIT 100`,
+        [status]
+      );
+      return json(res,200,{disputes:result.rows});
+    }
+
+    const adminDisputeReviewMatch=/^\/v1\/admin\/disputes\/([0-9a-f-]{36})\/review$/.exec(url.pathname);
+    if (req.method==='POST' && adminDisputeReviewMatch) {
+      const admin=await authenticate(req);
+      if (!admin) return json(res,401,{error:'unauthorized'});
+      if (admin.role!=='shipping_admin' || admin.status!=='approved') return json(res,403,{error:'shipping_admin_required'});
+      const body=await readBody(req);
+      const nextStatus=body.status;
+      const note=typeof body.note==='string'?body.note.trim():'';
+      if (!['in_review','resolved','rejected'].includes(nextStatus) || note.length<5 || note.length>1000) {
+        return json(res,400,{error:'invalid_dispute_review'});
+      }
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const dispute=(await client.query(
+          'SELECT id,status FROM shipping.disputes WHERE id=$1 FOR UPDATE',
+          [adminDisputeReviewMatch[1]]
+        )).rows[0];
+        if (!dispute) { await client.query('ROLLBACK'); return json(res,404,{error:'dispute_not_found'}); }
+        if (!['open','in_review'].includes(dispute.status)) {
+          await client.query('ROLLBACK'); return json(res,409,{error:'dispute_already_closed'});
+        }
+        if (dispute.status==='in_review' && nextStatus==='in_review') {
+          await client.query('ROLLBACK'); return json(res,409,{error:'dispute_already_in_review'});
+        }
+        const updated=(await client.query(
+          `UPDATE shipping.disputes SET status=$1,resolution_note=$2,
+             resolved_by=CASE WHEN $1 IN ('resolved','rejected') THEN $3 ELSE NULL END,
+             resolved_at=CASE WHEN $1 IN ('resolved','rejected') THEN now() ELSE NULL END
+           WHERE id=$4
+           RETURNING id,shipment_id,status,resolution_note,resolved_by,resolved_at`,
+          [nextStatus,note,admin.id,dispute.id]
+        )).rows[0];
+        await client.query(
+          'INSERT INTO shipping.dispute_events(dispute_id,actor_operator_id,event_type,from_status,to_status,note) VALUES($1,$2,$3,$4,$5,$6)',
+          [dispute.id,admin.id,`dispute.${nextStatus}`,dispute.status,nextStatus,note]
+        );
+        await client.query(
+          "INSERT INTO shipping.shipment_events(shipment_id,actor_operator_id,event_type,payload) VALUES($1,$2,'shipment.dispute_reviewed',$3::jsonb)",
+          [updated.shipment_id,admin.id,JSON.stringify({disputeId:dispute.id,status:nextStatus})]
+        );
+        await client.query('COMMIT');
+        return json(res,200,{dispute:updated});
+      } catch(error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { client.release(); }
+    }
+
     if (req.method==='GET' && url.pathname==='/v1/admin/partners') {
       const admin=await authenticate(req);
       if (!admin) return json(res,401,{error:'unauthorized'});
