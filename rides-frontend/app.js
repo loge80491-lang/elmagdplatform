@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { resolveLoginProfile } from "./auth-profile.mjs";
+import { resolveLoginProfile, resolveLoginDestination } from "./auth-profile.mjs";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","projectId","appId"];
@@ -165,16 +165,6 @@ async function handleAuth(mode,btn){
   }
   let credential;
   if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
-  if(mode==="login"&&role==="admin"){
-   adminLoginInProgress=true;
-   credential=await signInWithEmailAndPassword(auth,email,password);
-   const adminSnap=await getDoc(doc(db,"adminUsers",credential.user.uid));
-   const adminData=adminSnap.exists()?adminSnap.data():{};
-   const allowed=adminData.enabled===true&&adminData.role==="admin"&&String(adminData.email||"").toLowerCase()===String(credential.user.email||"").toLowerCase();
-   if(!allowed){await signOut(auth);adminLoginInProgress=false;throw new Error("هذا الحساب غير معتمد كمسؤول في Firebase.");}
-   window.location.replace("./admin/index.html");
-   return;
-  }
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
@@ -189,6 +179,22 @@ async function handleAuth(mode,btn){
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
   const u=credential.user;
+  if(mode==="login"){
+   const adminSnap=await getDoc(doc(db,"adminUsers",u.uid));
+   const adminData=adminSnap.exists()?adminSnap.data():{};
+   const isAdmin=adminData.enabled===true&&adminData.role==="admin"
+    &&String(adminData.email||"").trim().toLowerCase()===String(u.email||"").trim().toLowerCase();
+   const destination=resolveLoginDestination({isAdmin,selectedRole:role});
+   if(destination.action==="admin-dashboard"){
+    adminLoginInProgress=true;
+    window.location.replace("./admin/index.html");
+    return;
+   }
+   if(destination.action==="deny-admin"){
+    await signOut(auth);
+    throw new Error("هذا الحساب غير معتمد كمسؤول في Firebase.");
+   }
+  }
   let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
   let profilePlan=resolveLoginProfile({
    userProfile:snap.exists()?snap.data():null,
