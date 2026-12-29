@@ -31,7 +31,8 @@ test("admin bootstrap is self-readable while admin authority remains bound to UI
   const spoofedEmail = env.authenticatedContext("admin-uid", { email: "attacker@example.com" }).firestore();
   const ordinary = env.authenticatedContext("ordinary-uid", { email: "ordinary@example.com" }).firestore();
   await assertSucceeds(getDoc(doc(admin, "adminUsers", "admin-uid")));
-  // Self-read is required for login routing; the app separately checks the authenticated email before granting admin UI access.\n  await assertSucceeds(getDoc(doc(spoofedEmail, "adminUsers", "admin-uid")));
+  // Self-read is required for login routing; the app separately checks the authenticated email before granting admin UI access.
+  await assertSucceeds(getDoc(doc(spoofedEmail, "adminUsers", "admin-uid")));
   await assertFails(getDoc(doc(ordinary, "adminUsers", "admin-uid")));
   await assertFails(setDoc(doc(ordinary, "adminUsers", "ordinary-uid"), {
     email: "ordinary@example.com", role: "admin", enabled: true
