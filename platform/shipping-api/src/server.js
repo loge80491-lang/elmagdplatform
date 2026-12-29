@@ -402,7 +402,7 @@ const server = http.createServer(async (req, res) => {
       } finally { client.release(); }
     }
 
-    const legacyShipmentStatusMatch=/^\\/v1\\/carrier\\/shipments\\/([0-9a-f-]{36})\\/status$/.exec(url.pathname);
+    const legacyShipmentStatusMatch=/^\/v1\/carrier\/shipments\/([0-9a-f-]{36})\/status$/.exec(url.pathname);
     if (req.method==='POST' && legacyShipmentStatusMatch) {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
