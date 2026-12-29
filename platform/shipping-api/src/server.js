@@ -235,14 +235,28 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{operator,session,actor,token:session.token});
     }
 
-    if (req.method==='POST' && url.pathname==='/v1/shipments') {
+    const legacyCarrierCreateRoute=req.method==='POST' && url.pathname==='/v1/carrier/shipments';
+    if (req.method==='POST' && (url.pathname==='/v1/shipments' || legacyCarrierCreateRoute)) {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
       if (operator.role!=='carrier') return json(res,403,{error:'carrier_only'});
       if (operator.status!=='approved') return json(res,403,{error:'partner_verification_required'});
       const key=String(req.headers['idempotency-key'] || '');
       if (!/^[A-Za-z0-9._:-]{16,128}$/.test(key)) return json(res,400,{error:'idempotency_key_required'});
-      const body=await readBody(req);
+      const requestBody=await readBody(req);
+      // The legacy PWA creates shipments on behalf of the carrier and sends snake_case amounts.
+      // Normalize only the observed form contract; do not silently invent missing package details.
+      const body=legacyCarrierCreateRoute?{
+        customerSubject:`carrier:${operator.id}`,
+        customerIssuer:'shipping-api',
+        sender:requestBody.sender,
+        recipient:requestBody.recipient,
+        pickup:requestBody.pickup,
+        destination:requestBody.destination,
+        packageDescription:requestBody.package_description,
+        codAmount:requestBody.cod_amount,
+        deliveryFee:requestBody.delivery_fee
+      }:requestBody;
       const objectFields=['sender','recipient','pickup','destination'];
       if (objectFields.some(field=>!body[field] || typeof body[field]!=='object' || Array.isArray(body[field])) ||
           typeof body.customerSubject!=='string' || !body.customerSubject.trim() ||
