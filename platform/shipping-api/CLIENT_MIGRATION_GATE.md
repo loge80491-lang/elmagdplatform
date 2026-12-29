@@ -18,7 +18,7 @@ remaining compatibility work and contract tests are complete.
 | Guest customer quote flow | Implemented at `POST /v1/customer/quote-requests`, `GET /v1/customer/quote-requests/:uuid/offers`, and `POST /v1/customer/quote-requests/:uuid/accept`; customer receives a one-time access token |
 | Public shipment tracking | Implemented at `GET /v1/tracking/:trackingCode` with a privacy-limited response |
 | Shipping notifications | Outbox writes exist; delivery worker, recipient mapping, inbox API, and push provider are not implemented |
-| Store/marketplace order fulfilment | Not implemented; must be bridged by signed, timestamped, replay-protected, idempotent integration events without shared-database access |
+| Store/marketplace order fulfilment | Not implemented; must be bridged by signed, timestamped, replay-protected, idempotent integration events without shared-database access |\n| OTP login, contact verification and password recovery | Not implemented; no delivery provider, challenge endpoints or recovery flow is active. Password login remains the only active authentication method. |
 
 ## Release gate
 
