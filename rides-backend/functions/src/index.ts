@@ -2,6 +2,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { canTransition, type TripState } from "./trip-state";
+import { selectNearbyCaptains } from "./nearby-dispatch";
 
 initializeApp();
 const db = getFirestore();
@@ -42,6 +43,9 @@ export const createTrip = onCall(async r => {
     throw new HttpsError("invalid-argument","بيانات الرحلة أو requestId غير صحيحة");
   const ref=db.collection("trips").doc(requestId);
   const userRef=db.collection("users").doc(customerId);
+  const presenceSnap=await db.collection("captainPresence").where("availability","==","online").get();
+  const candidates=presenceSnap.docs.map(d=>({id:d.id,...d.data()} as any));
+  const selected=selectNearbyCaptains(pickup,candidates,Date.now(),15,20,90_000);
   await db.runTransaction(async tx=>{
     const [user,old]=await Promise.all([tx.get(userRef),tx.get(ref)]);
     if(!user.exists||user.data()?.role!=="customer"||user.data()?.blocked===true)
@@ -53,7 +57,15 @@ export const createTrip = onCall(async r => {
         throw new HttpsError("already-exists","requestId مستخدم لطلب مختلف");
       return;
     }
-    tx.create(ref,{customerId,captainId:null,pickup,destination,state:"requested" as State,requestedAt:FieldValue.serverTimestamp()});
+    tx.create(ref,{customerId,captainId:null,pickup,destination,state:"requested" as State,
+      dispatchRadiusKm:15,dispatchMaxCaptains:20,dispatchCaptainIds:selected.map(c=>c.id),
+      dispatchCount:selected.length,requestedAt:FieldValue.serverTimestamp()});
+    for(const captain of selected) {
+      tx.create(ref.collection("invitedCaptains").doc(captain.id),{
+        captainId:captain.id,distanceKm:captain.distanceKm,status:"invited",
+        invitedAt:FieldValue.serverTimestamp()
+      });
+    }
     tx.create(db.collection("tripEvents").doc(requestId).collection("events").doc("created"),
       {actorId:customerId,from:null,to:"requested",at:FieldValue.serverTimestamp()});
     // Create the initial location record atomically with the trip to avoid racing an immediate captain acceptance.
@@ -61,7 +73,7 @@ export const createTrip = onCall(async r => {
       customerId,captainId:null,createdAt:FieldValue.serverTimestamp()
     });
   });
-  return {tripId:requestId,state:"requested"};
+  return {tripId:requestId,state:"requested",dispatchCount:selected.length};
 });
 
 export const acceptTrip = onCall(async r=>{
@@ -223,10 +235,37 @@ export const setCaptainAvailability = onCall(async r=>{
     if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified")
       throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
+    const presenceRef=db.collection("captainPresence").doc(captainId);
+    if(availability==="offline") tx.delete(presenceRef);
+    else tx.set(presenceRef,{
+      captainId,role:"captain",verificationStatus:"verified",blocked:snap.data()?.blocked===true,
+      availability:"online",lastLocation:snap.data()?.lastLocation??null,
+      lastLocationAt:snap.data()?.lastLocationAt??null,updatedAt:FieldValue.serverTimestamp()
+    },{merge:true});
   });
   return {availability};
 });
 
+
+/** Refresh an online captain's dispatch presence. Only the account owner may publish GPS. */
+export const updateCaptainPresence = onCall(async r=>{
+  const captainId=uid(r), location=r.data?.location;
+  if(!pointOk(location)) throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
+  const captainRef=db.collection("captains").doc(captainId);
+  await db.runTransaction(async tx=>{
+    const captain=await tx.get(captainRef);
+    const d=captain.data();
+    if(!captain.exists||d?.role!=="captain"||d?.verificationStatus!=="verified"
+      ||d?.availability!=="online"||d?.blocked===true)
+      throw new HttpsError("permission-denied","يجب أن يكون الكابتن معتمدًا ومتصلًا");
+    tx.update(captainRef,{lastLocation:location,lastLocationAt:FieldValue.serverTimestamp()});
+    tx.set(db.collection("captainPresence").doc(captainId),{
+      captainId,role:"captain",verificationStatus:"verified",availability:"online",blocked:false,
+      lastLocation:location,lastLocationAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()
+    },{merge:true});
+  });
+  return {updated:true};
+});
 
 /** A verified, online captain submits one private price offer for an open trip. */
 export const offerPrice = onCall(async r => {
