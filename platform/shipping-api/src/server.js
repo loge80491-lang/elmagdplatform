@@ -718,6 +718,27 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{shipments:result.rows});
     }
 
+    if (req.method==='GET' && url.pathname==='/v1/shipping/notifications') {
+      const operator=await authenticate(req);
+      if (!operator) return json(res,401,{error:'unauthorized'});
+      if (!['carrier','courier'].includes(operator.role)) return json(res,403,{error:'shipping_partner_required'});
+      const ownerColumn=operator.role==='carrier'?'s.carrier_id':'s.courier_id';
+      const limit=Math.min(50,Math.max(1,Number(url.searchParams.get('limit')||20)));
+      const result=await pool.query(
+        `SELECT e.event_type,e.created_at,s.id AS shipment_id,s.tracking_code
+         FROM shipping.shipment_events e
+         JOIN shipping.shipments s ON s.id=e.shipment_id
+         WHERE ${ownerColumn}=$1
+         ORDER BY e.created_at DESC,e.id DESC
+         LIMIT $2`,
+        [operator.id,limit]
+      );
+      return json(res,200,{notifications:result.rows.map(row=>({
+        event_type:row.event_type,created_at:row.created_at,
+        shipment_id:row.shipment_id,tracking_code:row.tracking_code
+      }))});
+    }
+
     const publicTrackingMatch=/^\/v1\/tracking\/(MG[A-F0-9]{24})$/.exec(url.pathname);
     if (req.method==='GET' && publicTrackingMatch) {
       const result=await pool.query(
