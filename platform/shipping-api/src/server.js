@@ -232,9 +232,16 @@ const server = http.createServer(async (req, res) => {
       if (['driving_license','vehicle_registration'].includes(body.document_type) && !expiresOn) {
         return json(res,400,{error:'document_expiry_required'});
       }
-      if (expiresOn && (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) ||
-          !(await pool.query('SELECT $1::date>CURRENT_DATE AS valid',[expiresOn])).rows[0].valid)) {
-        return json(res,400,{error:'document_expiry_invalid'});
+      if (expiresOn) {
+        let expiryValid=false;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) {
+          try {
+            expiryValid=(await pool.query('SELECT $1::date>CURRENT_DATE AS valid',[expiresOn])).rows[0].valid===true;
+          } catch(error) {
+            if (!['22007','22008'].includes(error.code)) throw error;
+          }
+        }
+        if (!expiryValid) return json(res,400,{error:'document_expiry_invalid'});
       }
       const count=(await pool.query('SELECT count(*)::int AS total FROM shipping.partner_documents WHERE operator_id=$1',[grant.operator_id])).rows[0].total;
       if (count>=12) return json(res,409,{error:'document_limit_reached'});
