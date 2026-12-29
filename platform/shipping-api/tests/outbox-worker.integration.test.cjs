@@ -17,7 +17,7 @@ async function main() {
       "INSERT INTO shipping.operators(role,display_name,password_hash,status) VALUES('carrier','Outbox CI Carrier','ci-hash','approved') RETURNING id"
     )).rows[0].id;
     eventId = (await db.query(
-      "INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.partner.approved',$1::jsonb) RETURNING event_id",
+      "INSERT INTO shipping.integration_outbox(event_type,payload,created_at) VALUES('shipping.partner.approved',$1::jsonb,'2000-01-01T00:00:00Z') RETURNING event_id",
       [JSON.stringify({operatorId,trace:crypto.randomUUID()})]
     )).rows[0].event_id;
 
