@@ -267,12 +267,14 @@ async function main() {
     assert.equal(courierPwaMine.body.shipments.find(item=>item.id===createdBody.shipment.id).pickup.city,'Giza');
     const carrierWrongRole=await request('/v1/carrier/shipments/mine','GET',undefined,courierLogin.body.session.token);
     assert.equal(carrierWrongRole.status,403);
+    const carrierCannotAdvanceCourierState=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state:'picked_up'},login.body.session.token);
+    assert.equal(carrierCannotAdvanceCourierState.status,400);
     for (const state of ['picked_up','in_transit','delivered']) {
-      const transition=await request(`/v1/shipments/${createdBody.shipment.id}/state`,'POST',{state},courierLogin.body.session.token);
+      const transition=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state},courierLogin.body.session.token);
       assert.equal(transition.status,200);
       assert.equal(transition.body.state,state);
     }
-    const invalidTransition=await request(`/v1/shipments/${createdBody.shipment.id}/state`,'POST',{state:'picked_up'},courierLogin.body.session.token);
+    const invalidTransition=await request(`/v1/carrier/shipments/${createdBody.shipment.id}/status`,'POST',{state:'picked_up'},courierLogin.body.session.token);
     assert.equal(invalidTransition.status,409);
 
     const adminDb2=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
