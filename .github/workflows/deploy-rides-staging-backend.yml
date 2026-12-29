@@ -42,7 +42,7 @@ jobs:
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ env.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: github-rides-staging-deployer@elmagd-rides-staging.iam.gserviceaccount.com
+          service_account: elmagd-rides-staging-deployer@elmagd-rides-staging.iam.gserviceaccount.com
           project_id: elmagd-rides-staging
           create_credentials_file: true
           export_environment_variables: true
