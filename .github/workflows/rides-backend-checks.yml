@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - experiment/firestore-direct-backend
+      - experiment/rides-staging-rest-api
   pull_request:
     paths:
       - "rides-backend/**"
