@@ -58,7 +58,11 @@ jobs:
           project_id: elmagd-rides-staging
           create_credentials_file: true
           export_environment_variables: true
-          token_format: access_token
+
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: elmagd-rides-staging
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -80,8 +84,9 @@ jobs:
           set -euo pipefail
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
-          test -n "${{ steps.auth.outputs.access_token }}"
-          ./functions/node_modules/.bin/firebase deploy --debug --token "${{ steps.auth.outputs.access_token }}" --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
+          FIREBASE_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          test -n "$FIREBASE_ACCESS_TOKEN"
+          ./functions/node_modules/.bin/firebase deploy --debug --token "$FIREBASE_ACCESS_TOKEN" --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
 
       - name: Remove temporary Google credentials
         if: always()
