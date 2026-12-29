@@ -16,17 +16,23 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FIREBASE_STAGING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
+      ELMAGD_RIDES_STAGING_PROJECT_ID: ${{ vars.ELMAGD_RIDES_STAGING_PROJECT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Verify staging-only credentials
+      - name: Verify isolated rides staging credentials
         run: |
+          test -n "$ELMAGD_RIDES_STAGING_PROJECT_ID" || {
+            echo "::error::Missing repository variable ELMAGD_RIDES_STAGING_PROJECT_ID. Provision a dedicated rides staging Firebase project first. No deployment was attempted."
+            exit 1
+          }
+          case "$ELMAGD_RIDES_STAGING_PROJECT_ID" in
+            elmagd-dddd4|elmaged-staging-30153)
+              echo "::error::Refusing production or Shipping Firebase project for rides staging."
+              exit 1
+              ;;
+          esac
           test -n "$FIREBASE_STAGING_SERVICE_ACCOUNT" || {
             echo "::error::Missing FIREBASE_STAGING_SERVICE_ACCOUNT repository secret. No deployment was attempted."
             exit 1
@@ -35,8 +41,9 @@ jobs:
           const raw = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT;
           let account;
           try { account = JSON.parse(raw); } catch { throw new Error("Staging service account secret is not valid JSON."); }
-          if (account.project_id !== "elmaged-staging-30153") {
-            throw new Error("Refusing deployment: service account project_id is not elmaged-staging-30153.");
+          const expected = process.env.ELMAGD_RIDES_STAGING_PROJECT_ID;
+          if (!expected || account.project_id !== expected) {
+            throw new Error("Refusing deployment: service account project_id does not match the dedicated rides staging project variable.");
           }
           NODE
 
@@ -54,11 +61,11 @@ jobs:
         working-directory: rides-backend/functions
         run: npm run build
 
-      - name: Verify Firebase target and deploy only staging rules and Functions
+      - name: Verify Firebase target and deploy only isolated staging rules and Functions
         working-directory: rides-backend
         run: |
-          node -e 'const a=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(a.project_id!=="elmaged-staging-30153") process.exit(1)'
-          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project elmaged-staging-30153 --non-interactive
+          node -e 'const a=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(a.project_id!==process.env.ELMAGD_RIDES_STAGING_PROJECT_ID) process.exit(1)'
+          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project "$ELMAGD_RIDES_STAGING_PROJECT_ID" --non-interactive
 
       - name: Remove temporary credentials
         if: always()
