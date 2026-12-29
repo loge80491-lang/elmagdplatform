@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - work/shipping-atomic-lifecycle-r1
-      - main
     paths:
       - "platform/backend/public/shipping-app/**"
       - "platform/backend/shipping-android/**"

@@ -73,6 +73,15 @@
         <div><p class="eyebrow">مساحة التشغيل</p><h1 id="welcomeTitle">أهلاً بك</h1><p id="roleLabel" class="muted"></p></div>
         <button id="refresh" class="quiet">تحديث البيانات</button>
       </div>
+      <nav id="workspaceNav" class="workspace-nav" aria-label="التنقل داخل التطبيق">
+        <button type="button" data-nav-target="shipments">الشحنات</button>
+        <button type="button" data-nav-target="carrierCreate" data-nav-roles="carrier">إنشاء شحنة</button>
+        <button type="button" data-nav-target="shippingQuotes" data-nav-roles="carrier">طلبات التسعير</button>
+        <button type="button" data-nav-target="ordersPanel" data-nav-roles="courier">طلبات المتجر</button>
+        <button type="button" data-nav-target="courierProfile" data-nav-roles="courier">إعدادات المندوب</button>
+        <button type="button" data-nav-target="sessionPanel">الأمان والجلسات</button>
+        <button type="button" data-nav-target="eventsPanel">آخر التحديثات</button>
+      </nav>
       <div id="notice" class="notice" role="status"></div>
       <section class="panel" id="sessionPanel">
         <div class="section-title"><div><p class="eyebrow">الأمان</p><h2>الأجهزة والجلسات</h2></div><button id="refreshSessions" class="secondary" type="button">تحديث</button></div>
@@ -121,7 +130,7 @@
         <div class="section-title"><div><p class="eyebrow">توصيل طلبات المتجر</p><h2>الطلبات المسندة للمندوب</h2></div><span id="orderCount" class="count">0</span></div>
         <div id="orders" class="shipment-grid"><div class="empty">لا توجد طلبات مسندة.</div></div>
       </section>
-      <div class="panel events-panel"><div class="panel-head"><h2>آخر التحديثات</h2><a href="/track">صفحة التتبع العامة</a></div><div id="events" class="events-list">—</div></div>
+      <div id="eventsPanel" class="panel events-panel"><div class="panel-head"><h2>آخر التحديثات</h2><a href="/track">صفحة التتبع العامة</a></div><div id="events" class="events-list">—</div></div>
       <p class="footnote">حافظ على سرية بيانات العملاء. لا تشارك رقم التتبع إلا مع الأطراف المعنية بالشحنة.</p>
     </section>
     <footer>المجد للشحن · <a href="/track">تتبع شحنة</a></footer>
