@@ -137,6 +137,42 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
 });
 
 
+test("callable dispatch invites only the nearest 20 of 25+ eligible captains within 15km", async () => {
+  const customer=await makeActor("dispatch-customer");
+  await adminDb.collection("users").doc(customer.uid).set({displayName:"Dispatch Customer",role:"customer"});
+  const pickup=point(30.0444,31.2357), destination=point(30.06,31.25);
+  const captainIds=[];
+  for(let i=0;i<25;i++){
+    const captainId="dispatch-near-"+i+"-"+serial;
+    captainIds.push(captainId);
+    const location=point(30.0444+i*0.001,31.2357);
+    await adminDb.collection("captains").doc(captainId).set({
+      role:"captain",verificationStatus:"verified",availability:"online",blocked:false
+    });
+    await adminDb.collection("captainPresence").doc(captainId).set({
+      captainId,role:"captain",verificationStatus:"verified",availability:"online",blocked:false,
+      lastLocation:location,lastLocationAt:new Date()
+    });
+  }
+  const farId="dispatch-far-"+serial;
+  await adminDb.collection("captains").doc(farId).set({role:"captain",verificationStatus:"verified",availability:"online",blocked:false});
+  await adminDb.collection("captainPresence").doc(farId).set({
+    captainId:farId,role:"captain",verificationStatus:"verified",availability:"online",blocked:false,
+    lastLocation:point(30.35,31.2357),lastLocationAt:new Date()
+  });
+  const tripId=id("dispatch-limit");
+  const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
+  assert.equal(created.data.dispatchCount,20);
+  const invites=await adminDb.collection("trips").doc(tripId).collection("invitedCaptains").get();
+  assert.equal(invites.size,20);
+  const invitedIds=invites.docs.map(d=>d.id);
+  assert.ok(invitedIds.every(id=>captainIds.includes(id)));
+  assert.ok(!invitedIds.includes(farId));
+  const distances=invites.docs.map(d=>d.data().distanceKm);
+  assert.ok(distances.every(d=>d<=15));
+  assert.deepEqual([...distances].sort((a,b)=>a-b),distances.sort((a,b)=>a-b));
+});
+
 test("admin integration: approval, blocking, commission, wallet idempotency and trip overview", async () => {
   const admin = await makeActor("admin");
   await adminDb.collection("adminUsers").doc(admin.uid).set({
