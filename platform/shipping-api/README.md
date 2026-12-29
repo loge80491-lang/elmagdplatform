@@ -11,6 +11,7 @@ or start the shared `platform/backend/src/server.js` process.
 - Set `DATABASE_URL` to the dedicated Shipping database
 - Set `SESSION_TOKEN_PEPPER` to a randomly generated secret of at least 32 characters
 - Set `PGSSLMODE=verify-full` for production TLS and provide the platform's trusted CA configuration
+- Set `PRIVATE_DOCUMENTS_DIR` to a persistent directory outside the public web root; partner document uploads fail closed if it is missing
 - Set `PORT` if the runtime does not provide it
 
 The migration runner requires explicit `MIGRATION_CONFIRM_DATABASE` and checks the connected
@@ -23,6 +24,9 @@ platform database.
 | --- | --- | --- |
 | GET | `/healthz` | Database/schema readiness |
 | POST | `/v1/auth/register` | Register a carrier or courier; starts as pending |
+| POST | `/v1/partners/applications` | PWA partner application signup and one-time upload grant |
+| POST | `/v1/partners/applications/:uuid/upload-token` | Verify application identity/password and rotate the 48-hour upload grant |
+| POST | `/v1/partners/applications/:uuid/documents` | Upload a private PDF/JPEG/PNG partner document (4 MiB maximum) |
 | POST | `/v1/auth/login` | Password login by E.164 phone or email |
 | GET | `/v1/auth/me` | Read the authenticated operator |
 | POST | `/v1/auth/logout` | Revoke the current session |
@@ -41,8 +45,17 @@ platform database.
 | POST | `/v1/shipments/:uuid/state` | Courier state transition with append-only event and outbox record |
 | GET | `/v1/shipments/mine` | List the authenticated carrier's or courier's shipments |
 | GET | `/v1/admin/partners?status=pending` | List partner applications for an approved Shipping admin |
+| GET | `/v1/admin/partners/:uuid/documents` | List private partner document metadata for admin review |
+| GET | `/v1/admin/partners/:uuid/documents/:documentUuid/file` | Download a private document for an approved admin |
+| POST | `/v1/admin/partners/:uuid/documents/:documentUuid/review` | Accept/reject a document with append-only audit history |
 | POST | `/v1/admin/partners/:uuid/review` | Approve, suspend, or deactivate a carrier/courier with an audit event |
 | GET | `/v1/tracking/:trackingCode` | Public status timeline without sender/recipient personal data |
+| POST | `/v1/courier/shipments/:uuid/location` | Explicitly start/update the assigned courier's live location |
+| POST | `/v1/courier/shipments/:uuid/location/stop` | Stop location sharing and clear stored coordinates |
+| GET | `/v1/shipping/shipments/:uuid/location` | Read fresh location only for the owning carrier/current courier |
+| POST | `/v1/shipping/shipments/:uuid/disputes` | Open a validated dispute as the owning approved carrier/courier |
+| GET | `/v1/admin/disputes?status=open` | List disputes for an approved Shipping admin |
+| POST | `/v1/admin/disputes/:uuid/review` | Move a dispute through review/resolution with a mandatory note |
 | GET | `/v1/shipments/:uuid` | Read a shipment and its event history when assigned to that operator |
 
 ## Security and lifecycle notes
@@ -51,16 +64,17 @@ platform database.
 - Session tokens are random opaque values; only an HMAC digest is stored in PostgreSQL.
 - Sessions expire after 14 days and are revocable. Operators can list active sessions and revoke another session; the current session cannot be revoked through the remote-session route.
 - Authentication endpoints use database-backed per-minute rate counters.
-- New partners are pending and cannot create or dispatch shipments until separately reviewed. Review decisions are append-only audited.
+- New partners are pending and cannot create or dispatch shipments until separately reviewed. Required carrier/courier documents must be accepted before approval; driving and vehicle licenses must be unexpired. Document files are private, stored by random server-generated keys, and downloadable only by an approved Shipping admin. Upload grants are one-time rotating tokens with a 48-hour expiry. Partner and document review decisions are append-only audited.
 - Shipment creation requires an idempotency key; shipment, event, outbox event, and idempotency response are committed atomically.
 - Courier assignment locks the shipment and dispatch profile, checks capacity/availability, and commits the assignment, event, and outbox record together.
 - Courier status updates are limited to the assigned courier; database transition rules and append-only event history protect the lifecycle.
 - Guest quote requests receive a random one-time access token; only its HMAC digest is stored. Customers must retain the token to view offers and accept one.
 - Accepting an offer locks the quote request, validates the approved carrier and offer, creates the shipment, records its event, awards the request, declines competing offers, and writes an outbox event in one transaction. Repeating the same acceptance returns the original shipment.
 - Tracking codes are generated server-side from cryptographic randomness.
+- Courier live location requires explicit in-app action and browser permission, is scoped to the currently assigned courier and owning carrier, is hidden after two minutes, and is cleared on stop or terminal shipment states.
+- Dispute creation and admin review are role-scoped and audited; a dedicated browser admin UI remains separate work.
 - The API does not expose marketplace, merchant, mobility, or engineering routes.
-- No OTP/SMS provider, document object-storage provider, push provider, courier live-location endpoint,
-  settlement/payment processing, or production deployment is configured yet.
+- No OTP/SMS provider, document object-storage provider (private local persistent directory is used), push provider, marketplace fulfilment bridge, settlement/payment processing, or production deployment is configured yet.
 
 ## Verification
 
