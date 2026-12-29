@@ -8,7 +8,7 @@ on:
       - ".github/workflows/shipping-android-apk.yml"
   push:
     branches:
-      - work/shipping-atomic-lifecycle-r1
+      - work/shipping-rides-parity-20261230
     paths:
       - "platform/backend/public/shipping-app/**"
       - "platform/backend/shipping-android/**"
