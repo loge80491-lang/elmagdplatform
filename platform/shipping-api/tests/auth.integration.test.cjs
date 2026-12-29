@@ -81,7 +81,7 @@ async function main() {
       sender:{name:'Sender'},recipient:{name:'Recipient'},
       pickup:{city:'Giza'},destination:{city:'Cairo'},
       packageDescription:'CI test package',codAmount:0
-    },token);
+    },login.body.session.token);
     assert.equal(pendingCreate.status,403);
 
     const adminDb=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
