@@ -346,11 +346,12 @@ function subscribeCustomerOffers(t){
 
 function subscribeCaptainTrips(){
  if(stopAvailableTrips)stopAvailableTrips();
- const q=query(collectionGroup(db,"invitedCaptains"),where("captainId","==",user.uid),where("status","==","invited"));
+ const q=query(collectionGroup(db,"invitedCaptains"),where("captainId","==",user.uid));
  stopAvailableTrips=onSnapshot(q,async snap=>{
   const el=$("availableTrips");el.replaceChildren();
-  if(snap.empty){el.textContent="لا توجد رحلات قريبة متاحة الآن.";return;}
-  for(const invitation of snap.docs){
+  const activeInvitations=snap.docs.filter(d=>d.data().status==="invited");
+  if(activeInvitations.length===0){el.textContent="لا توجد رحلات قريبة متاحة الآن.";return;}
+  for(const invitation of activeInvitations){
    const tripRef=doc(db,"trips",invitation.ref.parent.parent.id);
    try{
     const tripSnap=await getDoc(tripRef);
