@@ -1,6 +1,5 @@
 name: Deploy Elmagd Rides Backend (Staging)
-# Keep the staging deploy trigger attached to this workflow file.
-run-name: Staging deploy • ${{ github.ref_name }} • ${{ github.sha }}
+run-name: Staging direct API deploy • ${{ github.ref_name }} • ${{ github.sha }}
 
 on:
   workflow_dispatch:
@@ -21,7 +20,7 @@ concurrency:
 
 jobs:
   deploy-staging:
-    name: Authenticate with Google WIF and deploy isolated rides staging
+    name: WIF direct REST and gcloud deploy (rides staging only)
     runs-on: ubuntu-latest
     env:
       ELMAGD_RIDES_STAGING_PROJECT_ID: ${{ vars.ELMAGD_RIDES_STAGING_PROJECT_ID }}
@@ -30,21 +29,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify repository and isolated Firebase target
+      - name: Verify isolated rides staging target
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REPOSITORY" = "loge80491-lang/elmagdplatform" || {
-            echo "::error::Unexpected repository; refusing deployment."
-            exit 1
-          }
-          test "$ELMAGD_RIDES_STAGING_PROJECT_ID" = "elmagd-rides-staging" || {
-            echo "::error::Missing or incorrect ELMAGD_RIDES_STAGING_PROJECT_ID. Expected elmagd-rides-staging."
-            exit 1
-          }
+          test "$GITHUB_REPOSITORY" = "loge80491-lang/elmagdplatform"
+          test "$ELMAGD_RIDES_STAGING_PROJECT_ID" = "elmagd-rides-staging"
           test "$GOOGLE_WORKLOAD_IDENTITY_PROVIDER" = "projects/671778537062/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider"
 
-      - name: Authenticate to Google Cloud using Workload Identity Federation
+      - name: Authenticate using Workload Identity Federation
         id: auth
         uses: google-github-actions/auth@v2
         with:
@@ -52,7 +45,6 @@ jobs:
           project_id: elmagd-rides-staging
           create_credentials_file: true
           export_environment_variables: true
-
 
       - name: Set up Google Cloud CLI
         uses: google-github-actions/setup-gcloud@v2
@@ -72,44 +64,75 @@ jobs:
         working-directory: rides-backend/functions
         run: npm run build
 
-      - name: Deploy only Firestore rules and Cloud Functions to rides staging
+      - name: Deploy Firestore rules through Rules REST API using WIF ADC
         working-directory: rides-backend
         shell: bash
         run: |
           set -euo pipefail
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
           test "$GOOGLE_CLOUD_PROJECT" = "elmagd-rides-staging"
-
-          # Firebase CLI 15.22.3 does not consume external-account ADC here.
-          # Mint a short-lived OAuth token via gcloud's WIF-backed credentials
-          # and bridge it into Firebase CLI. No service-account key is created.
-          test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
-          export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase)"
-          test -n "$GOOGLE_OAUTH_ACCESS_TOKEN"
-
-          npm install --no-save --no-audit --no-fund firebase-tools@15.22.3
-          APIV2_FILE="$PWD/node_modules/firebase-tools/lib/apiv2.js"
-          test -f "$APIV2_FILE"
-          node - "$APIV2_FILE" <<'NODE'
+          node <<'NODE'
           const fs = require("fs");
-          const file = process.argv[2];
-          let source = fs.readFileSync(file, "utf8");
-          const signature = "async function getAccessToken() {";
-          const bridge = signature + "\n  if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN) return process.env.GOOGLE_OAUTH_ACCESS_TOKEN;";
-          if (source.includes("process.env.GOOGLE_OAUTH_ACCESS_TOKEN")) {
-            console.log("OAuth bridge already present");
-          } else if (source.includes(signature)) {
-            source = source.replace(signature, bridge);
-            fs.writeFileSync(file, source);
-            console.log("Installed WIF OAuth token bridge in Firebase CLI");
-          } else {
-            throw new Error("Firebase CLI getAccessToken signature changed; refusing deployment");
-          }
+          const { GoogleAuth } = require("./functions/node_modules/google-auth-library");
+          (async () => {
+            const project = process.env.GCLOUD_PROJECT;
+            if (project !== "elmagd-rides-staging") throw new Error("Refusing non-staging target");
+            const auth = new GoogleAuth({scopes:["https://www.googleapis.com/auth/cloud-platform"]});
+            const client = await auth.getClient();
+            const request = async (method, url, data) => {
+              const response = await client.request({method,url,data});
+              return response.data;
+            };
+            const rules = fs.readFileSync("firestore.rules","utf8");
+            const ruleset = await request("POST",
+              `https://firebaserules.googleapis.com/v1/projects/${project}/rulesets`,
+              {source:{files:[{name:"firestore.rules",content:rules}]}});
+            if (!ruleset.name) throw new Error("Rules API did not return a ruleset name");
+            const releaseUrl = `https://firebaserules.googleapis.com/v1/projects/${project}/releases/cloud.firestore`;
+            let exists = false;
+            try { await request("GET",releaseUrl); exists = true; }
+            catch (e) { if (e.response?.status !== 404) throw e; }
+            if (exists) {
+              await request("PATCH",releaseUrl+"?updateMask=rulesetName",{name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name});
+            } else {
+              await request("POST",`https://firebaserules.googleapis.com/v1/projects/${project}/releases?releaseId=cloud.firestore`,
+                {name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name});
+            }
+            const release = await request("GET",releaseUrl);
+            if (release.rulesetName !== ruleset.name) throw new Error("Firestore release verification mismatch");
+            console.log("Firestore rules released and verified:", release.rulesetName);
+          })().catch(e => { console.error(e.response?.data || e.message); process.exit(1); });
           NODE
 
-          ./node_modules/.bin/firebase deploy --debug --only firestore:rules,functions --project elmagd-rides-staging --non-interactive
+      - name: Deploy callable Cloud Functions with gcloud (Gen 2)
+        working-directory: rides-backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="elmagd-rides-staging"
+          REGION="us-central1"
+          test "$GCLOUD_PROJECT" = "$PROJECT"
+          test "$GOOGLE_CLOUD_PROJECT" = "$PROJECT"
+          FUNCTIONS=(createTrip acceptTrip advanceTrip updateCaptainLocation requestCaptainAccess updateCustomerLocation setCaptainAvailability updateCaptainPresence offerPrice respondToOffer saveContactPhone getTripContacts adminOverview adminSetCaptainStatus adminSetAccountBlocked adminSetCommission adminConfirmWalletTopUp)
+          for fn in "${FUNCTIONS[@]}"; do
+            echo "::group::Deploying $fn to $PROJECT/$REGION"
+            gcloud functions deploy "$fn" \
+              --gen2 \
+              --project="$PROJECT" \
+              --region="$REGION" \
+              --runtime=nodejs20 \
+              --source=functions \
+              --entry-point="$fn" \
+              --trigger-http \
+              --allow-unauthenticated \
+              --quiet
+            echo "::endgroup::"
+          done
+          for fn in "${FUNCTIONS[@]}"; do
+            gcloud functions describe "$fn" --gen2 --project="$PROJECT" --region="$REGION" --format="value(state)"
+          done
 
-      - name: Remove temporary Google credentials
+      - name: Remove temporary WIF credentials
         if: always()
         run: |
           if [ -n "${{ steps.auth.outputs.credentials_file_path }}" ]; then
