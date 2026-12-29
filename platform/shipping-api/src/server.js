@@ -2,6 +2,8 @@
 
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const {promisify} = require('node:util');
 const {Pool} = require('pg');
 
@@ -46,12 +48,12 @@ async function verifyPassword(password, encoded) {
   const actual = Buffer.from(await scrypt(password,Buffer.from(saltHex,'hex'),expected.length));
   return actual.length === expected.length && crypto.timingSafeEqual(actual,expected);
 }
-async function readBody(req) {
+async function readBody(req,maxBytes=16384) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 16384) throw Object.assign(new Error('body_too_large'),{status:413});
+    if (size > maxBytes) throw Object.assign(new Error('body_too_large'),{status:413});
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
@@ -83,6 +85,34 @@ async function createSession(operator, deviceLabel='') {
     [operator.id,tokenDigest(token),String(deviceLabel).slice(0,120),expiresAt]
   );
   return {token,expiresAt:expiresAt.toISOString()};
+}
+async function createPartnerUploadToken(operatorId) {
+  const token=crypto.randomBytes(32).toString('base64url');
+  await pool.query(
+    `INSERT INTO shipping.partner_upload_tokens(operator_id,token_hash,expires_at,revoked_at)
+     VALUES($1,$2,now()+interval '48 hours',NULL)
+     ON CONFLICT(operator_id) DO UPDATE SET token_hash=EXCLUDED.token_hash,
+       expires_at=EXCLUDED.expires_at,revoked_at=NULL,created_at=now()`,
+    [operatorId,tokenDigest(token)]
+  );
+  return token;
+}
+async function privateDocumentDirectory() {
+  const configured=process.env.PRIVATE_DOCUMENTS_DIR;
+  if (!configured) throw Object.assign(new Error('private_document_storage_not_configured'),{status:503});
+  const directory=path.resolve(configured);
+  const publicRoot=path.resolve(process.cwd(),'public');
+  if (directory===publicRoot || directory.startsWith(publicRoot+path.sep)) {
+    throw Object.assign(new Error('private_document_storage_must_be_outside_public_root'),{status:500});
+  }
+  await fs.mkdir(directory,{recursive:true,mode:0o700});
+  return directory;
+}
+function detectDocumentMime(bytes) {
+  if (bytes.length>=5 && bytes.subarray(0,5).toString('ascii')==='%PDF-') return 'application/pdf';
+  if (bytes.length>=3 && bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff) return 'image/jpeg';
+  if (bytes.length>=8 && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png';
+  return null;
 }
 async function authenticate(req) {
   const header = req.headers.authorization || '';
