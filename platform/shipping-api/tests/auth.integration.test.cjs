@@ -278,9 +278,9 @@ async function main() {
     assert.equal(suspendedPartner.status,200);
     assert.equal(suspendedPartner.body.status,'suspended');
 
-    const logout=await request('/v1/auth/logout','POST',{},token);
+    const logout=await request('/v1/auth/logout','POST',{},login.body.session.token);
     assert.equal(logout.status,200);
-    const afterLogout=await request('/v1/auth/me','GET',undefined,token);
+    const afterLogout=await request('/v1/auth/me','GET',undefined,login.body.session.token);
     assert.equal(afterLogout.status,401);
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
