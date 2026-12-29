@@ -23,8 +23,8 @@ const MAX_CAPTAINS = 20;
 const MAX_ONLINE_CAPTAINS_PER_PAGE = 150;
 
 function isAllowedStagingProject(projectId) {
-  return projectId === "elmaged-staging-30153"
-    || /^elmagd-rides-staging-[a-z0-9-]{4,10}$/.test(projectId);
+  // Fail closed: only the explicitly approved project ID is accepted.
+  return projectId === "elmagd-rides-staging";
 }
 
 function argValue(name) {
