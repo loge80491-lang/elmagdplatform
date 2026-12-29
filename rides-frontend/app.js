@@ -179,17 +179,13 @@ async function handleAuth(mode,btn){
    window.location.replace("./admin/index.html");
    return;
   }
+  if(mode==="register"&&role==="captain")throw new Error("تسجيل الكابتن الذاتي غير متاح؛ يلزم إنشاء الحساب واعتماده من الإدارة.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
    credential=await createUserWithEmailAndPassword(auth,email,password);
    const u=credential.user;
    createdAuthUser=u;
-   if(role==="captain"){
-    await call("requestCaptainAccess")({displayName:name});
-    await call("saveContactPhone")({phone:normalizeContactPhone(contactPhone)});
-   }else{
-    await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",phone:normalizeContactPhone(contactPhone),phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()});
-   }
+   await setDoc(doc(db,"users",u.uid),{displayName:name,role:"customer",phone:normalizeContactPhone(contactPhone),phoneUpdatedAt:serverTimestamp(),createdAt:serverTimestamp()});
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
