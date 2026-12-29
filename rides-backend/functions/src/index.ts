@@ -84,8 +84,9 @@ export const acceptTrip = onCall(async r=>{
   const trip=db.collection("trips").doc(tripId);
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locations=db.collection("tripLocations").doc(tripId);
+  const invitation=trip.collection("invitedCaptains").doc(captainId);
   await db.runTransaction(async tx=>{
-    const [t,e,c]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId))]);
+    const [t,e,c,invite]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId)),tx.get(invitation)]);
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(e.exists) {
       const d=t.data()!;
@@ -97,6 +98,9 @@ export const acceptTrip = onCall(async r=>{
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
     if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
+    if(!invite.exists||invite.data()?.status!=="invited")
+      throw new HttpsError("permission-denied","هذا الطلب لم يُرسل إلى حسابك ضمن أقرب 20 كابتن");
+    tx.update(invitation,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
     // Bind the captain to the location document in the same transaction as acceptance.
@@ -277,13 +281,16 @@ export const offerPrice = onCall(async r => {
   const tripRef=db.collection("trips").doc(tripId);
   const captainRef=db.collection("captains").doc(captainId);
   const offerRef=tripRef.collection("offers").doc(captainId);
+  const invitationRef=tripRef.collection("invitedCaptains").doc(captainId);
   await db.runTransaction(async tx=>{
-    const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
+    const [trip,captain,old,invitation]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef),tx.get(invitationRef)]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(trip.data()?.state!=="requested"||trip.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
     if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
       throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
+    if(!invitation.exists||invitation.data()?.status!=="invited")
+      throw new HttpsError("permission-denied","لا يمكنك تقديم عرض إلا إذا وصلتك دعوة لهذه الرحلة");
     if(old.exists) {
       if(old.data()?.requestId===requestId&&old.data()?.captainId===captainId) return;
       throw new HttpsError("already-exists","سبق إرسال عرض لهذه الرحلة من حسابك");
@@ -303,10 +310,11 @@ export const respondToOffer = onCall(async r => {
   const offerRef=tripRef.collection("offers").doc(captainId);
   const eventRef=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locationRef=db.collection("tripLocations").doc(tripId);
+  const invitationRef=tripRef.collection("invitedCaptains").doc(captainId);
   await db.runTransaction(async tx=>{
-    const [trip,offer,event,captain,allOffers]=await Promise.all([
+    const [trip,offer,event,captain,allOffers,invitation]=await Promise.all([
       tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId)),
-      tx.get(tripRef.collection("offers"))
+      tx.get(tripRef.collection("offers")),tx.get(invitationRef)
     ]);
     if(!trip.exists||trip.data()?.customerId!==customerId)
       throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة فقط");
@@ -321,9 +329,11 @@ export const respondToOffer = onCall(async r => {
       tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
       return;
     }
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
-      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified"
+      ||!invitation.exists||invitation.data()?.status!=="invited")
+      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد مؤهلًا لهذا الطلب");
     const price=offer.data()!.price;
+    tx.update(invitationRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
     tx.create(eventRef,{actorId:customerId,from:"requested",to:"accepted",captainId,price,at:FieldValue.serverTimestamp()});
