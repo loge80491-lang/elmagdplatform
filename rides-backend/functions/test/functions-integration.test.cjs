@@ -172,6 +172,13 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
   assert.equal(captainDoc.availability, "offline");
   await assert.rejects(captain.call("setCaptainAvailability",{availability:"online"}),
     e => e.code === "functions/permission-denied");
+  const blockedCaptainLocationTrip=id("blocked-captain-location");
+  await adminDb.collection("trips").doc(blockedCaptainLocationTrip).set({
+    customerId:customer.uid,captainId:captain.uid,state:"accepted"
+  });
+  await assert.rejects(captain.call("updateCaptainLocation",{
+    tripId:blockedCaptainLocationTrip,location:point(30.0444,31.2357)
+  }),e=>e.code==="functions/permission-denied");
   await assert.rejects(customer.call("respondToOffer",{tripId:staleOfferTrip,captainId:captain.uid,decision:"accept",requestId:id("accept-stale-blocked-offer")}),
     e => e.code === "functions/failed-precondition");
   assert.equal((await adminDb.collection("trips").doc(staleOfferTrip).get()).data().state,"requested",
@@ -181,6 +188,13 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
     accountId:customer.uid, accountType:"customer", blocked:true, reason:"integration test"
   });
   assert.equal((await adminDb.collection("users").doc(customer.uid).get()).data().blocked, true);
+  const blockedCustomerLocationTrip=id("blocked-customer-location");
+  await adminDb.collection("trips").doc(blockedCustomerLocationTrip).set({
+    customerId:customer.uid,captainId:captain.uid,state:"accepted"
+  });
+  await assert.rejects(customer.call("updateCustomerLocation",{
+    tripId:blockedCustomerLocationTrip,location:point(30.0444,31.2357)
+  }),e=>e.code==="functions/permission-denied");
 
   const commission = await admin.call("adminSetCommission", {commissionPercent:12.5});
   assert.equal(commission.data.commissionPercent, 12.5);
