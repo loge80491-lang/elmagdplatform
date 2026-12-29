@@ -96,3 +96,9 @@ jobs:
           SESSION_TOKEN_PEPPER: ${{ env.SESSION_TOKEN_PEPPER }}
           PGSSLMODE: disable
         run: npm run test:auth
+      - name: Verify durable Shipping notification outbox delivery
+        working-directory: platform/shipping-api
+        env:
+          DATABASE_URL: ${{ env.SHIPPING_DATABASE_URL }}
+          PGSSLMODE: disable
+        run: npm run test:outbox
