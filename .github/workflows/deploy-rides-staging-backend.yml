@@ -9,20 +9,13 @@ on:
     paths:
       - ".github/workflows/deploy-rides-staging-backend.yml"
       - "rides-backend/**"
-  pull_request:
-    branches:
-      - main
-    types: [opened, synchronize, reopened]
-    paths:
-      - ".github/workflows/deploy-rides-staging-backend.yml"
-      - "rides-backend/**"
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: elmagd-rides-staging-backend
+  group: elmagd-rides-staging-backend-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
