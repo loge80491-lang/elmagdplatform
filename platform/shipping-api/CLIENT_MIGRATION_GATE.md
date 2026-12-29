@@ -30,3 +30,12 @@ remaining compatibility work and contract tests are complete.
 - Only after those checks pass, update the PWA API base and build a new Android staging artifact.
 
 No production URL, PWA client, or Android configuration has been switched to the new API by this branch.
+
+## Confirmed client contract mismatches (must be resolved before switching)
+
+- Login client sends `identity` and `device_label`; isolated API accepts `identifier` and `deviceLabel`.
+- Partner signup client calls `/v1/partners/applications` and expects an application plus upload token; isolated API currently exposes basic `/v1/auth/register` and returns an operator/session. These flows are not interchangeable.
+- Shipment client posts to `/v1/carrier/shipments` with snake_case fields; isolated API expects `/v1/shipments`, camelCase customer identifiers and a mandatory `Idempotency-Key` header.
+- Client response handling expects `actor`/`token`; isolated API returns `operator`/`session.token`.
+
+Do not solve these differences with loose aliases or by silently dropping required fields. Introduce a typed client adapter and contract tests for each actor flow, or deliberately migrate the screens and their form requirements to the isolated API contract. Preserve the current shared-backend client until the migration is complete.
