@@ -1043,7 +1043,7 @@ const server = http.createServer(async (req, res) => {
       return json(res,200,{notifications:result.rows,unreadCount:unread.rows[0].count});
     }
 
-    const notificationReadMatch=new RegExp('^/v1/shipping/notifications/([0-9a-f-]{36})/read
+    const notificationReadMatch=new RegExp('^/v1/shipping/notifications/([0-9a-f-]{36})/read' + '$').exec(url.pathname);
     if (req.method==='PATCH' && notificationReadMatch) {
       const operator=await authenticate(req);
       if (!operator) return json(res,401,{error:'unauthorized'});
