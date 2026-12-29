@@ -412,6 +412,14 @@ async function main() {
         "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
         [adminId,adminTokenHash]
       );
+      for (const [documentType,expiresOn] of [
+        ['national_id',null],['driving_license','2099-01-01'],['vehicle_registration','2099-01-01']
+      ]) {
+        await adminDb2.query(
+          "INSERT INTO shipping.partner_documents(operator_id,document_type,storage_key,mime_type,byte_size,expires_on,review_status) VALUES($1,$2,$3,'image/png',9,$4,'accepted')",
+          [courierRegistration.body.operator.id,documentType,crypto.randomUUID()+'.private',expiresOn]
+        );
+      }
     } finally { await adminDb2.end(); }
     const adminOpenDisputes=await request('/v1/admin/disputes?status=open','GET',undefined,adminToken);
     assert.equal(adminOpenDisputes.status,200);
@@ -436,6 +444,29 @@ async function main() {
       status:'resolved',note:'no'
     },adminToken);
     assert.equal(invalidDisputeReview.status,400);
+
+    const applicationDocuments=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/documents`,'GET',undefined,adminToken);
+    assert.equal(applicationDocuments.status,200);
+    assert.equal(applicationDocuments.body.documents.length,3);
+    const privateDocumentDownload=await fetch(base+`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${uploadedPartnerDocuments[0].id}/file`,{
+      headers:{authorization:`Bearer ${adminToken}`}
+    });
+    assert.equal(privateDocumentDownload.status,200);
+    assert.equal(privateDocumentDownload.headers.get('cache-control'),'no-store');
+    const privateDocumentBytes=Buffer.from(await privateDocumentDownload.arrayBuffer());
+    assert.deepEqual(privateDocumentBytes,Buffer.from([137,80,78,71,13,10,26,10,0]));
+    for (const document of uploadedPartnerDocuments) {
+      const reviewed=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${document.id}/review`,'POST',{
+        decision:'accepted',note:'Document verified by CI fixture.'
+      },adminToken);
+      assert.equal(reviewed.status,200);
+      assert.equal(reviewed.body.review_status,'accepted');
+    }
+    const approvedPwaApplicant=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/review`,'POST',{
+      decision:'approve',note:'Required verified documents are present.'
+    },adminToken);
+    assert.equal(approvedPwaApplicant.status,200);
+    assert.equal(approvedPwaApplicant.body.status,'approved');
 
     const pendingPartners=await request('/v1/admin/partners?status=pending','GET',undefined,adminToken);
     assert.equal(pendingPartners.status,200);
