@@ -413,7 +413,7 @@ const server = http.createServer(async (req, res) => {
       try {
         await client.query('BEGIN');
         const target=(await client.query(
-          "SELECT id,status FROM shipping.operators WHERE id=$1 AND role IN ('carrier','courier') FOR UPDATE",
+          "SELECT id,status,role FROM shipping.operators WHERE id=$1 AND role IN ('carrier','courier') FOR UPDATE",
           [reviewMatch[1]]
         )).rows[0];
         if (!target) { await client.query('ROLLBACK'); return json(res,404,{error:'partner_not_found'}); }
