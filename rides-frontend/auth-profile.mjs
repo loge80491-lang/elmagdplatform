@@ -4,6 +4,14 @@ export function resolveLoginDestination({ isAdmin = false, selectedRole = "custo
   return { action: "customer-captain-app" };
 }
 
+export function normalizeEgyptianPhone(rawPhone) {
+  let digits = String(rawPhone || "").replace(/\D/g, "");
+  if (digits.startsWith("0020")) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("01")) return "20" + digits.slice(1);
+  if (digits.length === 12 && digits.startsWith("201")) return digits;
+  throw new Error("أدخل رقم موبايل مصري صحيحًا يبدأ بـ 01 ويتكون من 11 رقمًا.");
+}
+
 export function resolveLoginProfile({ userProfile = null, captainProfile = null, selectedRole = "customer" } = {}) {
   if (userProfile) {
     if (userProfile.role !== "customer") {
