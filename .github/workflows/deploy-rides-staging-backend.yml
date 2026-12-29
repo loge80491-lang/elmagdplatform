@@ -84,7 +84,7 @@ jobs:
           # Mint a short-lived OAuth token via gcloud's WIF-backed credentials
           # and bridge it into Firebase CLI. No service-account key is created.
           test "$GCLOUD_PROJECT" = "elmagd-rides-staging"
-          export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase)"
           test -n "$GOOGLE_OAUTH_ACCESS_TOKEN"
 
           npm install --no-save --no-audit --no-fund firebase-tools@15.22.3
