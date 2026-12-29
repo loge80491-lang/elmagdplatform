@@ -31,9 +31,8 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
   await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
   await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
-  const freshPresence={role:"captain",verificationStatus:"verified",availability:"online",blocked:false,lastLocation:point(30.045,31.236),lastLocationAt:new Date()};
-  await adminDb.collection("captainPresence").doc(captainA.uid).set({...freshPresence,captainId:captainA.uid});
-  await adminDb.collection("captainPresence").doc(captainB.uid).set({...freshPresence,captainId:captainB.uid});
+  await captainA.call("updateCaptainPresence",{location:point(30.045,31.236)});
+  await captainB.call("updateCaptainPresence",{location:point(30.046,31.237)});
   await customer.call("saveContactPhone",{phone:"201000000001"});
   await captainA.call("saveContactPhone",{phone:"201000000002"});
   await captainB.call("saveContactPhone",{phone:"201000000003"});
