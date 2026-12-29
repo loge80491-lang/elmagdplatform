@@ -412,6 +412,19 @@ async function main() {
     const carrierNotifications=await request('/v1/shipping/notifications','GET',undefined,login.body.session.token);
     assert.equal(carrierNotifications.status,200);
     assert.ok(carrierNotifications.body.notifications.some(item=>item.event_type==='shipping.shipment.assigned' && item.payload?.shipmentId===createdBody.shipment.id));
+    const courierDeliveredNotification=courierNotifications.body.notifications.find(item=>item.event_type==='shipping.shipment.delivered' && item.payload?.shipmentId===createdBody.shipment.id);
+    const carrierAssignedNotification=carrierNotifications.body.notifications.find(item=>item.event_type==='shipping.shipment.assigned' && item.payload?.shipmentId===createdBody.shipment.id);
+    assert.ok(courierDeliveredNotification?.id);
+    assert.ok(carrierAssignedNotification?.id);
+    const markCarrierRead=await request(`/v1/shipping/notifications/${carrierAssignedNotification.id}/read`,'PATCH',{},login.body.session.token);
+    assert.equal(markCarrierRead.status,200);
+    assert.equal(markCarrierRead.body.notification.id,carrierAssignedNotification.id);
+    assert.ok(markCarrierRead.body.notification.read_at);
+    const carrierUnread=await request('/v1/shipping/notifications?unread=true','GET',undefined,login.body.session.token);
+    assert.equal(carrierUnread.status,200);
+    assert.ok(!carrierUnread.body.notifications.some(item=>item.id===carrierAssignedNotification.id));
+    const crossOperatorRead=await request(`/v1/shipping/notifications/${courierDeliveredNotification.id}/read`,'PATCH',{},login.body.session.token);
+    assert.equal(crossOperatorRead.status,404);
 
     const adminDb2=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
     const adminToken=crypto.randomBytes(32).toString('base64url');

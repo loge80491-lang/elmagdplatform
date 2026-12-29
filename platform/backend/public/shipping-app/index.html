@@ -80,12 +80,17 @@
         <button type="button" data-nav-target="ordersPanel" data-nav-roles="courier">طلبات المتجر</button>
         <button type="button" data-nav-target="courierProfile" data-nav-roles="courier">إعدادات المندوب</button>
         <button type="button" data-nav-target="sessionPanel">الأمان والجلسات</button>
+        <button type="button" data-nav-target="notificationsPanel">الإشعارات</button>
         <button type="button" data-nav-target="eventsPanel">آخر التحديثات</button>
       </nav>
       <div id="notice" class="notice" role="status"></div>
       <section class="panel" id="sessionPanel">
         <div class="section-title"><div><p class="eyebrow">الأمان</p><h2>الأجهزة والجلسات</h2></div><button id="refreshSessions" class="secondary" type="button">تحديث</button></div>
         <div id="sessionList" class="events"><div class="empty">جارٍ تحميل الجلسات…</div></div>
+      </section>
+      <section id="notificationsPanel" class="panel">
+        <div class="section-title"><div><p class="eyebrow">صندوق الوارد</p><h2>إشعارات الشحن</h2></div><span id="notificationUnreadCount" class="count">0</span></div>
+        <div id="notificationList" class="notification-list"><div class="empty">سجّل الدخول لعرض إشعاراتك.</div></div>
       </section>
       <section id="courierProfile" class="panel" hidden>
         <div class="panel-head"><div><p class="eyebrow">إعدادات المندوب</p><h2>التوافر ونطاق التوصيل</h2></div><span class="chip">المندوب</span></div>
