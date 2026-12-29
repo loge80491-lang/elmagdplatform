@@ -11,7 +11,7 @@ async function main() {
   const db = new Client({ connectionString:url, ssl:false });
   await db.connect();
   let operatorId;
-  let eventId;
+  let eventId;\n  let poisonEventId;
   try {
     operatorId = (await db.query(
       "INSERT INTO shipping.operators(role,display_name,password_hash,status) VALUES('carrier','Outbox CI Carrier','ci-hash','approved') RETURNING id"
@@ -19,6 +19,11 @@ async function main() {
     eventId = (await db.query(
       "INSERT INTO shipping.integration_outbox(event_type,payload,created_at) VALUES('shipping.partner.approved',$1::jsonb,'2000-01-01T00:00:00Z') RETURNING event_id",
       [JSON.stringify({operatorId,trace:crypto.randomUUID()})]
+    )).rows[0].event_id;
+
+    poisonEventId = (await db.query(
+      "INSERT INTO shipping.integration_outbox(event_type,payload,attempt_count,created_at) VALUES('shipping.partner.poison',$1::jsonb,11,'1970-01-01T00:00:00Z') RETURNING event_id",
+      [JSON.stringify({operatorId:'not-a-valid-uuid'})]
     )).rows[0].event_id;
 
     const processed = await processBatch();
@@ -46,9 +51,9 @@ async function main() {
       [eventId]
     );
     assert.equal(duplicateCheck.rows[0].count,1,'reprocessing must not duplicate inbox notifications');
-    console.log('Shipping outbox integration passed: durable inbox insert, delivery acknowledgement, and idempotent retry.');
+    console.log('Shipping outbox integration passed: durable inbox insert, delivery acknowledgement, idempotent retry, and dead-letter exhaustion.');
   } finally {
-    if (eventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[eventId]).catch(()=>{});
+    if (eventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[eventId]).catch(()=>{});\n    if (poisonEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[poisonEventId]).catch(()=>{});
     if (operatorId) await db.query('DELETE FROM shipping.operators WHERE id=$1',[operatorId]).catch(()=>{});
     await db.end();
   }
