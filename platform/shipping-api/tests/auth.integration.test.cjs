@@ -462,7 +462,15 @@ async function main() {
     const adminTokenHash=crypto.createHmac('sha256','ci-shipping-session-pepper-32-characters-minimum').update(adminToken).digest('hex');
     const adminPassword='CI-Shipping-Admin-Password-2026!';
     const adminSalt=crypto.randomBytes(16);
-    const adminPasswordHash='scrypt
+    const adminPasswordHash=['scrypt',adminSalt.toString('hex'),crypto.scryptSync(adminPassword,adminSalt,64).toString('hex')].join(String.fromCharCode(36));
+    let adminId;
+    try {
+      await adminDb2.connect();
+      await adminDb2.query("UPDATE shipping.operators SET status='pending' WHERE phone_e164=$1",[courierPhone]);
+      adminId=(await adminDb2.query(
+        "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES('shipping_admin','CI Shipping Admin','+201099999999','ci-admin@example.test',$1,'approved') RETURNING id",
+        [adminPasswordHash]
+      )).rows[0].id;
       await adminDb2.query(
         "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
         [adminId,adminTokenHash]
