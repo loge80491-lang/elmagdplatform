@@ -29,12 +29,13 @@ async function load(){
 }
 $('adminLoginForm').addEventListener('submit',async event=>{
  event.preventDefault();$('adminLoginError').textContent='';
- const button=event.currentTarget.querySelector('button');button.disabled=true;
+ const button=event.currentTarget.querySelector('button');button.disabled=true;let issuedToken='';
  try{
   const result=await api('/v1/auth/login',{method:'POST',body:JSON.stringify({identity:$('adminIdentityInput').value.trim(),password:$('adminPassword').value,device_label:'لوحة إدارة نزاعات المجد'})});
+  issuedToken=result.token||'';
   if(result.actor?.kind!=='shipping_admin'||result.actor?.state!=='approved')throw new Error('يلزم حساب مشرف شحن معتمد.');
-  token=result.token;$('adminPassword').value='';$('adminIdentity').textContent=result.actor.display_name||'مشرف الشحن';$('adminLogin').hidden=true;$('adminWorkspace').hidden=false;$('adminLogout').hidden=false;await load();
- }catch(error){token='';$('adminLoginError').textContent='تعذر الدخول: '+error.message}
+  token=issuedToken;$('adminPassword').value='';$('adminIdentity').textContent=result.actor.display_name||'مشرف الشحن';$('adminLogin').hidden=true;$('adminWorkspace').hidden=false;$('adminLogout').hidden=false;await load();
+ }catch(error){token='';if(issuedToken)try{await fetch('/v1/auth/logout',{method:'POST',headers:{authorization:'Bearer '+issuedToken},cache:'no-store'})}catch{}$('adminLoginError').textContent='تعذر الدخول: '+error.message}
  finally{button.disabled=false}
 });
 document.querySelectorAll('[data-status]').forEach(button=>button.addEventListener('click',()=>{activeStatus=button.dataset.status;document.querySelectorAll('[data-status]').forEach(item=>item.classList.toggle('active',item===button));load()}));
