@@ -3,7 +3,7 @@
  * Plugin Name: Elmagdeg Shipping Event Inbox
  * Description: Receives signed shipping lifecycle callbacks and stores them idempotently. It does not modify store orders.
  * Version: 0.1.0
- * Requires PHP: 8.0
+ * Requires PHP: 8.1
  */
 
 if (!defined('ABSPATH')) {
@@ -135,7 +135,7 @@ final class Elmagdeg_Shipping_Event_Inbox {
             return self::error('shipping_order_reference_missing', 400);
         }
 
-        $hash = hash('sha256', $raw);
+        // issued_at is refreshed on every retry by the sender; deduplicate the immutable event content.\n        $semantic = json_encode([\n            'issuer' => $event['issuer'],\n            'event_type' => $event['event_type'],\n            'schema_version' => $event['schema_version'],\n            'data' => $event['data'],\n        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);\n        if (!is_string($semantic)) {\n            return self::error('shipping_event_invalid', 400);\n        }\n        $hash = hash('sha256', $semantic);
         $table = self::table_name();
         $existing = $wpdb->get_row($wpdb->prepare(
             "SELECT payload_hash FROM {$table} WHERE event_id = %s LIMIT 1",
