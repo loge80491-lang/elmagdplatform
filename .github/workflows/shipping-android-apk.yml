@@ -45,6 +45,7 @@ jobs:
         run: |
           node --check ../public/shipping-app/app.js
           node --check ../public/shipping-app/track.js
+          node --check ../public/shipping-app/quote.js
           npm run prepare:web
           npx cap add android
           npx cap sync android
