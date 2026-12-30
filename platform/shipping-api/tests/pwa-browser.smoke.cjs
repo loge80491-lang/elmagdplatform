@@ -217,12 +217,58 @@ async function main() {
     assert.equal(await page.locator('#trackingNumber').textContent(),acceptedTrackingCode);
     console.log('PASS live API browser journey: tracking page reads quote-created shipment');
 
+    // Partner application and private document uploads use the real public PWA form.
+    await page.goto(webServer.origin+'/shipping-app/',{waitUntil:'networkidle'});
+    await page.locator('[data-tab="signup"]').click();
+    const partnerPhone='+2013'+suffix;
+    await page.locator('#signupForm [name="kind"]').selectOption('carrier');
+    await page.locator('#signupForm [name="display_name"]').fill('PWA Browser Test Partner');
+    await page.locator('#signupForm [name="phone_e164"]').fill(partnerPhone);
+    await page.locator('#signupForm [name="email"]').fill('pwa-partner-'+process.pid+'@example.test');
+    await page.locator('#signupForm [name="password"]').fill(password);
+    const partnerResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/partners/applications');
+    await page.locator('#signupForm button').click();
+    const partnerResponse=await partnerResponsePromise;
+    assert.equal(partnerResponse.status(),201,'PWA partner application was not created');
+    const partnerBody=await partnerResponse.json();
+    const partnerId=partnerBody.application.id;
+    const tinyPng=Buffer.from([137,80,78,71,13,10,26,10,0]);
+    for (const [documentType,fileName] of [['commercial_register','register.png'],['tax_card','tax.png'],['representative_id','representative.png']]) {
+      await page.locator('#applicationDocumentType').selectOption(documentType);
+      await page.locator('#applicationDocumentFile').setInputFiles({name:fileName,mimeType:'image/png',buffer:tinyPng});
+      const uploadResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/partners/applications/'+partnerId+'/documents');
+      await page.locator('#applicationDocumentForm button').click();
+      const uploadResponse=await uploadResponsePromise;
+      assert.equal(uploadResponse.status(),201,'PWA private partner document upload failed: '+documentType);
+    }
+    console.log('PASS live API browser journey: partner application and three private document uploads');
+
     await page.goto(webServer.origin+'/shipping-app/admin-disputes.html',{waitUntil:'networkidle'});
     await page.locator('#adminIdentityInput').fill(adminPhone);
     await page.locator('#adminPassword').fill(password);
+    const adminLoginResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/auth/login');
     await page.locator('#adminLoginForm button[type="submit"]').click();
+    const adminLoginResponse=await adminLoginResponsePromise;
+    assert.equal(adminLoginResponse.status(),200);
+    const adminLoginBody=await adminLoginResponse.json();
     await page.locator('#adminWorkspace').waitFor({state:'visible'});
     await page.locator('#adminNotice').filter({hasText:'تم تحديث القائمة'}).waitFor({state:'visible'});
+    const adminPartnerReview=await page.evaluate(async ({partnerId,token})=>{
+      const headers={'content-type':'application/json',authorization:'Bearer '+token};
+      const docs=await fetch('/v1/admin/partners/'+partnerId+'/documents',{headers});
+      if(!docs.ok) return {status:docs.status,stage:'list-documents'};
+      const data=await docs.json();
+      if(data.documents.length!==3) return {status:500,stage:'document-count',count:data.documents.length};
+      for(const doc of data.documents){
+        const review=await fetch('/v1/admin/partners/'+partnerId+'/documents/'+doc.id+'/review',{method:'POST',headers,body:JSON.stringify({decision:'accepted',note:'Browser CI document review'})});
+        if(!review.ok) return {status:review.status,stage:'review-document'};
+      }
+      const approval=await fetch('/v1/admin/partners/'+partnerId+'/review',{method:'POST',headers,body:JSON.stringify({decision:'approve',note:'Browser CI partner approval after document review'})});
+      return {status:approval.status,body:await approval.json()};
+    },{partnerId,token:adminLoginBody.token});
+    assert.equal(adminPartnerReview.status,200,'Admin PWA session could not review and approve partner documents');
+    assert.equal(adminPartnerReview.body.status,'approved');
+    console.log('PASS live API browser journey: admin reviews partner documents and approves application');
     assert.ok(apiRequests.some(item=>item==='POST /v1/auth/login'));
     assert.ok(apiRequests.some(item=>item==='GET /v1/tracking/'+trackingCode));
     assert.ok(apiRequests.some(item=>item==='POST /v1/customer/quote-requests'));
