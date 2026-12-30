@@ -84,5 +84,8 @@ jobs:
 
       - name: Install isolated PWA browser test dependency
         run: npm install --prefix /tmp/pwa-browser --no-save playwright@1.58.2
-      - name: Verify PWA pages in a real browser
-        run: NODE_PATH=/tmp/pwa-browser/node_modules node platform/shipping-api/tests/pwa-browser.smoke.cjs
+      - name: Verify PWA pages against the running isolated API
+        working-directory: platform/shipping-api
+        env:
+          NODE_PATH: /tmp/pwa-browser/node_modules
+        run: npm run test:pwa-browser
