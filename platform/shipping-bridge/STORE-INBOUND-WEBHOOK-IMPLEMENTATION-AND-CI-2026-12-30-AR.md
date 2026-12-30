@@ -75,6 +75,14 @@ Android debug artifact:
 - Artifact URL: https://api.github.com/repos/loge80491-lang/elmagdplatform/actions/artifacts/18235162589
 - Debug build only. Existing Capacitor URL still opens `https://elmagdeg.com/` root; it is not proof that the PWA/API is live or connected.
 
+
+### Live WordPress source boundary (read-only check)
+- Current plugin inventory: 48 total, 44 active, 4 inactive.
+- Confirmed active: HivePress 1.8.8, Elmagd HivePress REST Bridge 1.1.0, Elmagd HivePress Attribute REST Support 1.0.0, and Elmagdeg Shipping 0.3.2.
+- No WooCommerce or separate checkout/payment/order plugin appeared in the current plugin inventory.
+- The connected WordPress tools expose plugin metadata but not arbitrary PHP source files for these active custom plugins. The REST audit previously found listing/taxonomy surfaces, not a proven order/transaction entity.
+- Therefore the WordPress sender is deliberately not guessed or hooked to listing creation. A HivePress listing is not automatically a paid/confirmed store order.
+
 ## Still not activated / not proven
 1. No WordPress/HivePress sender plugin has been connected. The live source for the active HivePress REST bridge plugins was not available in the repository/archive review, so no WordPress code was changed.
 2. Runtime secrets are intentionally not set: `STORE_WEBHOOK_KEYS_JSON` and `STORE_DEFAULT_CARRIER_ID` must be configured separately in an isolated Staging runtime.
