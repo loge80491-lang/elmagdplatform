@@ -107,12 +107,14 @@ async function main() {
     assert.equal(storeFailure.rows[0].attempt_count,1);
     assert.match(storeFailure.rows[0].last_error,/503/);
     assert.equal(webhookCalls.length,3);
-    assert.equal(webhookCalls[0].issuer,'elmagdeg-shipping');
-    assert.equal(webhookCalls[0].event_id,storeSuccessEventId);
-    assert.equal(webhookCalls[2].event_type,'shipping.shipment.delivered');
-    assert.equal(webhookCalls[2].data.storeOrderId,'STORE-CI-STATUS');
-    assert.equal(webhookCalls[2].data.trackingCode,'MGCI-STORE-STATUS');
-    assert.equal(webhookCalls[2].data.currentShipmentState,'delivered');
+    const successCallback=webhookCalls.find(item=>item.event_id===storeSuccessEventId);
+    const statusCallback=webhookCalls.find(item=>item.event_id===statusEventId);
+    assert.equal(successCallback.issuer,'elmagdeg-shipping');
+    assert.equal(successCallback.event_type,'shipping.store_order.shipment_created');
+    assert.equal(statusCallback.event_type,'shipping.shipment.delivered');
+    assert.equal(statusCallback.data.storeOrderId,'STORE-CI-STATUS');
+    assert.equal(statusCallback.data.trackingCode,'MGCI-STORE-STATUS');
+    assert.equal(statusCallback.data.currentShipmentState,'delivered');
 
     await processBatch();
     const duplicateCheck = await db.query(
