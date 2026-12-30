@@ -186,8 +186,8 @@ async function main() {
     const customerRequestResponse=await fetch(base+'/v1/customer/quote-requests',{
       method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({
-        sender:{name:'Guest Sender'},recipient:{name:'Guest Recipient'},
-        pickup:{city:'Giza'},destination:{city:'Cairo'},
+        sender:{name:'Guest Sender',phone:'+201000000011'},recipient:{name:'Guest Recipient',phone:'+201000000012'},
+        pickup:{label:'Giza pickup'},destination:{label:'Cairo destination'},
         packageDescription:'Customer quote request test',codAmount:25
       })
     });
@@ -236,6 +236,7 @@ async function main() {
     const acceptedBody=await acceptedResponse.json();
     assert.equal(acceptedResponse.status,201);
     assert.equal(acceptedBody.shipment.state,'created');
+    assert.ok(acceptedBody.shipment.tracking_code);
     assert.equal(acceptedBody.acceptedOffer.id,customerOffer.body.offer.id);
     const acceptedReplay=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/accept`,{
       method:'POST',headers:{'content-type':'application/json','x-customer-access-token':customerRequestBody.customerAccessToken},
