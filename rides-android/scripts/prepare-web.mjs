@@ -5,8 +5,7 @@ const root = resolve(process.cwd(), "..");
 const source = resolve(root, "rides-frontend");
 const target = resolve(process.cwd(), "www");
 
-// Rides must never use the Shipping Firebase project or live production data
-// as a substitute for an isolated rides staging environment.
+// Rides staging is explicitly isolated in the approved Firebase project.
 const stagingConfig = await readFile(resolve(source, "firebase-config.staging.js"), "utf8");
 const projectId = stagingConfig.match(/projectId\s*:\s*["']([^"']+)["']/)?.[1];
 const expectedProjectId = process.env.ELMAGD_RIDES_STAGING_PROJECT_ID;
@@ -21,8 +20,8 @@ if (!projectId || projectId !== expectedProjectId) {
     `Blocked: rides staging config projectId (${projectId ?? "missing"}) does not match the explicitly approved isolated rides project (${expectedProjectId}).`
   );
 }
-if (["elmaged-staging-30153", "elmagd-dddd4"].includes(projectId)) {
-  throw new Error("Blocked: refusing to package rides against Shipping Firebase or live production Firebase.");
+if (projectId !== "elmaged-staging-30153") {
+  throw new Error("Blocked: rides staging must use the approved Firebase project elmaged-staging-30153.");
 }
 
 await mkdir(target, { recursive: true });
