@@ -39,3 +39,35 @@ test("does not reinterpret a malformed user profile as a customer", () => {
     { action: "role-mismatch", role: "admin" }
   );
 });
+
+test("rejects a customer profile when captain was selected", () => {
+  assert.deepEqual(
+    resolveLoginProfile({ userProfile: { role: "customer" }, selectedRole: "captain" }),
+    { action: "role-mismatch", role: "customer" }
+  );
+});
+
+test("rejects a captain profile when customer was selected", () => {
+  assert.deepEqual(
+    resolveLoginProfile({ captainProfile: { role: "captain" }, selectedRole: "customer" }),
+    { action: "role-mismatch", role: "captain" }
+  );
+});
+
+test("rejects ambiguous customer and captain documents for one UID", () => {
+  assert.deepEqual(
+    resolveLoginProfile({
+      userProfile: { role: "customer" },
+      captainProfile: { role: "captain" },
+      selectedRole: "customer"
+    }),
+    { action: "conflict", role: null }
+  );
+});
+
+test("rejects a captain document with an invalid role field", () => {
+  assert.deepEqual(
+    resolveLoginProfile({ captainProfile: { role: "customer" }, selectedRole: "captain" }),
+    { action: "role-mismatch", role: "customer" }
+  );
+});
