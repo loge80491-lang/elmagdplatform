@@ -42,6 +42,13 @@ async function request(route,method='GET',body,token,extraHeaders={}) {
 async function main() {
   try {
     await waitReady();
+    // Marketplace fulfilment stays closed until the signed WordPress bridge is implemented.
+    const marketplaceListGate=await request('/v1/marketplace/orders','GET');
+    assert.equal(marketplaceListGate.status,404);
+    assert.equal(marketplaceListGate.body.error,'not_found');
+    const marketplaceMutationGate=await request('/v1/marketplace/orders/test-order/status','POST',{state:'assigned'});
+    assert.equal(marketplaceMutationGate.status,404);
+    assert.equal(marketplaceMutationGate.body.error,'not_found');
     const phone=`+201000${String(process.pid).slice(-6).padStart(6,'0')}`;
     const password='Shipping-Test-Password-2026!';
     const registered=await request('/v1/auth/register','POST',{
