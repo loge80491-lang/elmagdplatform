@@ -3,14 +3,15 @@
 Date: 2026-12-30
 Baseline: `main` after PR #41 squash merge
 Branch: `work/shipping-pwa-contract-matrix-20261230`
+Validated PR head: `b8b724df04aa8efa447e5c9b0330e439c7a00402`
 
 ## Purpose
 
-This matrix records the real HTTP paths called by the current Shipping PWA clients before any API-base change. It is a test-planning and traceability artifact, not evidence that every live request/response contract has passed.
+This matrix records the real HTTP paths called by the current Shipping PWA clients before any API-base change. It is a test-planning and traceability artifact, not evidence that the live application is deployed or that every browser-to-live-server journey has passed.
 
-## Existing automated coverage
+## Automated coverage
 
-The repository already contains a broad PostgreSQL-backed integration suite at `platform/shipping-api/tests/auth.integration.test.cjs`. It starts the actual HTTP server and exercises real requests against a disposable database. The suite already covers:
+The PostgreSQL-backed integration suite at `platform/shipping-api/tests/auth.integration.test.cjs` starts the actual HTTP server and exercises requests against a disposable database. Coverage includes:
 
 - PWA-compatible login aliases, actor/token response, sessions and session revocation.
 - Carrier and courier partner application, upload-token resume, private document uploads and admin review/approval.
@@ -22,20 +23,25 @@ The repository already contains a broad PostgreSQL-backed integration suite at `
 - Admin dispute listing/review and partner approval/suspension.
 - Invalid credentials, wrong-role actions, invalid state transitions, duplicate actions and marketplace route fail-closed behavior.
 
-The suite was extended on this branch to exercise the exact admin-disputes PWA login contract: `identity`, `device_label`, and the expected `actor.kind === "shipping_admin"`, `actor.state === "approved"`, and `token` response aliases. This closes a specific gap where admin dispute API operations had previously been tested using a manually inserted session rather than the PWA login flow.
+The PR extends this suite to exercise the admin-disputes PWA login contract: `identity`, `device_label`, `actor.kind === "shipping_admin"`, `actor.state === "approved"`, and the `token` response alias.
 
-The existing CI baseline runs are:
+## Latest CI validation on PR head
 
-- Shipping API container QA: run `52752101484`.
-- Shipping isolated API verification: run `52752101762`.
-- Shipping Android debug APK build: run `52752101556`.
-- WordPress shipping inbox static QA: run `52752101511`.
+Commit `b8b724df04aa8efa447e5c9b0330e439c7a00402` passed all three current PR workflows:
 
-These runs validate selected API/database/build workflows. They do not prove that every live browser interaction is compatible with an actually deployed Staging runtime.
+| Workflow | Run ID | Result | Verified scope |
+| --- | ---: | --- | --- |
+| Shipping API Container QA (Staging) | 52767124298 | PASS | API source checks, isolated API container build/start, missing-secret rejection |
+| Shipping isolated API verification | 52767124299 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests, browser smoke |
+| Elmagd Platform R90 preflight | 52767124429 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |
+
+The shipping isolated workflow also passed its real-browser smoke step for four local PWA pages: main app, customer quote, tracking, and admin disputes. It checked page loading, RTL, key forms, signup interaction and required-field validation. Its API routes were stubbed with deterministic test responses; therefore this is browser/UI smoke coverage, not a full browser-to-running-API end-to-end test.
+
+The database hostname in the isolated Shipping workflow was corrected from `localhost` to the PostgreSQL service hostname `postgres`; the migration and subsequent database checks now pass in CI.
 
 ## PWA route inventory
 
-| Client surface | HTTP operation / route | Authentication | Contract points still required |
+| Client surface | HTTP operation / route | Authentication | Contract points |
 | --- | --- | --- | --- |
 | Main PWA | `POST /v1/auth/login` | Public credentials | PWA identity/device_label payload; actor/token aliases; pending, suspended, invalid credential errors |
 | Main PWA | `POST /v1/auth/logout` | Bearer | Revocation response and repeated logout behavior |
@@ -69,23 +75,29 @@ These runs validate selected API/database/build workflows. They do not prove tha
 | Admin disputes page | `GET /v1/admin/disputes?status=:status` | Shipping admin Bearer | Admin role guard, filters and list response |
 | Admin disputes page | `POST /v1/admin/disputes/:id/review` | Shipping admin Bearer | Allowed transitions, note validation and audit response |
 
-## Remaining verification work
+## Remaining gates
 
-1. Continue extending the existing HTTP integration suite rather than creating a parallel test framework. Add assertions for any PWA route or error shape not already exercised, especially admin login and browser-specific response assumptions.
-2. Run the complete integration suite on the PR head and record the latest CI run, not just historical successful run IDs.
-3. Add browser-level tests for the actual PWA pages (main app, quote page, tracking page and admin disputes) against an isolated API runtime. The HTTP integration suite alone does not prove DOM wiring, page assets, cookie/origin behavior or browser navigation.
-4. Obtain an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end.
-5. Preserve all existing no-production guarantees. Do not change PWA API base or Android URL until the Staging browser tests pass.
+1. Run the four PWA surfaces through a real browser against the running isolated Shipping API, rather than stubbed API responses.
+2. Provide an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end.
+3. Only after those gates pass, evaluate API-base and Android URL changes. No URL change is included in this PR.
 
-## Explicitly not authorized by this matrix
+## Explicit safety boundaries
 
 - No PWA API-base or Android URL change.
 - No Production deployment or live database migration.
-- No Firebase Functions, billing, Render, paid hosting, or secret changes.
+- No Firebase Functions, billing, Render, paid hosting, or production secret changes.
 - No creation of shipments from HivePress listings or inquiries.
 - No OTP/SMS implementation or provider selection.
 - No claim that the API or WordPress bridge is deployed.
+- The Android debug APK artifact is not evidence of a working deployed Shipping API connection.
 
 ## Gate status
 
-A broad actor-by-actor HTTP integration suite already exists and is being extended. The new PWA admin-login assertion is pending CI execution on this branch. Browser-level PWA verification and an actual isolated HTTPS Staging E2E run remain open. The APK artifact from the baseline run is a debug build artifact only; it is not evidence of a working deployed Shipping API connection.
+- [x] Shipping API container QA on current PR head.
+- [x] Shipping PostgreSQL migration and isolation checks on current PR head.
+- [x] Shipping API integration, authentication, lifecycle, notification outbox and webhook checks.
+- [x] Four-page PWA browser/UI smoke against local static pages with stubbed API responses.
+- [ ] Browser journeys against the running isolated Shipping API.
+- [ ] Isolated HTTPS Staging end-to-end validation.
+
+PR #43 remains open and unmerged. CI success is not a deployment signal.
