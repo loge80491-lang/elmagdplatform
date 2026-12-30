@@ -11,7 +11,7 @@ function startServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
-      const relative = pathname.replace(/^\\/+/, '') + (pathname.endsWith('/') ? 'index.html' : '');
+      const relative = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
       const file = path.resolve(root, relative);
       if (!file.startsWith(root + path.sep) && file !== root) { res.writeHead(403).end(); return; }
       fs.readFile(file, (error, data) => {
