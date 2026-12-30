@@ -53,7 +53,6 @@ function renderOffers(data){
   }
   root.append(card);
  }
-}
  if(request.status==='awarded'){
   $('customerDisputePanel').classList.remove('hidden');
   loadCustomerDisputes();
