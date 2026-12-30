@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getFirestore, doc, getDoc, getDocFromServer, enableNetwork, setDoc, updateDoc, addDoc, serverTimestamp, runTransaction, collection, query, where, orderBy, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { resolveLoginProfile } from "./auth-profile.mjs";
+import { resolveLoginProfile, resolveLoginDestination, normalizeEgyptianPhone } from "./auth-profile.mjs";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const required=["apiKey","authDomain","projectId","appId"];
@@ -30,9 +30,7 @@ const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const msg=(id,s)=>$(id).textContent=s;
 const requestId=()=>crypto.randomUUID();
 async function saveContactPhone(uid,rawPhone,role){
- let phone=String(rawPhone).replace(/[^0-9]/g,"");
- if(phone.startsWith("0"))phone="20"+phone.slice(1);
- if(phone.length<10||phone.length>15)throw new Error("رقم واتساب يجب أن يكون من 10 إلى 15 رقمًا.");
+ const phone=normalizeEgyptianPhone(rawPhone);
  const collectionName=role==="captain"?"captains":"users";
  await updateDoc(doc(db,collectionName,uid),{phone,phoneUpdatedAt:serverTimestamp()});
 }
@@ -159,22 +157,9 @@ async function handleAuth(mode,btn){
  authButtons.forEach(button=>setBusy(button,true));
  try{
   const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
-  if(mode==="register"){
-   const digits=contactPhone.replace(/\D/g,"");
-   if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا قبل إنشاء الحساب.");
-  }
+  if(mode==="register")normalizeEgyptianPhone(contactPhone);
   let credential;
   if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
-  if(mode==="login"&&role==="admin"){
-   adminLoginInProgress=true;
-   credential=await signInWithEmailAndPassword(auth,email,password);
-   const adminSnap=await getDoc(doc(db,"adminUsers",credential.user.uid));
-   const adminData=adminSnap.exists()?adminSnap.data():{};
-   const allowed=adminData.enabled===true&&adminData.role==="admin"&&String(adminData.email||"").toLowerCase()===String(credential.user.email||"").toLowerCase();
-   if(!allowed){await signOut(auth);adminLoginInProgress=false;throw new Error("هذا الحساب غير معتمد كمسؤول في Firebase.");}
-   window.location.replace("./admin/index.html");
-   return;
-  }
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
@@ -189,6 +174,22 @@ async function handleAuth(mode,btn){
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
   const u=credential.user;
+  if(mode==="login"){
+   const adminSnap=await getDoc(doc(db,"adminUsers",u.uid));
+   const adminData=adminSnap.exists()?adminSnap.data():{};
+   const isAdmin=adminData.enabled===true&&adminData.role==="admin"
+    &&String(adminData.email||"").trim().toLowerCase()===String(u.email||"").trim().toLowerCase();
+   const destination=resolveLoginDestination({isAdmin,selectedRole:role});
+   if(destination.action==="admin-dashboard"){
+    adminLoginInProgress=true;
+    window.location.replace("./admin/index.html");
+    return;
+   }
+   if(destination.action==="deny-admin"){
+    await signOut(auth);
+    throw new Error("هذا الحساب غير معتمد كمسؤول في Firebase.");
+   }
+  }
   let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
   let profilePlan=resolveLoginProfile({
    userProfile:snap.exists()?snap.data():null,

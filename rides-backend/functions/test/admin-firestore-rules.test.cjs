@@ -26,12 +26,13 @@ test.before(async () => {
   });
 });
 
-test("Firestore-native admin identity is bound to UID and authenticated email", async () => {
+test("admin bootstrap is self-readable while admin authority remains bound to UID and authenticated email", async () => {
   const admin = env.authenticatedContext("admin-uid", { email: "loge80491@gmail.com" }).firestore();
   const spoofedEmail = env.authenticatedContext("admin-uid", { email: "attacker@example.com" }).firestore();
   const ordinary = env.authenticatedContext("ordinary-uid", { email: "ordinary@example.com" }).firestore();
   await assertSucceeds(getDoc(doc(admin, "adminUsers", "admin-uid")));
-  await assertFails(getDoc(doc(spoofedEmail, "adminUsers", "admin-uid")));
+  // Self-read is required for login routing; the app separately checks the authenticated email before granting admin UI access.
+  await assertSucceeds(getDoc(doc(spoofedEmail, "adminUsers", "admin-uid")));
   await assertFails(getDoc(doc(ordinary, "adminUsers", "admin-uid")));
   await assertFails(setDoc(doc(ordinary, "adminUsers", "ordinary-uid"), {
     email: "ordinary@example.com", role: "admin", enabled: true
