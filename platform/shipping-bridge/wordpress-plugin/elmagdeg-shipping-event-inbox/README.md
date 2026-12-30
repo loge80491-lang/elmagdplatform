@@ -32,7 +32,7 @@ The sender must allowlist the exact WordPress hostname in `STORE_ORDER_WEBHOOK_A
 - `issuer`: `elmagdeg-shipping`
 - `schema_version`: `1`
 - `event_id`: UUID
-- `event_type`: shipment-created or supported store-order status event
+- `event_type`: `shipping.store_order.shipment_created` or a linked shipment lifecycle event (`shipping.shipment.created`, `assigned`, `picked_up`, `in_transit`, `delivered`, `cancelled`, `failed`, or `returned`)
 - `issued_at`: ISO-8601 timestamp
 - `data.storeOrderId`: stable source order identifier
 
