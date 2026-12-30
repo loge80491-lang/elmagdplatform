@@ -18,11 +18,20 @@ The migration runner requires explicit `MIGRATION_CONFIRM_DATABASE` and checks t
 database identity. The database name must include "shipping". Never point it at the shared
 platform database.
 
+## Store webhook integration (Staging-gated)
+
+- Set `STORE_WEBHOOK_KEYS_JSON` to a JSON object mapping key IDs to independent random secrets of at least 32 characters. Keep secrets in the runtime secret manager, never in Git, WordPress JavaScript, or the Android app.
+- Set `STORE_DEFAULT_CARRIER_ID` to the UUID of one approved carrier in this Shipping database. The webhook fails closed with 503 until configured.
+- WordPress sends `POST /v1/integrations/store/events` with `X-Elmagd-Key-Id`, Unix-seconds `X-Elmagd-Timestamp`, and `X-Elmagd-Signature: sha256=<hex HMAC-SHA256>` over the exact bytes `timestamp + "." + raw JSON body`.
+- The event contract is `issuer=elmagdeg-store`, `schema_version=1`, `event_type=store.order.ready_for_shipping`, a UUID `event_id`, a recent ISO `issued_at`, and `data` containing a stable `store_order_id`, sender, recipient, pickup, destination, and package description. Optional COD amount defaults to zero. The API never trusts a carrier ID from WordPress.
+- A five-minute signature/body timestamp window, constant-time signature check, per-key rate limit, inbox event-ID uniqueness, per-order transaction lock, and `(issuer, store_order_id)` unique link prevent replay and duplicate shipments. Same-order identical retries return the existing shipment; changed payloads conflict.
+- Only the ready-for-shipping event is enabled. Cancellation, address changes, and outbound WordPress callbacks remain disabled until their state/acknowledgement contract is implemented and tested.
+
 ## Current endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/healthz` | Database/schema readiness |
+| GET | `/healthz` | Database/schema readiness |\n| POST | `/v1/integrations/store/events` | Receive signed store order readiness events (requires a configured approved default carrier) |
 | POST | `/v1/auth/register` | Register a carrier or courier; starts as pending |
 | POST | `/v1/partners/applications` | PWA partner application signup and single active upload grant |
 | POST | `/v1/partners/applications/:uuid/upload-token` | Verify application identity/password and rotate the 48-hour upload grant |
