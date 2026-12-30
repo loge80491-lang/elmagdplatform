@@ -239,6 +239,29 @@ async function main() {
     assert.equal(acceptedReplayBody.replayed,true);
     assert.equal(acceptedReplayBody.shipment.id,acceptedBody.shipment.id);
 
+    const customerDisputeResponse=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/disputes`,{
+      method:'POST',
+      headers:{'content-type':'application/json','x-customer-access-token':customerRequestBody.customerAccessToken},
+      body:JSON.stringify({category:'delay',subject:'Customer delivery delay',description:'The shipment has not arrived within the expected delivery window.'})
+    });
+    const customerDisputeBody=await customerDisputeResponse.json();
+    assert.equal(customerDisputeResponse.status,201);
+    assert.equal(customerDisputeBody.dispute.status,'open');
+    const customerDisputeList=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/disputes`,{
+      headers:{'x-customer-access-token':customerRequestBody.customerAccessToken}
+    });
+    const customerDisputeListBody=await customerDisputeList.json();
+    assert.equal(customerDisputeList.status,200);
+    assert.equal(customerDisputeListBody.disputes.length,1);
+    const duplicateCustomerDispute=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/disputes`,{
+      method:'POST',
+      headers:{'content-type':'application/json','x-customer-access-token':customerRequestBody.customerAccessToken},
+      body:JSON.stringify({category:'other',subject:'Another customer dispute',description:'A second active dispute should be rejected.'})
+    });
+    assert.equal(duplicateCustomerDispute.status,409);
+    const unauthorizedCustomerDispute=await fetch(base+`/v1/customer/quote-requests/${customerRequestId}/disputes`,{method:'POST'});
+    assert.equal(unauthorizedCustomerDispute.status,401);
+
     // Exercise the exact legacy PWA create route and snake_case payload.
     const legacyPwaKey=`legacy-pwa-shipment-${process.pid}`;
     const legacyPwaPayload={
@@ -517,7 +540,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, admin partner approval/suspension audit, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, customer dispute creation, private status lookup and duplicate protection, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));
