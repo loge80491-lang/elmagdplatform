@@ -140,6 +140,7 @@ async function main() {
     console.log('PASS live API browser journey: carrier assigns shipment to eligible courier');
 
     await page.locator('#logout').click();
+    await page.locator('#auth').waitFor({state:'visible'});
     await page.locator('#identity').fill(courierPhone);
     await page.locator('#password').fill(password);
     await page.locator('#loginForm button').click();
