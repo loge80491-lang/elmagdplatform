@@ -23,6 +23,7 @@ function current_time(string $type, bool $gmt = false): string { return gmdate('
 class FakeWpdb {
     public string $prefix = 'wp_';
     public array $rows = [];
+    public bool $failInsert = false;
     public function prepare(string $query, ...$args): array { return [$query, $args]; }
     public function get_row($prepared, $output = null): ?array {
         [$query, $args] = $prepared;
@@ -30,6 +31,7 @@ class FakeWpdb {
         return $this->rows[$eventId] ?? null;
     }
     public function insert(string $table, array $data, array $formats = []): int|false {
+        if ($this->failInsert) return false;
         if (isset($this->rows[$data['event_id']])) return false;
         $this->rows[$data['event_id']] = ['payload_hash' => $data['payload_hash']] + $data;
         return 1;
@@ -83,6 +85,30 @@ try {
     $stale = send_event($base, -301);
     assert_true($stale instanceof WP_Error && $stale->data['status'] === 401, 'stale timestamp must be rejected');
 
+    $oversized = Elmagdeg_Shipping_Event_Inbox::receive(new WP_REST_Request(str_repeat('x', 65537)));
+    assert_true($oversized instanceof WP_Error && $oversized->data['status'] === 413, 'oversized body must be rejected');
+
+    $unknownKeyRaw = json_encode($base, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $unknownKeyTimestamp = (string)time();
+    $unknownKeySignature = hash_hmac('sha256', $unknownKeyTimestamp . '.' . $unknownKeyRaw, 'ci-only-secret-that-is-long-enough-for-hmac-tests-123');
+    $unknownKey = Elmagdeg_Shipping_Event_Inbox::receive(new WP_REST_Request($unknownKeyRaw, [
+        'x-elmagd-key-id' => 'unknown-key',
+        'x-elmagd-timestamp' => $unknownKeyTimestamp,
+        'x-elmagd-signature' => 'sha256=' . $unknownKeySignature,
+    ]));
+    assert_true($unknownKey instanceof WP_Error && $unknownKey->data['status'] === 401, 'unknown key ID must be rejected');
+
+    $staleEnvelope = $base;
+    $staleEnvelope['issued_at'] = gmdate('c', time() - 301);
+    $staleIssuedAt = send_event($staleEnvelope);
+    assert_true($staleIssuedAt instanceof WP_Error && $staleIssuedAt->data['status'] === 400, 'stale envelope issued_at must be rejected');
+
+    $missingOrder = $base;
+    $missingOrder['event_id'] = 'f5a4c6d8-1234-4234-9234-123456789abf';
+    unset($missingOrder['data']['storeOrderId']);
+    $missingOrderResult = send_event($missingOrder);
+    assert_true($missingOrderResult instanceof WP_Error && $missingOrderResult->data['status'] === 400, 'missing store order ID must be rejected');
+
     $unsupportedEvent = $base;
     $unsupportedEvent['event_type'] = 'shipping.partner.approved';
     $unsupported = send_event($unsupportedEvent);
@@ -101,6 +127,13 @@ try {
     $changed = send_event($conflict);
     assert_true($changed instanceof WP_Error && $changed->data['status'] === 409, 'same event ID with changed data must conflict');
 
+    $dbFailure = $base;
+    $dbFailure['event_id'] = 'f5a4c6d8-1234-4234-9234-123456789ac0';
+    $GLOBALS['wpdb']->failInsert = true;
+    $dbFailureResult = send_event($dbFailure);
+    $GLOBALS['wpdb']->failInsert = false;
+    assert_true($dbFailureResult instanceof WP_Error && $dbFailureResult->data['status'] === 503, 'database write failure must return retryable 503');
+
     $storeStatus = $base;
     $storeStatus['event_id'] = 'f5a4c6d8-1234-4234-9234-123456789abd';
     $storeStatus['event_type'] = 'shipping.store_order.status.delivered';
@@ -115,7 +148,7 @@ try {
     $shipmentResult = send_event($shipmentStatus);
     assert_true($shipmentResult instanceof WP_REST_Response && $shipmentResult->status === 202, 'linked shipment status event must be accepted');
 
-    echo "WordPress shipping inbox tests passed: signature, freshness, event allowlist, inbox insert, retry idempotency, payload conflict, and lifecycle statuses.\\n";
+    echo "WordPress shipping inbox tests passed: signature, key ID, freshness, size limit, event allowlist, order reference, inbox insert, retry idempotency, payload conflict, database failure, and lifecycle statuses.\\n";
 } catch (Throwable $error) {
     fwrite(STDERR, $error->getMessage() . "\\n");
     exit(1);
