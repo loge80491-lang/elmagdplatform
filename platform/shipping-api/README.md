@@ -25,7 +25,11 @@ platform database.
 - WordPress sends `POST /v1/integrations/store/events` with `X-Elmagd-Key-Id`, Unix-seconds `X-Elmagd-Timestamp`, and `X-Elmagd-Signature: sha256=<hex HMAC-SHA256>` over the exact bytes `timestamp + "." + raw JSON body`.
 - The event contract is `issuer=elmagdeg-store`, `schema_version=1`, `event_type=store.order.ready_for_shipping`, a UUID `event_id`, a recent ISO `issued_at`, and `data` containing a stable `store_order_id`, sender, recipient, pickup, destination, and package description. Optional COD amount defaults to zero. The API never trusts a carrier ID from WordPress.
 - A five-minute signature/body timestamp window, constant-time signature check, per-key rate limit, inbox event-ID uniqueness, per-order transaction lock, and `(issuer, store_order_id)` unique link prevent replay and duplicate shipments. Same-order identical retries return the existing shipment; changed payloads conflict.
-- Only the ready-for-shipping event is enabled. Cancellation, address changes, and outbound WordPress callbacks remain disabled until their state/acknowledgement contract is implemented and tested.
+- Only the ready-for-shipping inbound event is enabled. Outbound shipment-created/status events use the durable outbox worker and signed HTTPS callbacks. Configure `STORE_ORDER_WEBHOOK_URL`, `STORE_ORDER_WEBHOOK_KEY_ID`, `STORE_ORDER_WEBHOOK_SECRET` (at least 32 characters), and `STORE_ORDER_WEBHOOK_ALLOWED_HOSTS` (comma-separated exact host allowlist). Non-HTTPS or non-allowlisted targets fail closed. Non-2xx responses remain retryable and eventually enter dead-letter handling. WordPress must provide an idempotent receiver that verifies the same timestamp + raw-body HMAC contract.
+
+## Outbound store callback
+
+The outbox worker delivers `shipping.store_order.shipment_created` and `shipping.store_order.status.*` events to the configured WordPress receiver. It signs the exact JSON body with HMAC-SHA256 over `timestamp + "." + raw body`, sends the key ID/timestamp/signature headers, rejects redirects, and requires an HTTPS hostname in the explicit allowlist. A 2xx response acknowledges delivery; failures use the existing exponential retry/dead-letter policy. No callback is sent until all four runtime variables are configured.
 
 ## Current endpoints
 
