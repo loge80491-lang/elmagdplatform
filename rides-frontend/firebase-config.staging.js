@@ -1,12 +1,10 @@
-// Template only. Populate from a newly provisioned, dedicated رحلات المجد
-// Firebase staging project. Never copy credentials/configuration from Shipping
-// (elmaged-staging-30153) or live rides production (elmagd-dddd4).
-// This file intentionally cannot initialize Firebase until provisioned.
+// Dedicated Firebase Web App configuration for Elmagd Rides staging.
+// Public web configuration only; never place Admin credentials or service-account keys here.
 export const firebaseConfig = {
-  apiKey: "REPLACE_WITH_RIDES_STAGING_WEB_API_KEY",
-  authDomain: "REPLACE_WITH_RIDES_STAGING_PROJECT_ID.firebaseapp.com",
-  projectId: "REPLACE_WITH_RIDES_STAGING_PROJECT_ID",
-  storageBucket: "REPLACE_WITH_RIDES_STAGING_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "REPLACE_WITH_RIDES_STAGING_MESSAGING_SENDER_ID",
-  appId: "REPLACE_WITH_RIDES_STAGING_WEB_APP_ID"
+  apiKey: "AIzaSyDCTeLcB6-Ahd6LoGNy4qnq5gTFzvLa4Nw",
+  authDomain: "elmagd-rides-staging.firebaseapp.com",
+  projectId: "elmagd-rides-staging",
+  storageBucket: "elmagd-rides-staging.firebasestorage.app",
+  messagingSenderId: "671778537062",
+  appId: "1:671778537062:web:016a40755aa2118184b7a7"
 };
