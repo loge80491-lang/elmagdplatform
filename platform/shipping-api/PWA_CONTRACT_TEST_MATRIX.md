@@ -35,7 +35,7 @@ Commit `e9157e443beb9af19517d359981e393e75574995` passed all three current PR wo
 | Shipping isolated API verification | 52770955422 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests, seven live API-backed PWA browser journeys |
 | Elmagd Platform R90 preflight | 52770955423 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |
 
-The shipping isolated workflow passes seven real-browser journeys through the actual four PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that shipment; guest quote-request creation and access-token issuance; carrier publication of an offer; customer retrieval and acceptance of the offer, creating a shipment; public tracking of the quote-created shipment; and shipping-admin login plus dispute-list retrieval. The test asserts that both API-created tracking codes are rendered/retrieved through the real tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
+The shipping isolated workflow passes eleven real-browser journeys through the actual PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that shipment; guest quote-request creation and access-token issuance; carrier publication of an offer; customer retrieval and acceptance of the offer, creating a shipment; public tracking of the quote-created shipment; and shipping-admin login plus dispute-list retrieval; partner application submission and three private document uploads; admin document review and partner approval; carrier assignment to an eligible courier; and courier pickup, in-transit and delivered lifecycle transitions. The test asserts that both API-created tracking codes are rendered/retrieved through the real tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
 
 The database hostname in the isolated Shipping workflow was corrected from `localhost` to the PostgreSQL service hostname `postgres`; the migration and subsequent database checks now pass in CI.
 
@@ -78,8 +78,8 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 ## Remaining gates
 
 1. Provide an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end against that deployed runtime.
-2. Extend live browser journeys to cover partner application/document review, courier assignment and shipment lifecycle updates.
-3. Only after the HTTPS Staging and expanded workflow gates pass, evaluate API-base and Android URL changes. No URL change is included in this PR.
+2. After the expanded browser suite passes in CI, provide isolated HTTPS Staging and repeat the same partner, dispatch and shipment lifecycle journeys against that deployed runtime.
+3. Only after HTTPS Staging passes, evaluate API-base and Android URL changes. No URL change is included in this PR.
 
 ## Explicit safety boundaries
 
@@ -99,6 +99,6 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 - [x] Seven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs.
 - [x] Guest quote offer publication and acceptance, followed by tracking of the resulting shipment.
 - [ ] Isolated HTTPS Staging end-to-end validation.
-- [ ] Expanded browser coverage for partner document review, courier assignment and shipment lifecycle.
+- [ ] Confirm expanded partner, courier assignment and lifecycle browser coverage passes on the latest PR head in CI.
 
 PR #43 remains open and unmerged. CI success is not a deployment signal.
