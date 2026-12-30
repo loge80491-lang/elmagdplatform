@@ -139,11 +139,18 @@ async function main() {
     await page.locator('#shipments').getByText('المندوب: PWA Browser Test Courier',{exact:false}).waitFor({state:'visible'});
     console.log('PASS live API browser journey: carrier assigns shipment to eligible courier');
 
+    const logoutResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/auth/logout');
     await page.locator('#logout').click();
+    const logoutResponse=await logoutResponsePromise;
+    assert.equal(logoutResponse.status(),200,'Carrier PWA logout did not complete before courier login');
     await page.locator('#auth').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('#identity')?.value===''&&document.querySelector('#password')?.value==='');
     await page.locator('#identity').fill(courierPhone);
     await page.locator('#password').fill(password);
+    const courierLoginResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/auth/login');
     await page.locator('#loginForm button').click();
+    const courierLoginResponse=await courierLoginResponsePromise;
+    assert.equal(courierLoginResponse.status(),200,'Courier login failed: '+(await courierLoginResponse.text()));
     await page.locator('#workspace').waitFor({state:'visible'});
     await page.locator('#shipments [data-status="picked_up"]').waitFor({state:'visible'});
     for (const [state,label] of [['picked_up','تم استلام الشحنة'],['in_transit','الشحنة في الطريق'],['delivered','تم تسليم الشحنة']]) {
