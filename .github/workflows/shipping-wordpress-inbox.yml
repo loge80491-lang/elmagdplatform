@@ -35,3 +35,7 @@ jobs:
           grep -q "CLOCK_SKEW_SECONDS = 300" "$FILE"
           grep -q "UNIQUE KEY event_id" "$FILE"
           ! grep -Eiq 'woocommerce_|hivepress_|update_status|payment_complete|->save' "$FILE"
+
+          grep -q "hash('sha256', \$semantic)" "$FILE"
+          grep -q "shipping.shipment.delivered" "$FILE"
+          grep -q "shipping.shipment.in_transit" "$FILE"
