@@ -136,10 +136,10 @@ try {
 
     $storeStatus = $base;
     $storeStatus['event_id'] = 'f5a4c6d8-1234-4234-9234-123456789abd';
-    $storeStatus['event_type'] = 'shipping.store_order.status.delivered';
+    $storeStatus['event_type'] = 'shipping.shipment.delivered';
     $storeStatus['data']['currentShipmentState'] = 'delivered';
     $statusResult = send_event($storeStatus);
-    assert_true($statusResult instanceof WP_REST_Response && $statusResult->status === 202, 'store order status event must be accepted');
+    assert_true($statusResult instanceof WP_REST_Response && $statusResult->status === 202, 'linked shipment delivered event must be accepted');
 
     $shipmentStatus = $base;
     $shipmentStatus['event_id'] = 'f5a4c6d8-1234-4234-9234-123456789abe';
