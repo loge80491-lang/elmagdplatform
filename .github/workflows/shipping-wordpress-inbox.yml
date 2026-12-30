@@ -1,0 +1,37 @@
+name: Shipping WordPress Inbox Static QA
+
+on:
+  push:
+    branches: [work/shipping-rides-parity-20261230]
+    paths:
+      - 'platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/**'
+      - '.github/workflows/shipping-wordpress-inbox.yml'
+  pull_request:
+    paths:
+      - 'platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/**'
+      - '.github/workflows/shipping-wordpress-inbox.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  wordpress-inbox-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+      - name: PHP syntax
+        run: php -l platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php
+      - name: Security and scope guards
+        shell: bash
+        run: |
+          FILE='platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php'
+          grep -q "hash_hmac('sha256'" "$FILE"
+          grep -q "hash_equals(" "$FILE"
+          grep -q "CLOCK_SKEW_SECONDS = 300" "$FILE"
+          grep -q "UNIQUE KEY event_id" "$FILE"
+          ! grep -Eiq 'woocommerce|hivepress|update_status|payment_complete|save\(' "$FILE"
