@@ -36,3 +36,13 @@
 2. تنفيذ اختبارات PHP/REST فعلية تشمل التوقيع والتكرار والتعارض والوقت والحد الأقصى والحفظ.
 3. اختبار الإضافة على WordPress Staging مع مفتاح Staging فقط.
 4. بعد ذلك فقط، دراسة ربط سجل الطلب الفعلي في المتجر؛ لا يجوز اعتبار HivePress listing طلب بيع دون إثبات.
+
+## تحديث التحقق — 30 ديسمبر 2026
+
+- تمت مطابقة الحالات المسموحة مع enum حالة الشحنة في `001_shipping_core.sql`: created, assigned, picked_up, in_transit, delivered, failed, returned, cancelled.
+- تم توحيد URL fixture في اختبار Outbox مع مسار الإضافة: `/wp-json/elmagdeg-shipping/v1/events`.
+- أضيف `test-inbox.php` باختبارات مستقلة باستخدام WordPress test doubles للتحقق من HMAC، نافذة الوقت، event allowlist، التخزين، إعادة المحاولة مع issued_at جديد، تعارض المحتوى، وأحداث حالات الشحن.
+- Workflow: `Shipping WordPress Inbox Static QA`, run `52746991479`, commit `5e6b00e893cb78dde955204e9474eb40266ff4b9` — **success**. كل خطوات PHP syntax وbehavior tests وsecurity guards ناجحة.
+- هذه اختبارات PHP مع طبقة DB وهمية؛ ليست اختبار WordPress/MySQL حي ولا تثبيتًا على Staging.
+- تم إصلاح workflow YAML بعد أول تشغيل فاشل، ثم نجح التشغيل اللاحق. لا نخفي المحاولة الفاشلة السابقة.
+- لم يتم تثبيت الإضافة أو ضبط أي سر أو endpoint فعلي، ولم يتم النشر أو تعديل Production أو دمج PR.
