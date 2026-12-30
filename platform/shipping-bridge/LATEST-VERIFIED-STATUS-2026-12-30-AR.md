@@ -1,72 +1,91 @@
 # الحالة التنفيذية الموثقة — المجد للشحن — 30 ديسمبر 2026
 
-## مرجع الفحص
+## أحدث مرجع GitHub
 - المستودع: `loge80491-lang/elmagdplatform`
 - الفرع: `work/shipping-rides-parity-20261230`
-- أحدث commit تم فحصه: `e700d8ff7526d8d7390a7eddb6653130c4a9125a`
-- PR: [#41](https://github.com/loge80491-lang/elmagdplatform/pull/41) — مفتوح، Draft، غير مدمج.
-- لم يحدث نشر أو تغيير Production أو Firebase أو Billing ضمن هذا الفحص.
+- رأس PR #41 وقت الفحص: `80958070b89fb281ac69ee0bec683ccd57c073cc`
+- PR #41: مفتوح، Draft، غير مدمج، وGitHub أعاد `mergeable=true`.
+- لا نشر Production، ولا تغيير Firebase أو Billing أو Functions.
 
-## نتائج CI على أحدث commit
-جميع التدفقات التالية مكتملة بنجاح على commit أعلاه:
-- Shipping API verification — run `52748372197` (#572).
-- WordPress Inbox Static QA — run `52748372188` (#44).
-- R90 preflight — run `52748372194` (#914).
-- Android Staging Debug APK — run `52748372324` (#467).
+## CI على رأس PR الحالي
+كل التدفقات الأربعة التالية اكتملت بنجاح على SHA أعلاه:
+- Shipping isolated API verification — run #575، ID `52750874842`.
+- WordPress Inbox Static QA — run #49، ID `52750874560`.
+- R90 preflight — run #917، ID `52750874534`.
+- Shipping Android Debug APK — run #470، ID `52750874685`.
 
-اختبار Shipping API شمل التحقق من توقيع webhook الوارد، نافذة الوقت، منع إعادة الحدث، منع تكرار إنشاء شحنة لنفس طلب المتجر، وإنشاء سجل الشحنة والربط وOutbox في معاملة واحدة. كما نجحت اختبارات مخطط قاعدة البيانات والعزل والصلاحيات ودورة الشحنة والمصادقة والعامل الخلفي.
+تفاصيل Shipping API job: syntax checks، فحص JavaScript للـPWA وصفحات عروض الأسعار والاعتراضات، تطبيق migrations على قاعدة مؤقتة، عزل المخطط والصلاحيات، invariants، authentication/partner workflows، durable outbox، وتوقيع webhook المتجر مع idempotency — كلها نجحت.
+WordPress QA: PHP syntax، inbox behavior، بناء ZIP الإضافة، وحواجز الأمان والنطاق — كلها نجحت.
+R90: فحوص الأرشيف والـchecksum وPostgreSQL integration وcontainer build — نجحت.
+Android: إعداد SDK وCapacitor dependencies وبناء Debug APK ورفع artifact — نجحت.
 
-## ملف Android الأحدث
-- Artifact: `18240521346`
+## أحدث APK
+- Artifact ID: `18240268741`
 - الاسم: `elmagdeg-shipping-android-staging-debug`
-- الحجم: 3,728,364 bytes
-- SHA-256: `71fc0084ce46cbebeb9c110414f1b9b1b94949a59fa046b64eab8e2c4018e34c`
-- الصلاحية: 13 يناير 2027.
-- [تشغيل البناء #467](https://github.com/loge80491-lang/elmagdplatform/actions/runs/52748372324)
+- الحجم: 3,728,359 bytes
+- SHA-256: `7b84ca3b84d32008ddc584bb2a3b5a0cf20614bc0351e052c1885690aaf0e292`
+- صالح حتى: 13 يناير 2027.
+- [تشغيل البناء #470](https://github.com/loge80491-lang/elmagdplatform/actions/runs/52750874685)
 
-هذا Debug APK؛ نجاح البناء لا يثبت أن PWA أو API منشوران أو متصلان على Staging.
+هذا APK من نوع Debug؛ نجاح بنائه لا يثبت نشر PWA أو API ولا اتصال التطبيق بخدمة تشغيلية.
+
+## تحقق WordPress المباشر — قراءة فقط
+- الموقع الحي: `https://elmagdeg.com`، Site ID `259726778`، نوع الاتصال Jetpack.
+- جرد الإضافات: 48 إضافة؛ 44 نشطة و4 غير نشطة.
+- HivePress 1.8.8 نشطة.
+- Elmagd HivePress REST Bridge 1.1.0 نشطة.
+- Elmagd HivePress Attribute REST Support 1.0.0 نشطة.
+- Elmagdeg Shipping 0.3.2 نشطة.
+- لم تظهر WooCommerce في جرد الإضافات، كما أن WooCommerce order abilities غير منشورة على الموقع.
+- HivePress REST-visible post types تشمل `hp_listing` و`hp_listing_attribute`. استعلام القوائم المتاح أعاد صفر سجلات، وتصنيفات القوائم 32 تصنيفًا بعدّاد صفر. هذا لا يثبت خلو قاعدة البيانات؛ قد تكون هناك قيود صلاحيات أو تخزين/مسارات أخرى.
+- بحث remote abilities عن HivePress لم يُظهر أي قدرة HivePress منشورة لهذا الاتصال.
+- لا يمكن استنتاج وجود بيع مؤكد أو طلب توصيل من مجرد إعلان HivePress.
+
+## بيئات WordPress Staging المكتشفة
+وجد اتصال WordPress موقعين Staging:
+1. `pleasant-paper-daze.wpcomstaging.com` — Site ID `259740039`، عليه إضافة Elmagd Unified Platform 0.1.0، ولا تظهر عليه إضافة الشحن.
+2. `universally-lollapalooza-shark.wpcomstaging.com` — Site ID `259726769`، عليه إضافات تطوير MEP/Fire/HVAC، ولا تظهر عليه إضافة الشحن.
+
+فحص SFTP/SSH للموقعين أعاد أن الخطة لا تتضمن hosting features، ولذلك لا يوجد SFTP/SSH. ولم تظهر GitHub code deployments على أي من موقعي Staging. هذان الموقعان ليسا دليلًا على وجود بيئة تشغيل Shipping API + PostgreSQL + PWA. موقع الإنتاج Jetpack وليس Atomic؛ أداة إدارة Git deployments رفضت العمل عليه لأن هذه الوظيفة متاحة لمواقع Atomic فقط.
 
 ## ما اكتمل في الكود
-1. Shipping API مع PostgreSQL migrations معزولة واختبارات CI.
-2. دورة الشحن، الإسناد، التتبع، عروض الأسعار، المستندات الخاصة، الاعتراضات، وصندوق الإشعارات الداخلي.
+1. Shipping API وقاعدة PostgreSQL المعزولة ومخططات migrations واختبارات CI.
+2. دورة الشحن والإسناد والتتبع وعروض الأسعار والمستندات الخاصة والاعتراضات.
 3. عامل Outbox مع إعادة المحاولة وdead-letter.
-4. endpoint وارد للمتجر `POST /v1/integrations/store/events`، بتوقيع HMAC على timestamp والنص الخام، تحقق زمني، ومفتاح متجر مستقل، وربط فريد للطلب بالشحنة.
-5. إرسال أحداث الشحن المرتبطة بطلب متجر إلى WordPress عبر HTTPS/HMAC من عامل Outbox، مع اختبارات باستخدام مستقبل وهمي.
-6. إضافة WordPress مستقلة لاستقبال أحداث الشحن في Inbox، مع HMAC ومنع replay والتكرار، وحزمة ZIP واختبارات PHP static/behavior.
-7. واجهات PWA وصفحات الإدارة/التتبع المضافة في الفرع، مع بناء Android Debug.
+4. endpoint وارد للمتجر `POST /v1/integrations/store/events` مع HMAC وtimestamp وkey ID والتحقق من payload ومنع replay والتكرار وربط فريد للطلب بالشحنة.
+5. إرسال أحداث الشحن من Outbox إلى WordPress عبر HTTPS/HMAC، مع اختبارات باستخدام مستقبل وهمي.
+6. إضافة WordPress مستقلة لاستقبال callbacks في Inbox، مع اختبارات PHP وبناء ZIP في CI.
+7. واجهات PWA وصفحات الإدارة والتتبع، وغلاف Capacitor Android Debug.
 
-## ما لا يزال غير مكتمل تشغيليًا — لا تخلط بينه وبين CI
-### أ) مصدر طلب المتجر إلى Shipping API
-- API يستقبل حدث `store.order.ready_for_shipping` ويُنشئ الشحنة بأمان.
-- لكن لا يوجد حتى الآن مُرسل WordPress حي يلتقط انتقال الطلب التجاري المؤكد ويرسل الحدث إلى API.
-- جرد الموقع الحي أظهر HivePress وإضافات جسر مخصصة، ولم يظهر WooCommerce أو نظام Checkout مستقل.
-- لم يُسترد مصدر PHP الفعلي للإضافات المخصصة بما يكفي لتحديد hook موثوق لحالة طلب مدفوع/جاهز للشحن. لا يجوز ربط إنشاء الشحنة بمجرد إعلان أو listing.
-- لذلك جسر المتجر من WordPress إلى API ليس End-to-End بعد.
+## ما لم يكتمل تشغيليًا
+### أ) حدث البيع/التجهيز من WordPress إلى Shipping API
+- لا يوجد حتى الآن مُرسل WordPress حي يلتقط انتقال معاملة موثوقة إلى حالة جاهزة للشحن ويرسل `store.order.ready_for_shipping`.
+- مصدر PHP الفعلي لإضافتي HivePress المخصصتين لم يُستخرج؛ اتصال WordPress الحالي يتيح جرد الإضافات والقدرات المنشورة ومحتوى REST، ولا يتيح قراءة ملفات PHP المثبتة.
+- بحث GitHub في المستودعات الثلاثة المتاحة، وشجرات الملفات ذات الصلة، لم يعثر على مصدر إضافتي HivePress المخصصتين. فرع recovery يحتوي أرشيفات لإضافة الشحن، لا مصدر HivePress.
+- لا توجد حاليًا قدرة HivePress معاملات منشورة لهذا الاتصال، ولا WooCommerce order abilities.
+- لا يجوز إنشاء شحنة من listing أو inquiry أو مجرد إعلان. نحتاج سجل بيع/تسليم موثوقًا يتضمن معرّفًا ثابتًا، تأكيد البائع، حالة الدفع أو COD المعتمدة، بيانات الاستلام والتسليم، وموافقة مشاركة البيانات.
 
-### ب) استقبال callbacks في WordPress
-- مستقبل WordPress موجود بالفعل في الفرع: `elmagdeg-shipping-event-inbox`.
-- لكنه source-only: لم يُثبت أو يُفعّل على Staging أو Production، ولا توجد مفاتيح/URL حقيقية مضبوطة.
-- العامل الخارجي يرسل callbacks موقعة، وقد اختُبر ذلك بمستقبل وهمي في CI؛ لم يثبت اتصال حي إلى WordPress.
-- تصحيح مهم: لا يصح وصف مستقبل WordPress بأنه غير موجود؛ الموجود هو المستقبل، أما مُرسل حدث طلب المتجر من WordPress إلى Shipping API فهو الجزء الغائب.
+### ب) callbacks إلى WordPress
+- مستقبل WordPress موجود في الفرع تحت `platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/`.
+- اختُبر في CI، لكنه لم يُثبت أو يُفعّل على Staging أو Production، ولا توجد مفاتيح/URL حقيقية مضبوطة.
+- نجاح اختبار المستقبل الوهمي لا يثبت اتصالًا حيًا.
 
-### ج) بيئة التشغيل
-- لا يوجد دليل موثق على Staging مستقل يعمل لـ Shipping API + PostgreSQL + PWA.
-- لم يثبت وجود عنوان HTTPS حي لـ API أو نتيجة health check من بيئة تشغيل.
-- يلزم إعداد `DATABASE_URL` مستقل، `SESSION_TOKEN_PEPPER`، `STORE_WEBHOOK_KEYS_JSON`، `STORE_DEFAULT_CARRIER_ID`، `PRIVATE_DOCUMENTS_DIR` دائم خارج web root، وإعداد callback/keyring للـ WordPress.
-- يجب تشغيل `npm run worker:outbox` كعملية مستمرة ومراقبتها.
-- لا يوجد workflow نشر Shipping API/PWA؛ الموجود CI وبناء APK فقط.
+### ج) بيئة تشغيل API/PWA
+- لا يوجد عنوان HTTPS حي موثق لـShipping API ولا health check من Staging.
+- لا يوجد دليل على PostgreSQL تشغيلية مستقلة للشحن.
+- يلزم ضبط الأسرار والمتغيرات، و`PRIVATE_DOCUMENTS_DIR` دائمًا خارج web root، وتشغيل `npm run worker:outbox` كعملية مستمرة.
+- لا يوجد workflow نشر API/PWA؛ الموجود CI وبناء APK.
+- لا تغيّر Capacitor URL قبل نشر مسار PWA وAPI والتحقق منهما على Staging.
 
-### د) توصيل التطبيق
-- إعداد Capacitor ما زال يفتح `https://elmagdeg.com/` وليس مسار PWA `/shipping-app/`.
-- لا تغيّر هذا العنوان قبل نشر المسار على Staging وإثبات عمل API عليه.
+### د) استكمال العميل
 - OTP/SMS واستعادة كلمة المرور ومزود Push غير مفعّلة في مسار Shipping المعزول.
-- يلزم contract/E2E على Staging لكل الأدوار ثم اختبار جهاز فعلي.
+- يلزم E2E لكل الأدوار واختبار جهاز Android فعلي بعد توفر Staging التشغيلي.
 
-## القرار الآمن الحالي
-- لا دمج PR #41 قبل إغلاق بوابات مصدر المتجر وStaging واختبارات العقد والتشغيل.
-- لا تغيير Capacitor URL أو API base.
-- لا تثبيت الإضافة على WordPress الحي ولا تعديل الموقع.
+## القرار الآمن
+- لا دمج PR #41 حتى إغلاق بوابات مصدر المعاملة وبيئة التشغيل واختبارات E2E.
+- لا تثبيت أو استبدال إضافات الموقع الحي ولا تعديل محتوى WordPress.
+- لا تغيير API base أو Capacitor URL.
 - لا Firebase Functions أو Billing أو Render أو استضافة مدفوعة.
-- لا اعتبار APK Debug أو CI نجاحًا لنشر وتشغيل المنصة.
+- لا اعتبار CI أو APK دليلًا على النشر والتشغيل الفعلي.
 
-هذا التقرير يميز بين **اكتمال الكود والاختبارات على GitHub** وبين **اكتمال التكامل والتشغيل الفعلي**، حتى لا نعيد أعمالًا ناجحة أو نعلن تشغيلًا لم يتم إثباته.
+هذا التقرير يفصل بين نجاح الكود والاختبارات على GitHub وبين التكامل والتشغيل الفعلي، ويعكس آخر فحص WordPress وGitHub في 30 ديسمبر 2026.
