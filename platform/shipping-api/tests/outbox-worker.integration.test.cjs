@@ -26,7 +26,7 @@ async function main() {
     hosts:process.env.STORE_ORDER_WEBHOOK_ALLOWED_HOSTS
   };
   const webhookCalls=[];
-  process.env.STORE_ORDER_WEBHOOK_URL='https://store.test/wp-json/elmagdeg/v1/shipping-events';
+  process.env.STORE_ORDER_WEBHOOK_URL='https://store.test/wp-json/elmagdeg-shipping/v1/events';
   process.env.STORE_ORDER_WEBHOOK_KEY_ID='shipping-ci-key';
   process.env.STORE_ORDER_WEBHOOK_SECRET='ci-shipping-to-store-secret-at-least-32-characters';
   process.env.STORE_ORDER_WEBHOOK_ALLOWED_HOSTS='store.test';
