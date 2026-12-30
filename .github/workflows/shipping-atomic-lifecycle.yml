@@ -79,3 +79,10 @@ jobs:
       - name: Verify signed store webhook and order idempotency
         working-directory: platform/shipping-api
         run: npm run test:store-webhook
+
+      - name: Install isolated PWA browser test dependency
+        run: npm install --prefix /tmp/pwa-browser --no-save playwright@1.58.2
+      - name: Install Chromium for PWA browser smoke tests
+        run: /tmp/pwa-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify PWA pages in a real browser
+        run: NODE_PATH=/tmp/pwa-browser/node_modules node platform/shipping-api/tests/pwa-browser.smoke.cjs
