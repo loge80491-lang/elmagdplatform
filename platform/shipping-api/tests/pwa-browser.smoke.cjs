@@ -18,8 +18,10 @@ const password = 'Shipping-PWA-Browser-Password-2026!';
 const suffix = String(process.pid).padStart(9, '0').slice(-9);
 const carrierPhone = `+2010${suffix}`;
 const adminPhone = `+2011${suffix}`;
+const courierPhone = `+2012${suffix}`;
 const carrierEmail = `pwa-carrier-${process.pid}@example.test`;
 const adminEmail = `pwa-admin-${process.pid}@example.test`;
+const courierEmail = `pwa-courier-${process.pid}@example.test`;
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 
 const api = spawn(process.execPath, [path.resolve(__dirname, '../src/server.js')], {
@@ -50,8 +52,13 @@ async function seedBrowserActors() {
       INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status)
       VALUES
       ('carrier','PWA Browser Test Carrier',$1,$2,$3,'approved'),
-      ('shipping_admin','PWA Browser Test Admin',$4,$5,$3,'approved')
-    `,[carrierPhone,carrierEmail,encodedPassword,adminPhone,adminEmail]);
+      ('shipping_admin','PWA Browser Test Admin',$4,$5,$3,'approved'),
+      ('courier','PWA Browser Test Courier',$6,$7,$3,'approved')
+    `,[carrierPhone,carrierEmail,encodedPassword,adminPhone,adminEmail,courierPhone,courierEmail]);
+    await db.query(`
+      INSERT INTO shipping.dispatch_profiles(operator_id,available,max_active_shipments,service_zones)
+      SELECT id,true,3,ARRAY['الجيزة','القاهرة'] FROM shipping.operators WHERE phone_e164=$1
+    `,[courierPhone]);
   } finally { await db.end(); }
 }
 
@@ -121,6 +128,32 @@ async function main() {
     await page.locator('#shipments').getByText(trackingCode,{exact:true}).waitFor({state:'visible'});
     assert.ok((await page.locator('#shipments').textContent()).includes(trackingCode),'Created shipment was not rendered in the PWA list');
     console.log('PASS live API browser journey: carrier login, dashboard refresh, shipment creation');
+
+    const courierSelect=page.locator('#shipments [data-courier-for]').first();
+    await courierSelect.locator('option').nth(1).waitFor({state:'attached'});
+    await courierSelect.selectOption({index:1});
+    const assignmentResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/carrier/shipments/assign');
+    await page.locator('#shipments [data-assign]').first().click();
+    const assignmentResponse=await assignmentResponsePromise;
+    assert.equal(assignmentResponse.status(),200,'Carrier PWA did not assign the shipment');
+    await page.locator('#shipments').getByText('المندوب: PWA Browser Test Courier',{exact:false}).waitFor({state:'visible'});
+    console.log('PASS live API browser journey: carrier assigns shipment to eligible courier');
+
+    await page.locator('#logout').click();
+    await page.locator('#identity').fill(courierPhone);
+    await page.locator('#password').fill(password);
+    await page.locator('#loginForm button').click();
+    await page.locator('#workspace').waitFor({state:'visible'});
+    await page.locator('#shipments [data-status="picked_up"]').waitFor({state:'visible'});
+    for (const [state,label] of [['picked_up','تم استلام الشحنة'],['in_transit','الشحنة في الطريق'],['delivered','تم تسليم الشحنة']]) {
+      const statusResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/status'));
+      await page.locator('#shipments [data-status="'+state+'"]').click();
+      const statusResponse=await statusResponsePromise;
+      assert.equal(statusResponse.status(),200,'Courier PWA status transition failed: '+state);
+      if(state!=='delivered') await page.locator('#shipments [data-status="'+(state==='picked_up'?'in_transit':'delivered')+'"]').waitFor({state:'visible'});
+    }
+    assert.match(await page.locator('#shipments').textContent(),/تم التسليم/);
+    console.log('PASS live API browser journey: courier login and shipment lifecycle through delivered');
 
     await page.goto(webServer.origin+'/shipping-app/track.html?code='+encodeURIComponent(trackingCode),{waitUntil:'networkidle'});
     await page.locator('#trackingResult:not([hidden])').waitFor({state:'visible'});
