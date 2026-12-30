@@ -118,7 +118,7 @@ async function main() {
     const createBody=await createResponse.json();
     const trackingCode=createBody.shipment?.tracking_code;
     assert.match(trackingCode||'',/^MG[A-F0-9]{24}$/,'Main PWA API did not return a valid tracking code');
-    await page.locator('#notice').filter({hasText:'تم تحديث البيانات'}).waitFor({state:'visible'});
+    await page.locator('#shipments').getByText(trackingCode,{exact:true}).waitFor({state:'visible'});
     assert.ok((await page.locator('#shipments').textContent()).includes(trackingCode),'Created shipment was not rendered in the PWA list');
     console.log('PASS live API browser journey: carrier login, dashboard refresh, shipment creation');
 
