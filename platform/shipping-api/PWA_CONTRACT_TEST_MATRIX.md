@@ -3,7 +3,7 @@
 Date: 2026-12-30
 Baseline: `main` after PR #41 squash merge
 Branch: `work/shipping-pwa-contract-matrix-20261230`
-Validated PR head: `b8b724df04aa8efa447e5c9b0330e439c7a00402`
+Validated PR head: `c79c9c434ee3c2cf9b4c42911f1369448b48869b`
 
 ## Purpose
 
@@ -27,15 +27,15 @@ The PR extends this suite to exercise the admin-disputes PWA login contract: `id
 
 ## Latest CI validation on PR head
 
-Commit `b8b724df04aa8efa447e5c9b0330e439c7a00402` passed all three current PR workflows:
+Commit `c79c9c434ee3c2cf9b4c42911f1369448b48869b` passed all three current PR workflows:
 
 | Workflow | Run ID | Result | Verified scope |
 | --- | ---: | --- | --- |
-| Shipping API Container QA (Staging) | 52767124298 | PASS | API source checks, isolated API container build/start, missing-secret rejection |
-| Shipping isolated API verification | 52767124299 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests, browser smoke |
-| Elmagd Platform R90 preflight | 52767124429 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |
+| Shipping API Container QA (Staging) | 52770388906 | PASS | API source checks, isolated API container build/start, missing-secret rejection |
+| Shipping isolated API verification | 52770388882 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests, four live API-backed PWA browser journeys |
+| Elmagd Platform R90 preflight | 52770388910 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |
 
-The shipping isolated workflow also passed its real-browser smoke step for four local PWA pages: main app, customer quote, tracking, and admin disputes. It checked page loading, RTL, key forms, signup interaction and required-field validation. Its API routes were stubbed with deterministic test responses; therefore this is browser/UI smoke coverage, not a full browser-to-running-API end-to-end test.
+The shipping isolated workflow now passes four real-browser journeys through the actual PWA pages and the running Shipping API process backed by the disposable PostgreSQL database, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that created shipment; guest quote-request creation and access-token issuance; and shipping-admin login plus dispute-list retrieval. The test asserts the API-created tracking code is rendered by the main PWA and then successfully retrieved by the tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
 
 The database hostname in the isolated Shipping workflow was corrected from `localhost` to the PostgreSQL service hostname `postgres`; the migration and subsequent database checks now pass in CI.
 
@@ -77,9 +77,9 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 
 ## Remaining gates
 
-1. Run the four PWA surfaces through a real browser against the running isolated Shipping API, rather than stubbed API responses.
-2. Provide an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end.
-3. Only after those gates pass, evaluate API-base and Android URL changes. No URL change is included in this PR.
+1. Provide an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end against that deployed runtime.
+2. Extend live browser journeys to cover quote-offer publication/acceptance, partner application/document review, courier assignment and lifecycle updates.
+3. Only after the HTTPS Staging and expanded workflow gates pass, evaluate API-base and Android URL changes. No URL change is included in this PR.
 
 ## Explicit safety boundaries
 
@@ -96,8 +96,8 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 - [x] Shipping API container QA on current PR head.
 - [x] Shipping PostgreSQL migration and isolation checks on current PR head.
 - [x] Shipping API integration, authentication, lifecycle, notification outbox and webhook checks.
-- [x] Four-page PWA browser/UI smoke against local static pages with stubbed API responses.
-- [ ] Browser journeys against the running isolated Shipping API.
+- [x] Four-page PWA browser journeys against the running PostgreSQL-backed isolated Shipping API, without API stubs.
 - [ ] Isolated HTTPS Staging end-to-end validation.
+- [ ] Expanded browser coverage for quote acceptance, partner document review, courier assignment and shipment lifecycle.
 
 PR #43 remains open and unmerged. CI success is not a deployment signal.
