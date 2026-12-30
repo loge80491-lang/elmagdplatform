@@ -45,6 +45,18 @@
 </form>
 <p id="lookupMessage" class="message" role="status"></p>
 <div id="offers"></div>
+<div id="customerDisputePanel" class="hidden">
+<h3>شكوى أو نزاع على الشحنة</h3>
+<p class="muted">متاح بعد قبول عرض وإنشاء الشحنة. يمكنك فتح نزاع نشط واحد لكل شحنة ومتابعة حالته هنا.</p>
+<form id="customerDisputeForm" class="grid">
+<label>نوع النزاع<select id="customerDisputeCategory"><option value="delay">تأخير</option><option value="damage">تلف</option><option value="missing_item">عنصر مفقود</option><option value="payment">مشكلة دفع</option><option value="conduct">سلوك</option><option value="other">أخرى</option></select></label>
+<label>عنوان النزاع<input id="customerDisputeSubject" required minlength="5" maxlength="160"></label>
+<label class="wide">التفاصيل<textarea id="customerDisputeDescription" required minlength="10" maxlength="4000"></textarea></label>
+<div class="wide"><button id="customerDisputeSubmit">إرسال الشكوى</button></div>
+</form>
+<p id="customerDisputeMessage" class="message" role="status"></p>
+<div id="customerDisputeHistory"></div>
+</div>
 </section>
 <footer class="muted">المجد للشحن · لا يتم قبول عرض أو إنشاء شحنة إلا بعد اختيارك الصريح لأحد العروض.</footer>
 </main><script src="/shipping-app/quote.js" defer></script></body></html>
