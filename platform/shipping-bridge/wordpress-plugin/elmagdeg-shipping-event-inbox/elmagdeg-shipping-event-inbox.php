@@ -170,13 +170,16 @@ final class Elmagdeg_Shipping_Event_Inbox {
         ], ['%s', '%s', '%s', '%s', '%s', '%s', '%s']);
 
         if ($inserted === false) {
-            // A concurrent duplicate may have won the unique-key race.
+            // Re-read after a possible concurrent insert so a changed payload is a conflict, not a retryable DB error.
             $existing = $wpdb->get_row($wpdb->prepare(
                 "SELECT payload_hash FROM {$table} WHERE event_id = %s LIMIT 1",
                 $event['event_id']
             ), ARRAY_A);
-            if (is_array($existing) && hash_equals((string) $existing['payload_hash'], $hash)) {
-                return new WP_REST_Response(['ok' => true, 'duplicate' => true], 200);
+            if (is_array($existing)) {
+                if (hash_equals((string) $existing['payload_hash'], $hash)) {
+                    return new WP_REST_Response(['ok' => true, 'duplicate' => true], 200);
+                }
+                return self::error('shipping_event_id_conflict', 409);
             }
             return self::error('shipping_event_persist_failed', 503);
         }
