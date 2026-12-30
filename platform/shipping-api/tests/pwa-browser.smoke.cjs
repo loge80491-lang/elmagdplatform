@@ -278,7 +278,7 @@ async function main() {
     assert.ok(apiRequests.some(item=>item==='GET /v1/admin/disputes'));
     assert.equal(pageErrors.length,0,'Browser runtime errors: '+pageErrors.join(' | '));
     console.log('PASS live API browser journey: shipping-admin login and dispute-list read');
-    console.log('PASS live API browser smoke: four PWA pages completed seven browser-to-API journeys against PostgreSQL without API stubs.');
+    console.log('PASS live API browser smoke: four PWA pages completed eleven browser-to-API journeys, including partner document review and courier dispatch lifecycle against PostgreSQL without API stubs.');
   } finally {
     if(browser)await browser.close();
     if(webServer)await new Promise(resolve=>webServer.server.close(resolve));
