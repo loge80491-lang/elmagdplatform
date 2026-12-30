@@ -83,7 +83,7 @@ async function deliverOne(client, event) {
           storeOrderId:order.store_order_id,
           storeOrderNumber:order.store_order_number,
           trackingCode:order.tracking_code,
-          currentShipmentState:order.state
+          currentShipmentState:event.payload.state || event.event_type.slice('shipping.shipment.'.length)
         }
       });
       return;
