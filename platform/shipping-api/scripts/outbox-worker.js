@@ -28,7 +28,44 @@ async function recipientsFor(client, event) {
   return [];
 }
 
+
+function storeWebhookConfig() {
+  const rawUrl=process.env.STORE_ORDER_WEBHOOK_URL;
+  const keyId=String(process.env.STORE_ORDER_WEBHOOK_KEY_ID||'');
+  const secret=String(process.env.STORE_ORDER_WEBHOOK_SECRET||'');
+  const allowedHosts=String(process.env.STORE_ORDER_WEBHOOK_ALLOWED_HOSTS||'')
+    .split(',').map(value=>value.trim().toLowerCase()).filter(Boolean);
+  if (!rawUrl || !keyId || secret.length<32 || !/^[A-Za-z0-9._-]{1,64}$/.test(keyId)) {
+    throw new Error('store_order_webhook_not_configured');
+  }
+  const target=new URL(rawUrl);
+  if (target.protocol!=='https:' || target.username || target.password || target.hash ||
+      !allowedHosts.includes(target.hostname.toLowerCase())) {
+    throw new Error('store_order_webhook_target_not_allowlisted_https');
+  }
+  return {target,keyId,secret};
+}
+async function deliverStoreEvent(event) {
+  const {target,keyId,secret}=storeWebhookConfig();
+  const timestamp=String(Math.floor(Date.now()/1000));
+  const envelope={event_id:event.event_id,issuer:'elmagdeg-shipping',event_type:event.event_type,
+    issued_at:new Date().toISOString(),schema_version:1,data:event.payload||{}};
+  const raw=Buffer.from(JSON.stringify(envelope),'utf8');
+  const signature=require('node:crypto').createHmac('sha256',secret)
+    .update(timestamp+'.').update(raw).digest('hex');
+  const response=await fetch(target,{method:'POST',redirect:'error',headers:{
+    'content-type':'application/json','x-elmagd-key-id':keyId,
+    'x-elmagd-timestamp':timestamp,'x-elmagd-signature':'sha256='+signature
+  },body:raw,signal:AbortSignal.timeout(10000)});
+  if (!response.ok) throw new Error('store_order_webhook_http_'+response.status);
+}
+
 async function deliverOne(client, event) {
+  if (event.event_type === 'shipping.store_order.shipment_created' ||
+      event.event_type.startsWith('shipping.store_order.status.')) {
+    await deliverStoreEvent(event);
+    return;
+  }
   const recipients = await recipientsFor(client, event);
   for (const operatorId of recipients) {
     await client.query(
@@ -105,4 +142,4 @@ if (require.main === module) {
     .finally(() => pool.end());
 }
 
-module.exports = { processBatch, recipientsFor };
+module.exports = { processBatch, recipientsFor, storeWebhookConfig, deliverStoreEvent };
