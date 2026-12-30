@@ -187,10 +187,11 @@ const server = http.createServer(async (req, res) => {
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['store-order:'+event.issuer+':'+storeOrderId]);
         const payloadHash=crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex');
-        const inserted=await client.query(`INSERT INTO shipping.integration_inbox(event_id,issuer,event_type,issued_at,payload) VALUES($1,$2,$3,$4,$5::jsonb) ON CONFLICT(event_id) DO NOTHING RETURNING event_id`,[event.event_id,event.issuer,event.event_type,new Date(issuedAt),raw.toString('utf8')]);
+        const eventBodyHash=crypto.createHash('sha256').update(raw).digest('hex');
+        const inserted=await client.query(`INSERT INTO shipping.integration_inbox(event_id,issuer,event_type,issued_at,payload,payload_hash) VALUES($1,$2,$3,$4,$5::jsonb,$6) ON CONFLICT(event_id) DO NOTHING RETURNING event_id`,[event.event_id,event.issuer,event.event_type,new Date(issuedAt),raw.toString('utf8'),eventBodyHash]);
         if (!inserted.rowCount) {
-          const previous=(await client.query('SELECT issuer,event_type,payload FROM shipping.integration_inbox WHERE event_id=$1 FOR UPDATE',[event.event_id])).rows[0];
-          if (!previous || previous.issuer!==event.issuer || previous.event_type!==event.event_type || JSON.stringify(previous.payload)!==JSON.stringify(event)) { await client.query('ROLLBACK'); return json(res,409,{error:'store_event_id_conflict'}); }
+          const previous=(await client.query('SELECT issuer,event_type,payload_hash FROM shipping.integration_inbox WHERE event_id=$1 FOR UPDATE',[event.event_id])).rows[0];
+          if (!previous || previous.issuer!==event.issuer || previous.event_type!==event.event_type || previous.payload_hash!==eventBodyHash) { await client.query('ROLLBACK'); return json(res,409,{error:'store_event_id_conflict'}); }
         }
         const existing=(await client.query('SELECT store_order_number,shipment_id,sync_status,payload_hash FROM shipping.store_order_links WHERE issuer=$1 AND store_order_id=$2 FOR UPDATE',[event.issuer,storeOrderId])).rows[0];
         if (existing) {
