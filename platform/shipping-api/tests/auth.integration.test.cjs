@@ -460,12 +460,206 @@ async function main() {
     const adminDb2=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
     const adminToken=crypto.randomBytes(32).toString('base64url');
     const adminTokenHash=crypto.createHmac('sha256','ci-shipping-session-pepper-32-characters-minimum').update(adminToken).digest('hex');
+    const adminPassword='CI-Shipping-Admin-Password-2026!';
+    const adminSalt=crypto.randomBytes(16);
+    const adminPasswordHash='scrypt
+      await adminDb2.query(
+        "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
+        [adminId,adminTokenHash]
+      );
+      for (const [documentType,expiresOn] of [
+        ['national_id',null],['driving_license','2099-01-01'],['vehicle_registration','2099-01-01']
+      ]) {
+        await adminDb2.query(
+          "INSERT INTO shipping.partner_documents(operator_id,document_type,storage_key,mime_type,byte_size,expires_on,review_status) VALUES($1,$2,$3,'image/png',9,$4,'accepted')",
+          [courierRegistration.body.operator.id,documentType,crypto.randomUUID()+'.private',expiresOn]
+        );
+      }
+    } finally { await adminDb2.end(); }
+    const adminPwaLogin=await request('/v1/auth/login','POST',{
+      identity:'+201099999999',password:adminPassword,device_label:'Shipping disputes admin PWA'
+    });
+    assert.equal(adminPwaLogin.status,200);
+    assert.equal(adminPwaLogin.body.actor.kind,'shipping_admin');
+    assert.equal(adminPwaLogin.body.actor.state,'approved');
+    assert.equal(adminPwaLogin.body.actor.display_name,'CI Shipping Admin');
+    assert.equal(adminPwaLogin.body.token,adminPwaLogin.body.session.token);
+    const adminPwaSession=await request('/v1/admin/disputes?status=open','GET',undefined,adminPwaLogin.body.token);
+    assert.equal(adminPwaSession.status,200);
+    const adminOpenDisputes=await request('/v1/admin/disputes?status=open','GET',undefined,adminPwaLogin.body.token);
+    assert.equal(adminOpenDisputes.status,200);
+    assert.ok(adminOpenDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
+    const adminReviewDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'in_review',note:'Reviewing the delivery evidence.'
+    },adminPwaLogin.body.token);
+    assert.equal(adminReviewDispute.status,200);
+    assert.equal(adminReviewDispute.body.dispute.status,'in_review');
+    const adminInReviewDisputes=await request('/v1/admin/disputes?status=in_review','GET',undefined,adminPwaLogin.body.token);
+    assert.ok(adminInReviewDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
+    const adminResolveDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'resolved',note:'Resolved after reviewing the evidence.'
+    },adminToken);
+    assert.equal(adminResolveDispute.status,200);
+    assert.equal(adminResolveDispute.body.dispute.status,'resolved');
+    const closedDisputeReview=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'rejected',note:'Attempt to change a closed dispute.'
+    },adminToken);
+    assert.equal(closedDisputeReview.status,409);
+    const invalidDisputeReview=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'resolved',note:'no'
+    },adminToken);
+    assert.equal(invalidDisputeReview.status,400);
+
+    const applicationDocuments=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/documents`,'GET',undefined,adminToken);
+    assert.equal(applicationDocuments.status,200);
+    assert.equal(applicationDocuments.body.documents.length,3);
+    const privateDocumentDownload=await fetch(base+`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${uploadedPartnerDocuments[0].id}/file`,{
+      headers:{authorization:`Bearer ${adminPwaLogin.body.token}`}
+    });
+    assert.equal(privateDocumentDownload.status,200);
+    assert.equal(privateDocumentDownload.headers.get('cache-control'),'no-store');
+    const privateDocumentBytes=Buffer.from(await privateDocumentDownload.arrayBuffer());
+    assert.deepEqual(privateDocumentBytes,Buffer.from([137,80,78,71,13,10,26,10,0]));
+    for (const document of uploadedPartnerDocuments) {
+      const reviewed=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${document.id}/review`,'POST',{
+        decision:'accepted',note:'Document verified by CI fixture.'
+      },adminToken);
+      assert.equal(reviewed.status,200);
+      assert.equal(reviewed.body.review_status,'accepted');
+    }
+    const approvedPwaApplicant=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/review`,'POST',{
+      decision:'approve',note:'Required verified documents are present.'
+    },adminToken);
+    assert.equal(approvedPwaApplicant.status,200);
+    assert.equal(approvedPwaApplicant.body.status,'approved');
+
+    const pendingPartners=await request('/v1/admin/partners?status=pending','GET',undefined,adminToken);
+    assert.equal(pendingPartners.status,200);
+    assert.ok(pendingPartners.body.partners.some(item=>item.id===courierRegistration.body.operator.id));
+    const approvedPartner=await request(`/v1/admin/partners/${courierRegistration.body.operator.id}/review`,'POST',{
+      decision:'approve',note:'CI verification passed'
+    },adminToken);
+    assert.equal(approvedPartner.status,200);
+    assert.equal(approvedPartner.body.status,'approved');
+    const suspendedPartner=await request(`/v1/admin/partners/${courierRegistration.body.operator.id}/review`,'POST',{
+      decision:'suspend',note:'CI suspension path'
+    },adminToken);
+    assert.equal(suspendedPartner.status,200);
+    assert.equal(suspendedPartner.body.status,'suspended');
+
+    const logout=await request('/v1/auth/logout','POST',{},login.body.session.token);
+    assert.equal(logout.status,200);
+    const afterLogout=await request('/v1/auth/me','GET',undefined,login.body.session.token);
+    assert.equal(afterLogout.status,401);
+
+    const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
+    assert.equal(badPassword.status,401);
+    console.log('Shipping API integration passed: registration, duplicate protection, PWA admin login/role contract, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, customer dispute creation, private status lookup and duplicate protection, admin partner approval/suspension audit, logout revocation.');
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise(resolve=>child.once('exit',resolve));
+    fs.rmSync(privateDocumentsDir,{recursive:true,force:true});
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
++adminSalt.toString('hex')+'
+      await adminDb2.query(
+        "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
+        [adminId,adminTokenHash]
+      );
+      for (const [documentType,expiresOn] of [
+        ['national_id',null],['driving_license','2099-01-01'],['vehicle_registration','2099-01-01']
+      ]) {
+        await adminDb2.query(
+          "INSERT INTO shipping.partner_documents(operator_id,document_type,storage_key,mime_type,byte_size,expires_on,review_status) VALUES($1,$2,$3,'image/png',9,$4,'accepted')",
+          [courierRegistration.body.operator.id,documentType,crypto.randomUUID()+'.private',expiresOn]
+        );
+      }
+    } finally { await adminDb2.end(); }
+    const adminOpenDisputes=await request('/v1/admin/disputes?status=open','GET',undefined,adminToken);
+    assert.equal(adminOpenDisputes.status,200);
+    assert.ok(adminOpenDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
+    const adminReviewDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'in_review',note:'Reviewing the delivery evidence.'
+    },adminToken);
+    assert.equal(adminReviewDispute.status,200);
+    assert.equal(adminReviewDispute.body.dispute.status,'in_review');
+    const adminInReviewDisputes=await request('/v1/admin/disputes?status=in_review','GET',undefined,adminToken);
+    assert.ok(adminInReviewDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
+    const adminResolveDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'resolved',note:'Resolved after reviewing the evidence.'
+    },adminToken);
+    assert.equal(adminResolveDispute.status,200);
+    assert.equal(adminResolveDispute.body.dispute.status,'resolved');
+    const closedDisputeReview=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'rejected',note:'Attempt to change a closed dispute.'
+    },adminToken);
+    assert.equal(closedDisputeReview.status,409);
+    const invalidDisputeReview=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
+      status:'resolved',note:'no'
+    },adminToken);
+    assert.equal(invalidDisputeReview.status,400);
+
+    const applicationDocuments=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/documents`,'GET',undefined,adminToken);
+    assert.equal(applicationDocuments.status,200);
+    assert.equal(applicationDocuments.body.documents.length,3);
+    const privateDocumentDownload=await fetch(base+`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${uploadedPartnerDocuments[0].id}/file`,{
+      headers:{authorization:`Bearer ${adminToken}`}
+    });
+    assert.equal(privateDocumentDownload.status,200);
+    assert.equal(privateDocumentDownload.headers.get('cache-control'),'no-store');
+    const privateDocumentBytes=Buffer.from(await privateDocumentDownload.arrayBuffer());
+    assert.deepEqual(privateDocumentBytes,Buffer.from([137,80,78,71,13,10,26,10,0]));
+    for (const document of uploadedPartnerDocuments) {
+      const reviewed=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${document.id}/review`,'POST',{
+        decision:'accepted',note:'Document verified by CI fixture.'
+      },adminToken);
+      assert.equal(reviewed.status,200);
+      assert.equal(reviewed.body.review_status,'accepted');
+    }
+    const approvedPwaApplicant=await request(`/v1/admin/partners/${pwaApplication.body.application.id}/review`,'POST',{
+      decision:'approve',note:'Required verified documents are present.'
+    },adminToken);
+    assert.equal(approvedPwaApplicant.status,200);
+    assert.equal(approvedPwaApplicant.body.status,'approved');
+
+    const pendingPartners=await request('/v1/admin/partners?status=pending','GET',undefined,adminToken);
+    assert.equal(pendingPartners.status,200);
+    assert.ok(pendingPartners.body.partners.some(item=>item.id===courierRegistration.body.operator.id));
+    const approvedPartner=await request(`/v1/admin/partners/${courierRegistration.body.operator.id}/review`,'POST',{
+      decision:'approve',note:'CI verification passed'
+    },adminToken);
+    assert.equal(approvedPartner.status,200);
+    assert.equal(approvedPartner.body.status,'approved');
+    const suspendedPartner=await request(`/v1/admin/partners/${courierRegistration.body.operator.id}/review`,'POST',{
+      decision:'suspend',note:'CI suspension path'
+    },adminToken);
+    assert.equal(suspendedPartner.status,200);
+    assert.equal(suspendedPartner.body.status,'suspended');
+
+    const logout=await request('/v1/auth/logout','POST',{},login.body.session.token);
+    assert.equal(logout.status,200);
+    const afterLogout=await request('/v1/auth/me','GET',undefined,login.body.session.token);
+    assert.equal(afterLogout.status,401);
+
+    const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
+    assert.equal(badPassword.status,401);
+    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, customer dispute creation, private status lookup and duplicate protection, admin partner approval/suspension audit, logout revocation.');
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise(resolve=>child.once('exit',resolve));
+    fs.rmSync(privateDocumentsDir,{recursive:true,force:true});
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
++crypto.scryptSync(adminPassword,adminSalt,64).toString('hex');
     let adminId;
     try {
       await adminDb2.connect();
       await adminDb2.query("UPDATE shipping.operators SET status='pending' WHERE phone_e164=$1",[courierPhone]);
       adminId=(await adminDb2.query(
-        "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES('shipping_admin','CI Shipping Admin','+201099999999','ci-admin@example.test','test-hash','approved') RETURNING id"
+        "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES('shipping_admin','CI Shipping Admin','+201099999999','ci-admin@example.test',$1,'approved') RETURNING id",
+        [adminPasswordHash]
       )).rows[0].id;
       await adminDb2.query(
         "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
