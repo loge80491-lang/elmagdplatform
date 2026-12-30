@@ -73,6 +73,22 @@ $base = [
 ];
 
 try {
+    $exactRaw = json_encode($base, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $exactTimestamp = (string)time();
+    $exactSignature = hash_hmac('sha256', $exactTimestamp . '.' . $exactRaw, ELMAGDEG_SHIPPING_WEBHOOK_KEYS['ci-key']);
+    $tamperedBody = Elmagdeg_Shipping_Event_Inbox::receive(new WP_REST_Request($exactRaw . " ", [
+        'x-elmagd-key-id' => 'ci-key',
+        'x-elmagd-timestamp' => $exactTimestamp,
+        'x-elmagd-signature' => 'sha256=' . $exactSignature,
+    ]));
+    assert_true($tamperedBody instanceof WP_Error && $tamperedBody->data['status'] === 401, 'signature must cover exact raw request bytes');
+
+    $numericOrder = $base;
+    $numericOrder['event_id'] = 'f5a4c6d8-1234-4234-9234-123456789ac1';
+    $numericOrder['data']['storeOrderId'] = 12345;
+    $numericOrderResult = send_event($numericOrder);
+    assert_true($numericOrderResult instanceof WP_Error && $numericOrderResult->data['status'] === 400, 'store order ID must be a string');
+
     $badSignatureRaw = json_encode($base, JSON_UNESCAPED_SLASHES);
     $badTimestamp = (string)time();
     $bad = Elmagdeg_Shipping_Event_Inbox::receive(new WP_REST_Request($badSignatureRaw, [
@@ -148,7 +164,7 @@ try {
     $shipmentResult = send_event($shipmentStatus);
     assert_true($shipmentResult instanceof WP_REST_Response && $shipmentResult->status === 202, 'linked shipment status event must be accepted');
 
-    echo "WordPress shipping inbox tests passed: signature, key ID, freshness, size limit, event allowlist, order reference, inbox insert, retry idempotency, payload conflict, database failure, and lifecycle statuses.\\n";
+    echo "WordPress shipping inbox tests passed: exact raw-body signature, key ID, freshness, size limit, event allowlist, strict order reference, inbox insert, retry idempotency, payload conflict, database failure, and lifecycle statuses.\\n";
 } catch (Throwable $error) {
     fwrite(STDERR, $error->getMessage() . "\\n");
     exit(1);
