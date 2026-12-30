@@ -28,6 +28,18 @@ jobs:
         run: php -l platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php
       - name: Inbox behavior tests
         run: php platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/test-inbox.php
+      - name: Build installable plugin ZIP
+        run: |
+          mkdir -p dist
+          cd platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox
+          zip -j "$GITHUB_WORKSPACE/dist/elmagdeg-shipping-event-inbox-0.1.0.zip" elmagdeg-shipping-event-inbox.php README.md
+          unzip -t "$GITHUB_WORKSPACE/dist/elmagdeg-shipping-event-inbox-0.1.0.zip"
+      - name: Upload installable plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: elmagdeg-shipping-event-inbox-0.1.0
+          path: dist/elmagdeg-shipping-event-inbox-0.1.0.zip
+          retention-days: 14
       - name: Security and scope guards
         shell: bash
         run: |
