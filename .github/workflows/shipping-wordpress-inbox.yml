@@ -26,7 +26,7 @@ jobs:
           coverage: none
       - name: PHP syntax
         run: php -l platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php
-      - name: Security and scope guards
+      - name: Inbox behavior tests\n        run: php platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/test-inbox.php\n      - name: Security and scope guards
         shell: bash
         run: |
           FILE='platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php'
