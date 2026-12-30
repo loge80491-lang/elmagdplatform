@@ -166,7 +166,7 @@ async function main() {
     await page.goto(webServer.origin+'/shipping-app/track.html?code='+encodeURIComponent(trackingCode),{waitUntil:'networkidle'});
     await page.locator('#trackingResult:not([hidden])').waitFor({state:'visible'});
     assert.equal(await page.locator('#trackingNumber').textContent(),trackingCode);
-    assert.match(await page.locator('#trackingState').textContent(),/إنشاء الشحنة/);
+    assert.match(await page.locator('#trackingState').textContent(),/تم التسليم/,'Public tracking should show the final delivered state after the courier lifecycle');
     console.log('PASS live API browser journey: public tracking of the created shipment');
 
     await page.goto(webServer.origin+'/shipping-app/quote.html',{waitUntil:'networkidle'});
