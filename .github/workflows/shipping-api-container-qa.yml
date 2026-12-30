@@ -1,0 +1,41 @@
+name: Shipping API Container QA (Staging)
+
+on:
+  pull_request:
+    paths:
+      - "platform/shipping-api/**"
+      - ".github/workflows/shipping-api-container-qa.yml"
+  push:
+    branches:
+      - work/shipping-rides-parity-20261230
+    paths:
+      - "platform/shipping-api/**"
+      - ".github/workflows/shipping-api-container-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check API source
+        working-directory: platform/shipping-api
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: Build isolated API container
+        run: docker build --pull -t elmagdeg-shipping-api:staging ./platform/shipping-api
+      - name: Verify container starts with missing secrets rejected
+        run: |
+          if docker run --rm elmagdeg-shipping-api:staging 2>&1 | grep -q "Missing required environment variable"; then
+            echo "Container correctly refuses to start without runtime secrets."
+          else
+            echo "Expected fail-closed startup was not observed."
+            exit 1
+          fi
