@@ -1,69 +1,170 @@
 'use strict';
 
-const http = require('node:http');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
-const { chromium } = require('playwright');
-const root = path.resolve(__dirname, '../../backend/public');
+const {spawn} = require('node:child_process');
+const {Client} = require('pg');
+const {chromium} = require('playwright');
+
+const apiPort = Number(process.env.SHIPPING_PWA_API_TEST_PORT || 18766);
+const apiOrigin = `http://127.0.0.1:${apiPort}`;
+const publicRoot = path.resolve(__dirname, '../../backend/public');
+const privateDocumentsDir = path.join(os.tmpdir(), `shipping-pwa-browser-docs-${process.pid}`);
+const password = 'Shipping-PWA-Browser-Password-2026!';
+const suffix = String(process.pid).padStart(9, '0').slice(-9);
+const carrierPhone = `+2010${suffix}`;
+const adminPhone = `+2011${suffix}`;
+const carrierEmail = `pwa-carrier-${process.pid}@example.test`;
+const adminEmail = `pwa-admin-${process.pid}@example.test`;
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 
-function startServer() {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
-      const relative = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
-      const file = path.resolve(root, relative);
-      if (!file.startsWith(root + path.sep) && file !== root) { res.writeHead(403).end(); return; }
-      fs.readFile(file, (error, data) => {
-        if (error) { res.writeHead(404).end('Not found'); return; }
-        res.writeHead(200, {'content-type': mime[path.extname(file)] || 'application/octet-stream','cache-control':'no-store'});
-        res.end(data);
+const api = spawn(process.execPath, [path.resolve(__dirname, '../src/server.js')], {
+  env: {...process.env, PORT:String(apiPort), SESSION_TOKEN_PEPPER:'ci-shipping-session-pepper-32-characters-minimum', PGSSLMODE:'disable', PRIVATE_DOCUMENTS_DIR:privateDocumentsDir},
+  stdio:['ignore','pipe','pipe']
+});
+let apiOutput='';
+api.stdout.on('data',chunk=>{apiOutput+=chunk.toString()});
+api.stderr.on('data',chunk=>{apiOutput+=chunk.toString()});
+
+async function waitForApi() {
+  for(let attempt=0;attempt<60;attempt++) {
+    if(api.exitCode!==null) throw new Error(`Shipping API exited early: ${apiOutput}`);
+    try { const response=await fetch(apiOrigin+'/healthz'); if(response.status===200)return; } catch (_) {}
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  throw new Error(`Shipping API did not become ready: ${apiOutput}`);
+}
+
+async function seedBrowserActors() {
+  const db=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
+  await db.connect();
+  try {
+    const salt=crypto.randomBytes(16);
+    const derived=crypto.scryptSync(password,salt,64);
+    const encodedPassword=`scrypt$${salt.toString('hex')}$${derived.toString('hex')}`;
+    await db.query(`
+      INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status)
+      VALUES
+      ('carrier','PWA Browser Test Carrier',$1,$2,$3,'approved'),
+      ('shipping_admin','PWA Browser Test Admin',$4,$5,$3,'approved')
+    `,[carrierPhone,carrierEmail,encodedPassword,adminPhone,adminEmail]);
+  } finally { await db.end(); }
+}
+
+function startWebServer() {
+  return new Promise((resolve,reject)=>{
+    const server=http.createServer((req,res)=>{
+      const pathname=new URL(req.url,'http://shipping-pwa.local').pathname;
+      if(pathname.startsWith('/v1/')||pathname==='/healthz') {
+        const headers={...req.headers}; delete headers.host;
+        const upstream=http.request({hostname:'127.0.0.1',port:apiPort,path:req.url,method:req.method,headers},response=>{
+          res.writeHead(response.statusCode||502,response.headers); response.pipe(res);
+        });
+        upstream.on('error',error=>{
+          if(!res.headersSent)res.writeHead(502,{'content-type':'application/json'});
+          res.end(JSON.stringify({error:'api_proxy_failed',message:error.message}));
+        });
+        req.pipe(upstream); return;
+      }
+      const relative=pathname.replace(/^\\/+/, '')+(pathname.endsWith('/')?'index.html':'');
+      const file=path.resolve(publicRoot,relative||'index.html');
+      if(!file.startsWith(publicRoot+path.sep)){res.writeHead(403).end('Forbidden');return;}
+      fs.readFile(file,(error,bytes)=>{
+        if(error){res.writeHead(404).end('Not found');return;}
+        res.writeHead(200,{'content-type':mime[path.extname(file)]||'application/octet-stream','cache-control':'no-store'});
+        res.end(bytes);
       });
     });
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve({server, origin:`http://127.0.0.1:${server.address().port}`}));
+    server.once('error',reject);
+    server.listen(0,'127.0.0.1',()=>resolve({server,origin:`http://127.0.0.1:${server.address().port}`}));
   });
 }
 
-(async () => {
-  const {server, origin} = await startServer();
-  const browser = await chromium.launch({headless:true});
-  const failures = [];
+async function main() {
+  let webServer,browser;
   try {
-    const page = await browser.newPage();
-    page.on('pageerror', error => failures.push(error.message));
-    await page.route('**/v1/**', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],shipments:[],notifications:[],sessions:[],disputes:[],offers:[]})}));
-    const cases = [
-      {path:'/shipping-app/', title:'تطبيق المجد للشحن', selector:'#loginForm'},
-      {path:'/shipping-app/quote.html', title:'طلب شحن وتسعير', selector:'#requestForm'},
-      {path:'/shipping-app/track.html', title:'تتبع الشحنة', selector:'#trackingForm'},
-      {path:'/shipping-app/admin-disputes.html', title:'إدارة نزاعات الشحن', selector:'#adminLoginForm'}
-    ];
-    for (const item of cases) {
-      const response = await page.goto(origin + item.path, {waitUntil:'networkidle'});
-      if (!response || !response.ok()) throw new Error(`HTTP load failed: ${item.path}`);
-      await page.locator(item.selector).waitFor({state:'visible'});
-      const rtl = await page.locator('html').getAttribute('dir');
-      if (rtl !== 'rtl') throw new Error(`RTL direction missing: ${item.path}`);
-      console.log(`PASS browser smoke: ${item.path}`);
-    }
-    await page.goto(origin + '/shipping-app/');
-    await page.getByRole('button', {name:'طلب حساب'}).click();
-    await page.locator('#signupForm').waitFor({state:'visible'});
-    await page.locator('#signupForm').getByLabel('الاسم أو اسم الشركة').fill('اختبار المتصفح');
-    await page.locator('#signupForm').getByLabel('كلمة المرور (12 حرفًا على الأقل)').fill('Browser-Test-Password-2026');
-    const signupValid = await page.locator('#signupForm').evaluate(form => form.checkValidity());
-    if (!signupValid) throw new Error('Signup form validity check failed');
-    await page.goto(origin + '/shipping-app/quote.html');
-    const quoteValid = await page.locator('#requestForm').evaluate(form => form.checkValidity());
-    if (quoteValid) throw new Error('Empty quote form should be invalid');
-    await page.goto(origin + '/shipping-app/track.html');
-    const trackValid = await page.locator('#trackingForm').evaluate(form => form.checkValidity());
-    if (trackValid) throw new Error('Empty tracking form should be invalid');
-    if (failures.length) throw new Error('Browser runtime errors: ' + failures.join(' | '));
-    console.log('PASS browser smoke: navigation, page scripts, RTL, signup interaction and required-form validation (4 PWA pages).');
+    fs.mkdirSync(privateDocumentsDir,{recursive:true,mode:0o700});
+    await waitForApi();
+    await seedBrowserActors();
+    webServer=await startWebServer();
+    browser=await chromium.launch({headless:true});
+    const page=await browser.newPage();
+    const pageErrors=[],apiRequests=[];
+    page.on('pageerror',error=>pageErrors.push(error.message));
+    page.on('request',request=>{
+      const url=new URL(request.url());
+      if(url.pathname.startsWith('/v1/'))apiRequests.push(request.method()+' '+url.pathname);
+    });
+
+    await page.goto(webServer.origin+'/shipping-app/',{waitUntil:'networkidle'});
+    await page.locator('#identity').fill(carrierPhone);
+    await page.locator('#password').fill(password);
+    await page.locator('#loginForm button[type="submit"]').click();
+    await page.locator('#workspace').waitFor({state:'visible'});
+    await page.getByRole('button',{name:'إنشاء شحنة'}).click();
+    await page.locator('#shipmentForm [name="sender_name"]').fill('مرسل اختبار');
+    await page.locator('#shipmentForm [name="recipient_name"]').fill('مستلم اختبار');
+    await page.locator('#shipmentForm [name="pickup"]').fill('الجيزة');
+    await page.locator('#shipmentForm [name="destination"]').fill('القاهرة');
+    await page.locator('#shipmentForm [name="package_description"]').fill('طرد اختبار متصفح حقيقي');
+    await page.locator('#shipmentForm button[type="submit"]').click();
+    await page.locator('#notice').filter({hasText:'تم إنشاء الشحنة'}).waitFor({state:'visible'});
+    const shipmentNotice=await page.locator('#notice').textContent();
+    const trackingCode=shipmentNotice.match(/MG[A-F0-9]{24}/)?.[0];
+    assert.ok(trackingCode,'Main PWA did not show the API-created tracking code');
+    console.log('PASS live API browser journey: carrier login, dashboard refresh, shipment creation');
+
+    await page.goto(webServer.origin+'/shipping-app/track.html?code='+encodeURIComponent(trackingCode),{waitUntil:'networkidle'});
+    await page.locator('#trackingResult:not([hidden])').waitFor({state:'visible'});
+    assert.equal(await page.locator('#trackingNumber').textContent(),trackingCode);
+    assert.match(await page.locator('#trackingState').textContent(),/إنشاء الشحنة/);
+    console.log('PASS live API browser journey: public tracking of the created shipment');
+
+    await page.goto(webServer.origin+'/shipping-app/quote.html',{waitUntil:'networkidle'});
+    await page.locator('#requestForm [name="senderName"]').fill('مرسل عرض سعر');
+    await page.locator('#requestForm [name="senderPhone"]').fill('+201000000001');
+    await page.locator('#requestForm [name="recipientName"]').fill('مستلم عرض سعر');
+    await page.locator('#requestForm [name="recipientPhone"]').fill('+201000000002');
+    await page.locator('#requestForm [name="pickup"]').fill('الجيزة');
+    await page.locator('#requestForm [name="destination"]').fill('القاهرة');
+    await page.locator('#requestForm [name="packageDescription"]').fill('طلب تسعير من اختبار المتصفح');
+    await page.locator('#requestForm button[type="submit"]').click();
+    await page.locator('#createdAccess:not(.hidden)').waitFor({state:'visible'});
+    const quoteId=await page.locator('#createdRequestId').inputValue();
+    const quoteToken=await page.locator('#createdToken').inputValue();
+    assert.match(quoteId,/^[0-9a-f-]{36}$/i);
+    assert.match(quoteToken,/^[A-Za-z0-9_-]{40,60}$/);
+    assert.match(await page.locator('#requestMessage').textContent(),/تم إرسال طلب التسعير بنجاح/);
+    console.log('PASS live API browser journey: guest quote request and private access credentials');
+
+    await page.goto(webServer.origin+'/shipping-app/admin-disputes.html',{waitUntil:'networkidle'});
+    await page.locator('#adminIdentityInput').fill(adminPhone);
+    await page.locator('#adminPassword').fill(password);
+    await page.locator('#adminLoginForm button[type="submit"]').click();
+    await page.locator('#adminWorkspace').waitFor({state:'visible'});
+    await page.locator('#adminNotice').filter({hasText:'تم تحديث القائمة'}).waitFor({state:'visible'});
+    assert.ok(apiRequests.some(item=>item==='POST /v1/auth/login'));
+    assert.ok(apiRequests.some(item=>item==='GET /v1/tracking/'+trackingCode));
+    assert.ok(apiRequests.some(item=>item==='POST /v1/customer/quote-requests'));
+    assert.ok(apiRequests.some(item=>item==='GET /v1/admin/disputes'));
+    assert.equal(pageErrors.length,0,'Browser runtime errors: '+pageErrors.join(' | '));
+    console.log('PASS live API browser journey: shipping-admin login and dispute-list read');
+    console.log('PASS live API browser smoke: four PWA pages used the PostgreSQL-backed API without API stubs.');
   } finally {
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
+    if(browser)await browser.close();
+    if(webServer)await new Promise(resolve=>webServer.server.close(resolve));
+    if(api.exitCode===null) {
+      api.kill('SIGTERM');
+      await new Promise(resolve=>{
+        const timeout=setTimeout(resolve,5000);
+        api.once('exit',()=>{clearTimeout(timeout);resolve()});
+      });
+    }
+    fs.rmSync(privateDocumentsDir,{recursive:true,force:true});
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+}
+main().catch(error=>{process.stderr.write((error.stack||String(error))+'\\n');process.exitCode=1});
