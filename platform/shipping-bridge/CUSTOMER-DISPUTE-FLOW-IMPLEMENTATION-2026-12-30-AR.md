@@ -29,10 +29,10 @@
 - Customer dispute UI: `eb1e1daed085435432effca2247e85331a512d34`, `50747a548dba21a83d8ba9868bb8eef262b36548`, `025ffd3eeec108ab5c86c2163a4e4302f7613849`
 - Migration gate update: `fa2575065cdb26a3af50c2228df9313fde299e91`
 
-## Validation status at report creation
-- GitHub run `52729251898`: authentication and partner integration test step completed successfully, including customer dispute coverage; all prior API verification steps passed, outbox step still running at that instant.
-- GitHub run `52729326201`: latest workflow also passed syntax checks, customer quote PWA syntax, migrations, schema isolation, privileges, and lifecycle checks; authentication/outbox steps still running at that instant.
-- Android build run `52729252019`: APK build step still running at that instant.
+## Validation results
+- GitHub run `52729251898`: completed `success`. All isolated API verification steps passed, including authentication/partner integration tests that now cover customer dispute creation, status lookup, unauthenticated rejection, and duplicate-active-dispute protection; durable outbox also passed.
+- GitHub run `52729326201`: completed `success`. This run additionally passed `node --check` for `quote.js`, as well as API syntax, migrations, schema isolation, database privileges, lifecycle, authentication/customer dispute tests, and outbox.
+- Android build run `52729252019`: APK build step was still running at the time of this report update; no artifact success is claimed yet.
 
 ## Not done
 - No deployment to website or live API.
