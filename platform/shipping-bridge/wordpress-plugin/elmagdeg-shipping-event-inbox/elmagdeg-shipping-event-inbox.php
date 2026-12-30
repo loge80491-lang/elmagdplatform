@@ -17,16 +17,23 @@ final class Elmagdeg_Shipping_Event_Inbox {
     private const CLOCK_SKEW_SECONDS = 300;
     private const ALLOWED_EVENTS = [
         'shipping.store_order.shipment_created',
+        'shipping.store_order.status.created',
+        'shipping.store_order.status.assigned',
+        'shipping.store_order.status.picked_up',
+        'shipping.store_order.status.in_transit',
+        'shipping.store_order.status.delivered',
+        'shipping.store_order.status.failed',
+        'shipping.store_order.status.returned',
+        'shipping.store_order.status.cancelled',
         'shipping.shipment.created',
         'shipping.shipment.assigned',
         'shipping.shipment.picked_up',
         'shipping.shipment.in_transit',
         'shipping.shipment.delivered',
-        'shipping.shipment.cancelled',
         'shipping.shipment.failed',
         'shipping.shipment.returned',
+        'shipping.shipment.cancelled',
     ];
-
     public static function boot(): void {
         add_action('rest_api_init', [self::class, 'register_route']);
     }
