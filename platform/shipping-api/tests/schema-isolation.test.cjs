@@ -17,7 +17,7 @@ async function main() {
       'operators','operator_sessions','partner_documents','partner_review_events','shipments','shipment_events',
       'quote_requests','quote_offers','dispatch_profiles','delivery_locations',
       'disputes','dispute_events','idempotency_records','rate_limit_counters',
-      'integration_inbox','integration_outbox','notifications'
+      'integration_inbox','integration_outbox','notifications','store_order_links'
     ];
     for (const name of required) assert.ok(names.includes(name), `missing shipping table: ${name}`);
 
