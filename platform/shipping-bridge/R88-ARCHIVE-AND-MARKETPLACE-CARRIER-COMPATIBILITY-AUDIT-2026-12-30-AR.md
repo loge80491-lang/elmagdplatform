@@ -64,3 +64,13 @@ This is a bounded result, not proof that no source exists in any external backup
 
 ## Safe next step
 Continue searching the remaining non-ZIP Library artifacts and known WordPress backup/export records for the exact plugin source or a full site backup. Until source is recovered, do not replace either HivePress plugin, do not create a speculative substitute, and do not change Production. Keep the current Shipping API isolated; no Firebase Functions, paid hosting, database migration, or deployment is authorized by this audit.
+
+
+## Additional WordPress export search
+The Library inventory also contains two WordPress XML exports dated 2026-12-23:
+- `WordPress.2026-12-23.xml`
+- `WordPress.2026-12-23(1).xml`
+
+The materialized copy identifies itself as a WordPress eXtended RSS (WXR) export and explicitly states it contains posts, pages, comments and categories, not a complete site backup. Exact text searches in both XML files for `Elmagd HivePress REST Bridge` and `hivepress` returned zero matches. These exports therefore do not supply the missing PHP plugin source and cannot be treated as full site backups.
+
+The Library ZIP inventory contains 1,116 ZIP artifacts; the filename scan found the platform R1–R88 archives and the standalone shipping plugin packages, but no HivePress-named plugin ZIP. This narrows the recovery gap to a separate source archive, a full filesystem backup, or an accessible repository/hosting backup not represented by the currently indexed Library artifacts.
