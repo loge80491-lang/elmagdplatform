@@ -70,7 +70,7 @@ function startWebServer() {
         });
         req.pipe(upstream); return;
       }
-      const relative=pathname.replace(/^\\/+/, '')+(pathname.endsWith('/')?'index.html':'');
+      const relative=pathname.split('/').filter(Boolean).join('/')+(pathname.endsWith('/')?'index.html':'');
       const file=path.resolve(publicRoot,relative||'index.html');
       if(!file.startsWith(publicRoot+path.sep)){res.writeHead(403).end('Forbidden');return;}
       fs.readFile(file,(error,bytes)=>{
@@ -167,4 +167,4 @@ async function main() {
     fs.rmSync(privateDocumentsDir,{recursive:true,force:true});
   }
 }
-main().catch(error=>{process.stderr.write((error.stack||String(error))+'\\n');process.exitCode=1});
+main().catch(error=>{process.stderr.write((error.stack||String(error))+'\n');process.exitCode=1});
