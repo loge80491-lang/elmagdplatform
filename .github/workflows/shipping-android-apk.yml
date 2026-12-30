@@ -43,6 +43,8 @@ jobs:
       - name: Build dedicated shipping debug APK
         working-directory: platform/backend/shipping-android
         run: |
+          node --check ../public/shipping-app/app.js
+          node --check ../public/shipping-app/track.js
           npm run prepare:web
           npx cap add android
           npx cap sync android
