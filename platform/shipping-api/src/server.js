@@ -158,7 +158,7 @@ const server = http.createServer(async (req, res) => {
       const keyId=String(req.headers['x-elmagd-key-id']||'');
       const timestamp=String(req.headers['x-elmagd-timestamp']||'');
       const signature=String(req.headers['x-elmagd-signature']||'').replace(/^sha256=/,'');
-      if (!/^[A-Za-z0-9._-]{1,64}$/.test(keyId) || !/^\\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(signature)) return json(res,401,{error:'store_signature_required'});
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(keyId) || !/^\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(signature)) return json(res,401,{error:'store_signature_required'});
       let keyring;
       try { keyring=JSON.parse(required('STORE_WEBHOOK_KEYS_JSON')); } catch (_) { return json(res,503,{error:'store_webhook_not_configured'}); }
       if (!keyring || typeof keyring!=='object' || Array.isArray(keyring) || !Object.hasOwn(keyring,keyId) || typeof keyring[keyId]!=='string' || keyring[keyId].length<32) return json(res,401,{error:'store_signature_invalid'});
