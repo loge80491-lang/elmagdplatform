@@ -74,3 +74,36 @@ The Library inventory also contains two WordPress XML exports dated 2026-12-23:
 The materialized copy identifies itself as a WordPress eXtended RSS (WXR) export and explicitly states it contains posts, pages, comments and categories, not a complete site backup. Exact text searches in both XML files for `Elmagd HivePress REST Bridge` and `hivepress` returned zero matches. These exports therefore do not supply the missing PHP plugin source and cannot be treated as full site backups.
 
 The Library ZIP inventory contains 1,116 ZIP artifacts; the filename scan found the platform R1–R88 archives and the standalone shipping plugin packages, but no HivePress-named plugin ZIP. This narrows the recovery gap to a separate source archive, a full filesystem backup, or an accessible repository/hosting backup not represented by the currently indexed Library artifacts.
+
+
+## Newer archived baseline recovered: R90
+A later R90 archive was recovered from the isolated GitHub branch `recovery/r90-bridge-20261226` using its existing archive-verification workflow.
+
+- Workflow run: `51940817045`, completed successfully.
+- Artifact: `Elmagd-Platform-Admin-Console-R90-recovery` (artifact ID `17908992150`).
+- Nested R90 ZIP size: 251,618 bytes; 283 entries; `ZipFile.testzip()` passed.
+- SHA-256: `3132d65535d780fd934a8e807c5d18355d3c0312bf41dac02da739116a4afc36`, matching the R90 sidecar and the workflow's expected checksum.
+
+### R90 compared with R88
+R90 is the newer combined Node.js/PostgreSQL platform baseline. It includes:
+- The R89/R90 marketplace unit-price correction: order item snapshots now use `unitCents/100`; the R88 `unit_price:unit` defect is covered by `r88-unit-price-regression.test.js`.
+- A shared `withTransaction` helper with BEGIN/COMMIT/ROLLBACK and connection release.
+- Atomic record-state + `service_events` + commission handling for mobility, marketplace orders and carrier shipments.
+- Atomic courier assignment and marketplace catalog create/update audit writes; merchant product update locks and re-checks ownership.
+- Commission accrual protected by a savepoint.
+
+R90's own QA report records 220 total / 219 passed / 0 failed / 1 skipped. The skipped case is still PostgreSQL integration because `TEST_DATABASE_URL` was not configured. The report explicitly says no PostgreSQL database, deployment, live health check, real rollback/concurrency test or Docker build was performed. R90 is therefore a stronger software package than R88, not a deployed/production-approved service.
+
+### R90 does not close the WordPress/HivePress bridge gap
+The R90 archive is still a Node.js/PostgreSQL application with combined mobility, marketplace and carrier delivery. It contains:
+- no HivePress or WordPress plugin source;
+- no `register_rest_route` or `hp_listing` integration;
+- no `integration_outbox` or outbound webhook relay;
+- no Android native project or APK.
+
+Its `service_events` table is an internal event/audit log, not a delivery outbox for WordPress or the separate Shipping API. It cannot be used as proof that HivePress orders automatically create isolated Shipping API shipments.
+
+R90 includes a draft Render staging blueprint, but it has not been applied. It is explicitly excluded from the current plan: no Render resource creation or paid/external hosting is authorized.
+
+## Updated recovery conclusion
+R90 is the latest recovered combined-platform ZIP found in the inspected GitHub recovery branch, but neither R88 nor R90 is the missing HivePress plugin source. The exact two active WordPress plugin PHP sources remain unrecovered from the current Library/GitHub artifacts. Keep the current isolated Shipping API and the WordPress Production plugins unchanged until the actual plugin source or a complete filesystem backup is found.
