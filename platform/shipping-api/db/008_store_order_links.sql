@@ -1,3 +1,4 @@
+ALTER TABLE shipping.integration_inbox ADD COLUMN IF NOT EXISTS payload_hash text;
 -- Idempotent link between a WordPress store order and exactly one Shipping shipment.
 CREATE TABLE shipping.store_order_links (
   issuer text NOT NULL,
