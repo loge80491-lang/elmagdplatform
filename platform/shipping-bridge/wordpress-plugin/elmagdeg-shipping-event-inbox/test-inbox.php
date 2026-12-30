@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 define('ABSPATH', __DIR__ . '/');
+define('ARRAY_A', 'ARRAY_A');
 function add_action($hook, $callback): void {}
 function register_activation_hook($file, $callback): void {}
 function register_rest_route($namespace, $route, $args): void {}
