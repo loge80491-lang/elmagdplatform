@@ -17,14 +17,6 @@ final class Elmagdeg_Shipping_Event_Inbox {
     private const CLOCK_SKEW_SECONDS = 300;
     private const ALLOWED_EVENTS = [
         'shipping.store_order.shipment_created',
-        'shipping.store_order.status.created',
-        'shipping.store_order.status.assigned',
-        'shipping.store_order.status.picked_up',
-        'shipping.store_order.status.in_transit',
-        'shipping.store_order.status.delivered',
-        'shipping.store_order.status.failed',
-        'shipping.store_order.status.returned',
-        'shipping.store_order.status.cancelled',
         'shipping.shipment.created',
         'shipping.shipment.assigned',
         'shipping.shipment.picked_up',
@@ -137,8 +129,9 @@ final class Elmagdeg_Shipping_Event_Inbox {
         }
 
         $data = $event['data'];
-        if (empty($data['storeOrderId']) || !is_scalar($data['storeOrderId'])
-            || strlen((string) $data['storeOrderId']) > 128) {
+        if (!is_string($data['storeOrderId'] ?? null)
+            || trim($data['storeOrderId']) === ''
+            || strlen($data['storeOrderId']) > 128) {
             return self::error('shipping_order_reference_missing', 400);
         }
 
