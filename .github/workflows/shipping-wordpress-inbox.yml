@@ -31,9 +31,29 @@ jobs:
       - name: Build installable plugin ZIP
         run: |
           mkdir -p dist
-          cd platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox
-          zip -j "$GITHUB_WORKSPACE/dist/elmagdeg-shipping-event-inbox-0.1.0.zip" elmagdeg-shipping-event-inbox.php README.md
+          cd platform/shipping-bridge/wordpress-plugin
+          zip -r "$GITHUB_WORKSPACE/dist/elmagdeg-shipping-event-inbox-0.1.0.zip" elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php elmagdeg-shipping-event-inbox/README.md
           unzip -t "$GITHUB_WORKSPACE/dist/elmagdeg-shipping-event-inbox-0.1.0.zip"
+          unzip -Z1 "$GITHUB_WORKSPACE/dist/elmagdeg-shipping-event-inbox-0.1.0.zip" | grep -q '^elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php
+      - name: Upload installable plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: elmagdeg-shipping-event-inbox-0.1.0
+          path: dist/elmagdeg-shipping-event-inbox-0.1.0.zip
+          retention-days: 14
+      - name: Security and scope guards
+        shell: bash
+        run: |
+          FILE='platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/elmagdeg-shipping-event-inbox.php'
+          grep -q "hash_hmac('sha256'" "$FILE"
+          grep -q "hash_equals(" "$FILE"
+          grep -q "CLOCK_SKEW_SECONDS = 300" "$FILE"
+          grep -q "UNIQUE KEY event_id" "$FILE"
+          grep -q "hash('sha256', \$semantic)" "$FILE"
+          grep -q "shipping.shipment.delivered" "$FILE"
+          grep -q "shipping.shipment.in_transit" "$FILE"
+          ! grep -Eiq 'woocommerce_|hivepress_|update_status|payment_complete|->save' "$FILE"
+
       - name: Upload installable plugin ZIP
         uses: actions/upload-artifact@v4
         with:
