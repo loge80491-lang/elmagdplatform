@@ -39,7 +39,7 @@ This is a static source/route comparison. It does not prove that the PWA or API 
 
 ## Remaining gaps and blockers
 
-1. **Marketplace order fulfilment bridge is not implemented in the isolated Shipping API.** The carrier/courier PWA still contains a dormant handler for `POST /v1/marketplace/orders/:id/status`, while the API explicitly rejects `/v1/marketplace/*` with 404. The courier order panel is hidden in the current refresh flow. Keep it hidden until a signed, timestamped, replay-protected, idempotent WordPress/HivePress-to-Shipping bridge and matching shipment-side state contract are implemented and tested.
+1. **Store-to-Shipping integration is only partially implemented.** The API now has `POST /v1/integrations/store/events`, which accepts signed `elmagdeg-store` `store.order.ready_for_shipping` events, verifies the exact raw-body HMAC and timestamp, rejects replay/conflicting payloads, and creates one linked shipment transactionally. Its integration test covers signature rejection, stale timestamps, replay, duplicate order linking, and payload conflicts. However, no WordPress/HivePress sender is implemented or deployed, no verified HivePress paid/confirmed-sale hook has been identified, and the outbound callback receiver/secret is not configured. Therefore this is not a live marketplace fulfilment bridge. The separate `/v1/marketplace/*` REST routes remain explicitly closed with 404 and the courier marketplace panel remains hidden. Do not create shipments from listings, inquiries, or unconfirmed orders.
 2. **OTP/contact verification/password recovery are absent.** Current PWA login is password-based; no SMS provider or challenge/recovery routes are active. Do not simulate OTP.
 3. **Push notifications are absent.** Durable in-app notification/outbox code exists, but no push provider/token-consent lifecycle is configured.
 4. **Runtime Staging remains unavailable in the current connected setup.** The connected WordPress site is self-hosted/Jetpack rather than Atomic/Flex and the staging-site operation reported that hosting features are not active. Hostinger hosting-management actions are not exposed in the current tool connection. Therefore no deployed PWA/API runtime or live E2E verification can be claimed.
@@ -57,4 +57,4 @@ This is a static source/route comparison. It does not prove that the PWA or API 
 - No Firebase Functions invoked.
 - No billing, secrets, Firebase project, or Production changes.
 - No deployment and no PR merge.
-- PR 41 remains Draft and open.
+- PR 41 was merged into `main` as commit `7ddb384fe1258eb609f69c51523a46472b456c22`. This document correction is isolated on a new documentation branch and does not change runtime code.
