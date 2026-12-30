@@ -145,6 +145,45 @@ async function main() {
     assert.match(await page.locator('#requestMessage').textContent(),/تم إرسال طلب التسعير بنجاح/);
     console.log('PASS live API browser journey: guest quote request and private access credentials');
 
+    // Carrier PWA: publish a quote offer for the guest request using the real authenticated route.
+    await page.goto(webServer.origin+'/shipping-app/',{waitUntil:'networkidle'});
+    await page.locator('#identity').fill(carrierPhone);
+    await page.locator('#password').fill(password);
+    await page.locator('#loginForm button').click();
+    await page.locator('#workspace').waitFor({state:'visible'});
+    await page.locator('#workspaceNav [data-nav-target="shippingQuotes"]').click();
+    await page.locator('#quoteRequestId option[value="'+quoteId+'"]').waitFor({state:'attached'});
+    await page.locator('#quoteRequestId').selectOption(quoteId);
+    await page.locator('#quoteOfferAmount').fill('125.50');
+    await page.locator('#quoteOfferNote').fill('توصيل خلال يوم عمل من اختبار المتصفح');
+    const offerResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/shipping/quote-requests/'+quoteId+'/offers');
+    await page.locator('#quoteOfferForm button').click();
+    const offerResponse=await offerResponsePromise;
+    assert.equal(offerResponse.status(),201,'Carrier PWA did not publish the quote offer');
+    console.log('PASS live API browser journey: carrier publishes a quote offer');
+
+    // Customer quote PWA: retrieve the offer with its private token and accept it.
+    await page.goto(webServer.origin+'/shipping-app/quote.html',{waitUntil:'networkidle'});
+    await page.locator('#lookupRequestId').fill(quoteId);
+    await page.locator('#lookupToken').fill(quoteToken);
+    await page.locator('#lookupButton').click();
+    await page.locator('#offers button').filter({hasText:'قبول العرض وإنشاء الشحنة'}).waitFor({state:'visible'});
+    page.once('dialog',dialog=>dialog.accept());
+    const acceptResponsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/v1/customer/quote-requests/'+quoteId+'/accept');
+    await page.locator('#offers button').click();
+    const acceptResponse=await acceptResponsePromise;
+    assert.equal(acceptResponse.status(),201,'Customer quote page did not accept the offer');
+    const acceptedBody=await acceptResponse.json();
+    const acceptedTrackingCode=acceptedBody.shipment?.tracking_code;
+    assert.match(acceptedTrackingCode||'',/^MG[A-F0-9]{24}$/,'Accepted quote did not create a shipment');
+    await page.locator('#lookupMessage').filter({hasText:'تم قبول العرض وإنشاء الشحنة'}).waitFor({state:'visible'});
+    console.log('PASS live API browser journey: customer retrieves offer, accepts it and creates shipment');
+
+    await page.goto(webServer.origin+'/shipping-app/track.html?code='+encodeURIComponent(acceptedTrackingCode),{waitUntil:'networkidle'});
+    await page.locator('#trackingResult:not([hidden])').waitFor({state:'visible'});
+    assert.equal(await page.locator('#trackingNumber').textContent(),acceptedTrackingCode);
+    console.log('PASS live API browser journey: tracking page reads quote-created shipment');
+
     await page.goto(webServer.origin+'/shipping-app/admin-disputes.html',{waitUntil:'networkidle'});
     await page.locator('#adminIdentityInput').fill(adminPhone);
     await page.locator('#adminPassword').fill(password);
@@ -154,10 +193,13 @@ async function main() {
     assert.ok(apiRequests.some(item=>item==='POST /v1/auth/login'));
     assert.ok(apiRequests.some(item=>item==='GET /v1/tracking/'+trackingCode));
     assert.ok(apiRequests.some(item=>item==='POST /v1/customer/quote-requests'));
+    assert.ok(apiRequests.some(item=>item==='POST /v1/shipping/quote-requests/'+quoteId+'/offers'));
+    assert.ok(apiRequests.some(item=>item==='POST /v1/customer/quote-requests/'+quoteId+'/accept'));
+    assert.ok(apiRequests.some(item=>item==='GET /v1/tracking/'+acceptedTrackingCode));
     assert.ok(apiRequests.some(item=>item==='GET /v1/admin/disputes'));
     assert.equal(pageErrors.length,0,'Browser runtime errors: '+pageErrors.join(' | '));
     console.log('PASS live API browser journey: shipping-admin login and dispute-list read');
-    console.log('PASS live API browser smoke: four PWA pages used the PostgreSQL-backed API without API stubs.');
+    console.log('PASS live API browser smoke: four PWA pages completed six browser-to-API journeys against PostgreSQL without API stubs.');
   } finally {
     if(browser)await browser.close();
     if(webServer)await new Promise(resolve=>webServer.server.close(resolve));
