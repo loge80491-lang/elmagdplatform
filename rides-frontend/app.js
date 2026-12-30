@@ -158,7 +158,7 @@ async function handleAuth(mode,btn){
  const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
  authButtons.forEach(button=>setBusy(button,true));
  try{
-  const email=$("email").value.trim(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
+  const email=$("email").value.trim().toLowerCase(), password=$("password").value, role=$("role").value, name=$("displayName").value.trim(), contactPhone=$("contactPhone").value.trim();
   if(mode==="register"){
    const digits=contactPhone.replace(/\D/g,"");
    if(digits.length<10||digits.length>15)throw new Error("أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا قبل إنشاء الحساب.");
@@ -178,13 +178,9 @@ async function handleAuth(mode,btn){
   if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
-   try{
-    credential=await createUserWithEmailAndPassword(auth,email,password);
-   }catch(createError){
-    // Recover an interrupted first registration: Auth may exist even if the profile write did not finish.
-    if(createError.code!=="auth/email-already-in-use")throw createError;
-    credential=await signInWithEmailAndPassword(auth,email,password);
-   }
+   // Never turn a registration attempt into an implicit login. The password entered
+   // on this screen may be a new password and must not be treated as proof of ownership.
+   credential=await createUserWithEmailAndPassword(auth,email,password);
   }else{
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
@@ -205,8 +201,18 @@ async function handleAuth(mode,btn){
     selectedRole:role
    });
   }
-  if(profilePlan.action==="missing")throw new Error("لا يوجد ملف كابتن مرتبط بهذا الحساب. لا يمكن إنشاء حساب كابتن ذاتيًا؛ تواصل مع الإدارة.");
-  if(profilePlan.action==="role-mismatch")throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
+  if(profilePlan.action==="conflict"){
+   await signOut(auth);
+   throw new Error("بيانات هذا الحساب غير متطابقة: يوجد ملف عميل وملف كابتن لنفس الحساب. تم إيقاف الدخول لحماية الحساب؛ يلزم تصحيح الملف من الإدارة.");
+  }
+  if(profilePlan.action==="missing"){
+   await signOut(auth);
+   throw new Error("لا يوجد ملف كابتن مرتبط بهذا البريد. حسابات الكباتن تُنشأ أو تُعتمد من الإدارة؛ لا يمكن تحويل حساب عميل إلى كابتن من شاشة الدخول.");
+  }
+  if(profilePlan.action==="role-mismatch"){
+   await signOut(auth);
+   throw new Error("نوع الحساب المختار لا يطابق نوع الحساب المسجل لهذا البريد. غيّر الاختيار إلى "+(profilePlan.role==="captain"?"كابتن":"عميل")+" ثم سجّل الدخول.");
+  }
   if(profilePlan.action!=="use")throw new Error("تعذر استعادة ملف الحساب. أعد المحاولة بعد التأكد من الاتصال.");
   if(profilePlan.role!==role)throw new Error("هذا الحساب مسجل كـ"+(profilePlan.role==="captain"?"كابتن":"عميل")+"؛ اختر نوع الحساب الصحيح.");
   if(contactPhone){
@@ -222,7 +228,7 @@ async function handleAuth(mode,btn){
   adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
-  const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
+  const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. راجع البريد واختر نوع الحساب الصحيح. إذا نسيت كلمة المرور استخدم «نسيت كلمة المرور؟».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد» إذا كنت عميلًا جديدًا.","auth/wrong-password":"كلمة المرور غير صحيحة. استخدم استعادة كلمة المرور بدل إنشاء حساب جديد بنفس البريد.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. انتقل إلى «تسجيل الدخول»؛ لم نحاول الدخول تلقائيًا بكلمة مرور التسجيل.","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication.","auth/user-disabled":"هذا الحساب معطّل. تواصل مع إدارة المجد.","auth/too-many-requests":"تمت محاولات كثيرة. انتظر قليلًا ثم أعد المحاولة أو استخدم استعادة كلمة المرور.","auth/network-request-failed":"تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت ثم أعد المحاولة."};
   msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
  }finally{
   registrationInProgress=false;
