@@ -14,7 +14,10 @@ async function main() {
   let eventId;
   let poisonEventId;
   let storeSuccessEventId;
-  let storeFailureEventId;\n  let statusEventId;\n  let linkedShipmentId;\n  let linkInboxEventId;
+  let storeFailureEventId;
+  let statusEventId;
+  let linkedShipmentId;
+  let linkInboxEventId;
   const originalFetch=global.fetch;
   const originalEnv={
     url:process.env.STORE_ORDER_WEBHOOK_URL,
@@ -105,7 +108,11 @@ async function main() {
     assert.match(storeFailure.rows[0].last_error,/503/);
     assert.equal(webhookCalls.length,3);
     assert.equal(webhookCalls[0].issuer,'elmagdeg-shipping');
-    assert.equal(webhookCalls[0].event_id,storeSuccessEventId);\n    assert.equal(webhookCalls[2].event_type,'shipping.shipment.delivered');\n    assert.equal(webhookCalls[2].data.storeOrderId,'STORE-CI-STATUS');\n    assert.equal(webhookCalls[2].data.trackingCode,'MGCI-STORE-STATUS');\n    assert.equal(webhookCalls[2].data.currentShipmentState,'delivered');
+    assert.equal(webhookCalls[0].event_id,storeSuccessEventId);
+    assert.equal(webhookCalls[2].event_type,'shipping.shipment.delivered');
+    assert.equal(webhookCalls[2].data.storeOrderId,'STORE-CI-STATUS');
+    assert.equal(webhookCalls[2].data.trackingCode,'MGCI-STORE-STATUS');
+    assert.equal(webhookCalls[2].data.currentShipmentState,'delivered');
 
     await processBatch();
     const duplicateCheck = await db.query(
@@ -118,7 +125,11 @@ async function main() {
     if (eventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[eventId]).catch(()=>{});
     if (poisonEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[poisonEventId]).catch(()=>{});
     if (storeSuccessEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[storeSuccessEventId]).catch(()=>{});
-    if (storeFailureEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[storeFailureEventId]).catch(()=>{});\n    if (statusEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[statusEventId]).catch(()=>{});\n    if (linkedShipmentId) await db.query('DELETE FROM shipping.store_order_links WHERE shipment_id=$1',[linkedShipmentId]).catch(()=>{});\n    if (linkedShipmentId) await db.query('DELETE FROM shipping.shipments WHERE id=$1',[linkedShipmentId]).catch(()=>{});\n    if (linkInboxEventId) await db.query('DELETE FROM shipping.integration_inbox WHERE event_id=$1',[linkInboxEventId]).catch(()=>{});
+    if (storeFailureEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[storeFailureEventId]).catch(()=>{});
+    if (statusEventId) await db.query('DELETE FROM shipping.integration_outbox WHERE event_id=$1',[statusEventId]).catch(()=>{});
+    if (linkedShipmentId) await db.query('DELETE FROM shipping.store_order_links WHERE shipment_id=$1',[linkedShipmentId]).catch(()=>{});
+    if (linkedShipmentId) await db.query('DELETE FROM shipping.shipments WHERE id=$1',[linkedShipmentId]).catch(()=>{});
+    if (linkInboxEventId) await db.query('DELETE FROM shipping.integration_inbox WHERE event_id=$1',[linkInboxEventId]).catch(()=>{});
     if (operatorId) await db.query('DELETE FROM shipping.operators WHERE id=$1',[operatorId]).catch(()=>{});
     await db.end();
     global.fetch=originalFetch;
