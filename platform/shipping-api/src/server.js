@@ -60,6 +60,16 @@ async function readBody(req,maxBytes=16384) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch (_) { throw Object.assign(new Error('invalid_json'),{status:400}); }
 }
+async function readRawBody(req,maxBytes=65536) {
+  const chunks=[];
+  let size=0;
+  for await (const chunk of req) {
+    size+=chunk.length;
+    if (size>maxBytes) throw Object.assign(new Error('body_too_large'),{status:413});
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 function validPassword(value) {
   return typeof value === 'string' && value.length >= 12 && value.length <= 128;
 }
@@ -144,6 +154,63 @@ const server = http.createServer(async (req, res) => {
       } catch (_) { return json(res,503,{ok:false,service:'shipping-api',reason:'database_unavailable'}); }
     }
 
+    if (req.method==='POST' && url.pathname==='/v1/integrations/store/events') {
+      const keyId=String(req.headers['x-elmagd-key-id']||'');
+      const timestamp=String(req.headers['x-elmagd-timestamp']||'');
+      const signature=String(req.headers['x-elmagd-signature']||'').replace(/^sha256=/,'');
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(keyId) || !/^\\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/i.test(signature)) return json(res,401,{error:'store_signature_required'});
+      let keyring;
+      try { keyring=JSON.parse(required('STORE_WEBHOOK_KEYS_JSON')); } catch (_) { return json(res,503,{error:'store_webhook_not_configured'}); }
+      if (!keyring || typeof keyring!=='object' || Array.isArray(keyring) || !Object.hasOwn(keyring,keyId) || typeof keyring[keyId]!=='string' || keyring[keyId].length<32) return json(res,401,{error:'store_signature_invalid'});
+      const raw=await readRawBody(req,65536);
+      const nowSeconds=Math.floor(Date.now()/1000), sentSeconds=Number(timestamp);
+      if (!Number.isSafeInteger(sentSeconds) || Math.abs(nowSeconds-sentSeconds)>300) return json(res,401,{error:'store_signature_expired'});
+      const expected=crypto.createHmac('sha256',keyring[keyId]).update(timestamp+'.').update(raw).digest();
+      const supplied=Buffer.from(signature,'hex');
+      if (supplied.length!==expected.length || !crypto.timingSafeEqual(supplied,expected)) return json(res,401,{error:'store_signature_invalid'});
+      if (!await rateLimit('store-webhook-key',keyId,300)) return json(res,429,{error:'rate_limited'});
+      let event;
+      try { event=JSON.parse(raw.toString('utf8')); } catch (_) { return json(res,400,{error:'invalid_json'}); }
+      const issuedAt=event && typeof event.issued_at==='string'?Date.parse(event.issued_at):NaN;
+      if (!event || typeof event!=='object' || Array.isArray(event) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(event.event_id||'')) || event.issuer!=='elmagdeg-store' || event.schema_version!==1 || event.event_type!=='store.order.ready_for_shipping' || !Number.isFinite(issuedAt) || Math.abs(Date.now()-issuedAt)>300000 || !event.data || typeof event.data!=='object' || Array.isArray(event.data)) return json(res,400,{error:'invalid_store_event'});
+      const data=event.data;
+      const storeOrderId=typeof data.store_order_id==='string'?data.store_order_id.trim():'';
+      const storeOrderNumber=typeof data.store_order_number==='string'?data.store_order_number.trim().slice(0,120):'';
+      const objectFields=['sender','recipient','pickup','destination'];
+      if (!storeOrderId || storeOrderId.length>128 || objectFields.some(field=>!data[field] || typeof data[field]!=='object' || Array.isArray(data[field])) || typeof data.package_description!=='string' || data.package_description.trim().length<3 || data.package_description.length>1000) return json(res,400,{error:'invalid_store_order_payload'});
+      const codAmount=data.cod_amount===undefined?0:Number(data.cod_amount);
+      if (!Number.isFinite(codAmount) || codAmount<0 || codAmount>9999999999) return json(res,400,{error:'invalid_store_order_amount'});
+      const defaultCarrierId=String(process.env.STORE_DEFAULT_CARRIER_ID||'');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(defaultCarrierId)) return json(res,503,{error:'store_default_carrier_not_configured'});
+      const client=await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['store-order:'+event.issuer+':'+storeOrderId]);
+        const payloadHash=crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex');
+        const inserted=await client.query(`INSERT INTO shipping.integration_inbox(event_id,issuer,event_type,issued_at,payload) VALUES($1,$2,$3,$4,$5::jsonb) ON CONFLICT(event_id) DO NOTHING RETURNING event_id`,[event.event_id,event.issuer,event.event_type,new Date(issuedAt),raw.toString('utf8')]);
+        if (!inserted.rowCount) {
+          const previous=(await client.query('SELECT issuer,event_type,payload FROM shipping.integration_inbox WHERE event_id=$1 FOR UPDATE',[event.event_id])).rows[0];
+          if (!previous || previous.issuer!==event.issuer || previous.event_type!==event.event_type || JSON.stringify(previous.payload)!==JSON.stringify(event)) { await client.query('ROLLBACK'); return json(res,409,{error:'store_event_id_conflict'}); }
+        }
+        const existing=(await client.query('SELECT store_order_number,shipment_id,sync_status,payload_hash FROM shipping.store_order_links WHERE issuer=$1 AND store_order_id=$2 FOR UPDATE',[event.issuer,storeOrderId])).rows[0];
+        if (existing) {
+          if (existing.payload_hash!==payloadHash) { await client.query('ROLLBACK'); return json(res,409,{error:'store_order_already_linked_with_different_payload'}); }
+          await client.query('UPDATE shipping.store_order_links SET last_event_id=$1,last_synced_at=now() WHERE issuer=$2 AND store_order_id=$3',[event.event_id,event.issuer,storeOrderId]);
+          await client.query('COMMIT');
+          return json(res,200,{ok:true,replayed:true,shipmentId:existing.shipment_id,syncStatus:existing.sync_status});
+        }
+        if (!inserted.rowCount) { await client.query('ROLLBACK'); return json(res,409,{error:'store_event_without_order_link'}); }
+        const carrier=(await client.query("SELECT id FROM shipping.operators WHERE id=$1 AND role='carrier' AND status='approved'",[defaultCarrierId])).rows[0];
+        if (!carrier) { await client.query('ROLLBACK'); return json(res,503,{error:'store_default_carrier_unavailable'}); }
+        const trackingCode='MG'+crypto.randomBytes(12).toString('hex').toUpperCase();
+        const shipment=(await client.query(`INSERT INTO shipping.shipments(tracking_code,carrier_id,customer_subject,customer_issuer,sender,recipient,pickup,destination,package_description,delivery_fee,cod_amount) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,NULL,$10) RETURNING id,tracking_code,state,created_at`,[trackingCode,carrier.id,'store-order:'+storeOrderId,event.issuer,JSON.stringify(data.sender),JSON.stringify(data.recipient),JSON.stringify(data.pickup),JSON.stringify(data.destination),data.package_description.trim(),codAmount])).rows[0];
+        await client.query("INSERT INTO shipping.shipment_events(shipment_id,event_type,to_state,payload) VALUES($1,'shipment.created_from_store_order','created',$2::jsonb)",[shipment.id,JSON.stringify({issuer:event.issuer,storeOrderId,storeOrderNumber})]);
+        await client.query("INSERT INTO shipping.store_order_links(issuer,store_order_id,store_order_number,shipment_id,sync_status,last_event_id,payload_hash) VALUES($1,$2,$3,$4,'linked',$5,$6)",[event.issuer,storeOrderId,storeOrderNumber||null,shipment.id,event.event_id,payloadHash]);
+        await client.query("INSERT INTO shipping.integration_outbox(event_type,payload) VALUES('shipping.store_order.shipment_created',$1::jsonb)",[JSON.stringify({issuer:event.issuer,storeOrderId,storeOrderNumber,shipmentId:shipment.id,trackingCode:shipment.tracking_code,carrierId:carrier.id})]);
+        await client.query('COMMIT');
+        return json(res,201,{ok:true,shipment,syncStatus:'linked'});
+      } catch(error) { await client.query('ROLLBACK').catch(()=>{}); throw error; } finally { client.release(); }
+    }
     if (url.pathname.startsWith('/v1/mobility/') || url.pathname.startsWith('/v1/marketplace/') ||
         url.pathname.startsWith('/v1/merchant/') || url.pathname.startsWith('/v1/engineering/') ||
         url.pathname.startsWith('/v1/admin/actors') || url.pathname.startsWith('/v1/admin/commission-')) {
