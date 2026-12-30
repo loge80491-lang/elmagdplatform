@@ -76,3 +76,6 @@ jobs:
       - name: Verify durable notification outbox
         working-directory: platform/shipping-api
         run: npm run test:outbox
+      - name: Verify signed store webhook and order idempotency
+        working-directory: platform/shipping-api
+        run: npm run test:store-webhook
