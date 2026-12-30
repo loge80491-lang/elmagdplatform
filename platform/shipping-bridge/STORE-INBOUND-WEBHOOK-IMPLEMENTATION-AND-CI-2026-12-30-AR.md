@@ -3,7 +3,7 @@
 ## Implemented on the development branch
 Branch: `work/shipping-rides-parity-20261230`
 Latest source commit: `8f9546d1129ebfdda8bde21a15d0df9c3696aba6`
-PR: #41, open, Draft, not merged.
+PR: #41, merged into `main` as `7ddb384fe1258eb609f69c51523a46472b456c22`.
 
 ### API receiver
 - Added `POST /v1/integrations/store/events` to the isolated Shipping API.
