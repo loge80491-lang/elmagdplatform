@@ -66,6 +66,29 @@ async function deliverOne(client, event) {
     await deliverStoreEvent(event);
     return;
   }
+  if (event.event_type.startsWith('shipping.shipment.') && event.payload && event.payload.shipmentId) {
+    const linked=await client.query(
+      `SELECT l.store_order_id,l.store_order_number,s.tracking_code,s.state
+       FROM shipping.store_order_links l
+       JOIN shipping.shipments s ON s.id=l.shipment_id
+       WHERE l.shipment_id=$1 AND l.sync_status='linked'`,
+      [event.payload.shipmentId]
+    );
+    if (linked.rowCount) {
+      const order=linked.rows[0];
+      await deliverStoreEvent({
+        ...event,
+        payload:{
+          ...event.payload,
+          storeOrderId:order.store_order_id,
+          storeOrderNumber:order.store_order_number,
+          trackingCode:order.tracking_code,
+          currentShipmentState:order.state
+        }
+      });
+      return;
+    }
+  }
   const recipients = await recipientsFor(client, event);
   for (const operatorId of recipients) {
     await client.query(
