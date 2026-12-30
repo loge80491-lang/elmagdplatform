@@ -27,12 +27,10 @@ jobs:
             echo "::error::Missing repository variable ELMAGD_RIDES_STAGING_PROJECT_ID. Provision a dedicated rides staging Firebase project first. No deployment was attempted."
             exit 1
           }
-          case "$ELMAGD_RIDES_STAGING_PROJECT_ID" in
-            elmagd-dddd4|elmaged-staging-30153)
-              echo "::error::Refusing production or Shipping Firebase project for rides staging."
-              exit 1
-              ;;
-          esac
+          test "$ELMAGD_RIDES_STAGING_PROJECT_ID" = "elmaged-staging-30153" || {
+            echo "::error::Rides staging must target the explicitly approved Firebase project elmaged-staging-30153."
+            exit 1
+          }
           test -n "$FIREBASE_STAGING_SERVICE_ACCOUNT" || {
             echo "::error::Missing FIREBASE_STAGING_SERVICE_ACCOUNT repository secret. No deployment was attempted."
             exit 1
