@@ -84,12 +84,12 @@ async function main() {
     const processed = await processBatch();
     assert.ok(processed >= 1, 'worker should claim the inserted event');
     const delivered = await db.query(
-      'SELECT delivered_at,attempt_count,dead_letter_at FROM shipping.integration_outbox WHERE event_id=$1',
+      'SELECT delivered_at,attempt_count,dead_letter_at,locked_until FROM shipping.integration_outbox WHERE event_id=$1',
       [eventId]
     );
     assert.ok(delivered.rows[0].delivered_at, 'outbox event should be marked delivered');
     assert.equal(delivered.rows[0].attempt_count,0);
-    assert.equal(delivered.rows[0].dead_letter_at,null);
+    assert.equal(delivered.rows[0].dead_letter_at,null);\n    assert.equal(delivered.rows[0].locked_until,null,'successful event must release its lease');
 
     const inbox = await db.query(
       'SELECT operator_id,event_id,event_type,read_at FROM shipping.notifications WHERE event_id=$1',
@@ -102,10 +102,10 @@ async function main() {
 
     const storeSuccess=await db.query('SELECT delivered_at FROM shipping.integration_outbox WHERE event_id=$1',[storeSuccessEventId]);
     assert.ok(storeSuccess.rows[0].delivered_at,'successful store callback must acknowledge outbox event');
-    const storeFailure=await db.query('SELECT delivered_at,attempt_count,last_error FROM shipping.integration_outbox WHERE event_id=$1',[storeFailureEventId]);
+    const storeFailure=await db.query('SELECT delivered_at,attempt_count,last_error,locked_until FROM shipping.integration_outbox WHERE event_id=$1',[storeFailureEventId]);
     assert.equal(storeFailure.rows[0].delivered_at,null,'failed store callback must remain retryable');
     assert.equal(storeFailure.rows[0].attempt_count,1);
-    assert.match(storeFailure.rows[0].last_error,/503/);
+    assert.match(storeFailure.rows[0].last_error,/503/);\n    assert.equal(storeFailure.rows[0].locked_until,null,'failed event must release its lease for retry scheduling');
     assert.equal(webhookCalls.length,3);
     const successCallback=webhookCalls.find(item=>item.event_id===storeSuccessEventId);
     const statusCallback=webhookCalls.find(item=>item.event_id===statusEventId);

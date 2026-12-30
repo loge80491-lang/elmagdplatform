@@ -5,7 +5,7 @@ const { Pool } = require('pg');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 const MAX_ATTEMPTS = Math.max(1, Number(process.env.OUTBOX_MAX_ATTEMPTS || 12));
 const BATCH_SIZE = Math.min(100, Math.max(1, Number(process.env.OUTBOX_BATCH_SIZE || 25)));
-const LOCK_SECONDS = 60;
+const LOCK_SECONDS = 300;
 
 async function recipientsFor(client, event) {
   const p = event.payload || {};
@@ -28,7 +28,6 @@ async function recipientsFor(client, event) {
   return [];
 }
 
-
 function storeWebhookConfig() {
   const rawUrl=process.env.STORE_ORDER_WEBHOOK_URL;
   const keyId=String(process.env.STORE_ORDER_WEBHOOK_KEY_ID||'');
@@ -45,6 +44,7 @@ function storeWebhookConfig() {
   }
   return {target,keyId,secret};
 }
+
 async function deliverStoreEvent(event) {
   const {target,keyId,secret}=storeWebhookConfig();
   const timestamp=String(Math.floor(Date.now()/1000));
@@ -99,55 +99,71 @@ async function deliverOne(client, event) {
   }
 }
 
+async function recordFailure(client,event,error) {
+  const attempts = Number(event.attempt_count || 0) + 1;
+  const dead = attempts >= MAX_ATTEMPTS;
+  const delaySeconds = Math.min(3600, 15 * (2 ** Math.min(attempts - 1, 8)));
+  await client.query(
+    `UPDATE shipping.integration_outbox
+     SET attempt_count=$2,locked_until=NULL,last_error=$3,
+         next_attempt_at=now()+($4::text || ' seconds')::interval,
+         dead_letter_at=CASE WHEN $5 THEN now() ELSE NULL END
+     WHERE event_id=$1 AND delivered_at IS NULL`,
+    [event.event_id,attempts,String(error.message || error).slice(0,1000),delaySeconds,dead]
+  );
+}
+
 async function processBatch() {
   const client = await pool.connect();
-  let processed = 0;
+  let claimed = [];
   try {
     await client.query('BEGIN');
-    const claimed = await client.query(
-      `SELECT event_id,event_type,payload,attempt_count
-       FROM shipping.integration_outbox
-       WHERE delivered_at IS NULL AND dead_letter_at IS NULL
-         AND next_attempt_at<=now()
-         AND (locked_until IS NULL OR locked_until<now())
-       ORDER BY created_at,event_id
-       LIMIT $1 FOR UPDATE SKIP LOCKED`,
-      [BATCH_SIZE]
+    const result = await client.query(
+      `WITH candidates AS (
+         SELECT event_id
+         FROM shipping.integration_outbox
+         WHERE delivered_at IS NULL AND dead_letter_at IS NULL
+           AND next_attempt_at<=now()
+           AND (locked_until IS NULL OR locked_until<now())
+         ORDER BY created_at,event_id
+         LIMIT $1
+         FOR UPDATE SKIP LOCKED
+       )
+       UPDATE shipping.integration_outbox AS o
+       SET locked_until=now()+($2::text || ' seconds')::interval
+       FROM candidates
+       WHERE o.event_id=candidates.event_id
+       RETURNING o.event_id,o.event_type,o.payload,o.attempt_count`,
+      [BATCH_SIZE,LOCK_SECONDS]
     );
-    for (const event of claimed.rows) {
-      await client.query('SAVEPOINT shipping_outbox_event');
-      try {
-        await deliverOne(client,event);
-        await client.query('RELEASE SAVEPOINT shipping_outbox_event');
-        await client.query(
-          'UPDATE shipping.integration_outbox SET delivered_at=now(),locked_until=NULL,last_error=\'\' WHERE event_id=$1',
-          [event.event_id]
-        );
-      } catch (error) {
-        await client.query('ROLLBACK TO SAVEPOINT shipping_outbox_event');
-        await client.query('RELEASE SAVEPOINT shipping_outbox_event');
-        const attempts = event.attempt_count + 1;
-        const dead = attempts >= MAX_ATTEMPTS;
-        const delaySeconds = Math.min(3600, 15 * (2 ** Math.min(attempts - 1, 8)));
-        await client.query(
-          `UPDATE shipping.integration_outbox
-           SET attempt_count=$2,locked_until=NULL,last_error=$3,
-               next_attempt_at=now()+($4::text || ' seconds')::interval,
-               dead_letter_at=CASE WHEN $5 THEN now() ELSE NULL END
-           WHERE event_id=$1`,
-          [event.event_id,attempts,String(error.message || error).slice(0,1000),delaySeconds,dead]
-        );
-      }
-      processed++;
-    }
+    claimed = result.rows;
     await client.query('COMMIT');
-    return processed;
   } catch (error) {
     await client.query('ROLLBACK').catch(()=>{});
     throw error;
   } finally {
     client.release();
   }
+
+  let processed = 0;
+  for (const event of claimed) {
+    const eventClient = await pool.connect();
+    try {
+      await deliverOne(eventClient,event);
+      await eventClient.query(
+        `UPDATE shipping.integration_outbox
+         SET delivered_at=now(),locked_until=NULL,last_error=''
+         WHERE event_id=$1 AND delivered_at IS NULL`,
+        [event.event_id]
+      );
+    } catch (error) {
+      await recordFailure(eventClient,event,error);
+    } finally {
+      eventClient.release();
+    }
+    processed++;
+  }
+  return processed;
 }
 
 async function main() {
