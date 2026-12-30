@@ -17,14 +17,14 @@ final class Elmagdeg_Shipping_Event_Inbox {
     private const CLOCK_SKEW_SECONDS = 300;
     private const ALLOWED_EVENTS = [
         'shipping.store_order.shipment_created',
-        'shipping.store_order.status.created',
-        'shipping.store_order.status.assigned',
-        'shipping.store_order.status.picked_up',
-        'shipping.store_order.status.in_transit',
-        'shipping.store_order.status.delivered',
-        'shipping.store_order.status.cancelled',
-        'shipping.store_order.status.failed',
-        'shipping.store_order.status.returned',
+        'shipping.shipment.created',
+        'shipping.shipment.assigned',
+        'shipping.shipment.picked_up',
+        'shipping.shipment.in_transit',
+        'shipping.shipment.delivered',
+        'shipping.shipment.cancelled',
+        'shipping.shipment.failed',
+        'shipping.shipment.returned',
     ];
 
     public static function boot(): void {
@@ -135,7 +135,17 @@ final class Elmagdeg_Shipping_Event_Inbox {
             return self::error('shipping_order_reference_missing', 400);
         }
 
-        // issued_at is refreshed on every retry by the sender; deduplicate the immutable event content.\n        $semantic = json_encode([\n            'issuer' => $event['issuer'],\n            'event_type' => $event['event_type'],\n            'schema_version' => $event['schema_version'],\n            'data' => $event['data'],\n        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);\n        if (!is_string($semantic)) {\n            return self::error('shipping_event_invalid', 400);\n        }\n        $hash = hash('sha256', $semantic);
+        // issued_at is refreshed on every retry by the sender; deduplicate the immutable event content.
+        $semantic = json_encode([
+            'issuer' => $event['issuer'],
+            'event_type' => $event['event_type'],
+            'schema_version' => $event['schema_version'],
+            'data' => $event['data'],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (!is_string($semantic)) {
+            return self::error('shipping_event_invalid', 400);
+        }
+        $hash = hash('sha256', $semantic);
         $table = self::table_name();
         $existing = $wpdb->get_row($wpdb->prepare(
             "SELECT payload_hash FROM {$table} WHERE event_id = %s LIMIT 1",
