@@ -40,22 +40,23 @@ These runs validate selected API/database/build workflows. They do not prove tha
 | Main PWA | `POST /v1/auth/login` | Public credentials | PWA identity/device_label payload; actor/token aliases; pending, suspended, invalid credential errors |
 | Main PWA | `POST /v1/auth/logout` | Bearer | Revocation response and repeated logout behavior |
 | Main PWA | `GET /v1/auth/sessions` | Bearer | Current-session marker, device label, timestamps, revoked-session behavior |
-| Main PWA | `DELETE /v1/auth/sessions/:id` | Bearer | Owner scoping, current-session policy, not-found response |
+| Main PWA | `POST /v1/auth/sessions/:id/revoke` | Bearer | Owner scoping, current-session policy, not-found response |
 | Main PWA | `POST /v1/partners/applications` | Public | Carrier/courier payloads, validation, duplicate and rate-limit errors |
 | Main PWA | `POST /v1/partners/applications/:id/upload-token` | Resume credentials | Pending-owner verification, token shape/expiry, invalid credential response |
 | Main PWA | `POST /v1/partners/applications/:id/documents` | Application upload token | Header name, MIME/size/type/expiry validation, private-storage failure behavior |
 | Main PWA | `GET /v1/courier/dispatch-profile` | Courier Bearer | Role guard and profile response shape |
-| Main PWA | `PUT /v1/courier/dispatch-profile` | Courier Bearer | Accepted fields and validation errors |
+| Main PWA | `PATCH /v1/courier/dispatch-profile` | Courier Bearer | Accepted fields and validation errors |
 | Main PWA | `GET /v1/carrier/shipments/mine` | Carrier Bearer | Shipment list aliases, address fields, assigned courier summary |
 | Main PWA | `GET /v1/courier/shipments/mine` | Courier Bearer | Assigned shipment list and owner scoping |
 | Main PWA | `POST /v1/carrier/shipments` | Carrier Bearer | Nested sender/recipient/pickup/destination payload, snake_case fee fields, idempotency |
 | Main PWA | `POST /v1/carrier/shipments/assign` | Carrier Bearer | Eligible courier and shipment ownership/error responses |
-| Main PWA | `POST /v1/carrier/shipments/:id/assign` | Carrier Bearer | Assignment alias parity and conflict handling |
-| Main PWA | `POST /v1/courier/shipments/:id/status` | Courier Bearer | Allowed transitions, invalid transition and ownership errors |
+| Main PWA | `POST /v1/shipments/:id/assign` | Carrier Bearer | Assignment alias parity and conflict handling |
+| Main PWA | `POST /v1/carrier/shipments/:id/status` | Courier Bearer | Allowed transitions, invalid transition and ownership errors |
 | Main PWA | `GET /v1/carrier/couriers/eligible` | Carrier Bearer | Eligible-courier response shape and filtering |
 | Main PWA | `GET /v1/shipping/shipments/:id/location` | Authorized Bearer | Explicit sharing, owner scoping, no-fresh-location response |
+| Main PWA | `POST /v1/courier/shipments/:id/location` and `/location/stop` | Courier Bearer | Consent, coordinate validation, explicit stop and clearing behavior |
 | Main PWA | `GET /v1/shipping/notifications` | Bearer | Inbox fields, unread count and pagination |
-| Main PWA | `POST /v1/shipping/notifications/:id/read` | Bearer | Idempotent read and owner scoping |
+| Main PWA | `PATCH /v1/shipping/notifications/:id/read` | Bearer | Idempotent read and owner scoping |
 | Main PWA | `GET /v1/carrier/shipping-quote-requests` | Carrier Bearer | Open quote request shape and pagination |
 | Main PWA | `GET /v1/carrier/shipping-quote-offers/mine` | Carrier Bearer | Offer list and status aliases |
 | Main PWA | `POST /v1/shipping/quote-requests/:id/offers` | Carrier Bearer | Amount/note payload, request ownership and closed-request errors |
