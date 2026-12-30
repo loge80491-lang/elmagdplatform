@@ -56,6 +56,8 @@ jobs:
         run: node --check platform/backend/public/shipping-app/app.js
       - name: Validate customer quote PWA JavaScript syntax
         run: node --check platform/backend/public/shipping-app/quote.js
+      - name: Validate admin disputes PWA JavaScript syntax
+        run: node --check platform/backend/public/shipping-app/admin-disputes.js
       - name: Apply Shipping-only migrations to disposable database
         working-directory: platform/shipping-api
         run: npm run migrate
