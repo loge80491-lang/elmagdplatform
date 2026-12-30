@@ -70,7 +70,7 @@ function startWebServer() {
         });
         req.pipe(upstream); return;
       }
-      const relative=pathname.split('/').filter(Boolean).join('/')+(pathname.endsWith('/')?'index.html':'');
+      const relative=pathname.split('/').filter(Boolean).join('/')+(pathname.endsWith('/')?'/index.html':'');
       const file=path.resolve(publicRoot,relative||'index.html');
       if(!file.startsWith(publicRoot+path.sep)){res.writeHead(403).end('Forbidden');return;}
       fs.readFile(file,(error,bytes)=>{
