@@ -1,0 +1,81 @@
+name: Shipping isolated API verification
+on:
+  push:
+    branches:
+      - work/shipping-rides-parity-20261230
+    paths:
+      - "platform/shipping-api/**"
+      - "platform/backend/public/shipping-app/**"
+      - ".github/workflows/shipping-atomic-lifecycle.yml"
+  pull_request:
+    paths:
+      - "platform/shipping-api/**"
+      - "platform/backend/public/shipping-app/**"
+      - ".github/workflows/shipping-atomic-lifecycle.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shipping-api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: elmagd
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: elmagd_shipping_isolated
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd -d elmagd_shipping_isolated"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://elmagd:ci-only-password@localhost:5432/elmagd_shipping_isolated
+      SHIPPING_SCHEMA_TEST_DATABASE_URL: postgresql://elmagd:ci-only-password@localhost:5432/elmagd_shipping_isolated
+      SHIPPING_RUNTIME_TEST_DATABASE_URL: postgresql://shipping_runtime_test:ci-shipping-runtime-only@localhost:5432/elmagd_shipping_isolated
+      SESSION_TOKEN_PEPPER: ci-shipping-session-pepper-32-characters-minimum
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: elmagd_shipping_isolated
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Shipping API dependencies
+        working-directory: platform/shipping-api
+        run: npm install --no-audit --no-fund
+      - name: Syntax checks
+        working-directory: platform/shipping-api
+        run: npm run check
+      - name: Validate Shipping PWA JavaScript syntax
+        run: node --check platform/backend/public/shipping-app/app.js
+      - name: Validate customer quote PWA JavaScript syntax
+        run: node --check platform/backend/public/shipping-app/quote.js
+      - name: Validate admin disputes PWA JavaScript syntax
+        run: node --check platform/backend/public/shipping-app/admin-disputes.js
+      - name: Apply Shipping-only migrations to disposable database
+        working-directory: platform/shipping-api
+        run: npm run migrate
+      - name: Verify Shipping schema isolation
+        working-directory: platform/shipping-api
+        run: npm run test:schema
+      - name: Verify restricted database privileges
+        working-directory: platform/shipping-api
+        run: npm run test:privileges
+      - name: Verify lifecycle invariants
+        working-directory: platform/shipping-api
+        run: npm run test:lifecycle
+      - name: Verify authentication and partner workflows
+        working-directory: platform/shipping-api
+        run: npm run test:auth
+      - name: Verify durable notification outbox
+        working-directory: platform/shipping-api
+        run: npm run test:outbox
+      - name: Verify signed store webhook and order idempotency
+        working-directory: platform/shipping-api
+        run: npm run test:store-webhook

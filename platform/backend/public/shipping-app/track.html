@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f2040">
+  <meta name="description" content="تتبع شحنات المجد باستخدام رقم التتبع.">
+  <title>تتبع الشحنة | المجد للشحن</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:#18233a;background:#f5f7fa;--navy:#0f2040;--gold:#d4af37;--line:#e5e9f0}
+    *{box-sizing:border-box}body{margin:0;line-height:1.65}.wrap{max-width:760px;margin:auto;padding:20px 16px 48px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:4px 0 18px}
+    .brand{font-weight:850;color:var(--navy);text-decoration:none;font-size:20px}.brand small{display:block;font-size:11px;color:#69758a}
+    .back{color:var(--navy);font-weight:700;text-decoration:none}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,28px);margin-top:24px;box-shadow:0 10px 30px #0f20400b}
+    h1{font-size:clamp(25px,5vw,34px);color:var(--navy);margin:0 0 6px}p{margin:8px 0;color:#69758a}
+    form{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}input{flex:1;min-width:210px;border:1px solid #cfd6e1;border-radius:11px;padding:13px;font:inherit;direction:ltr;text-align:left}
+    button{border:0;border-radius:11px;background:var(--gold);color:var(--navy);padding:12px 22px;font:inherit;font-weight:800;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}.message{min-height:28px;color:#a33b3b;font-weight:650}.result{margin-top:18px}.status{display:inline-block;background:#eef2f7;color:var(--navy);border-radius:999px;padding:6px 13px;font-weight:800}
+    .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.meta div{background:#f7f8fa;border-radius:12px;padding:12px}.meta small{display:block;color:#69758a}.meta strong{display:block;overflow-wrap:anywhere}
+    ol{list-style:none;padding:0;margin:16px 0 0}li{position:relative;border-right:3px solid var(--gold);padding:4px 14px 18px 0;margin-right:5px}li:last-child{padding-bottom:0}
+    li strong{display:block;color:var(--navy)}li time{font-size:13px;color:#69758a}.empty{color:#69758a;background:#f7f8fa;border-radius:12px;padding:16px}
+    @media(max-width:520px){form{display:grid}button{width:100%}.meta{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header><a class="brand" href="/shipping-app/">المجد <small>للشحن والتوصيل</small></a><a class="back" href="/shipping-app/">بوابة الشحن</a></header>
+    <section class="panel">
+      <h1>تتبع شحنتك</h1>
+      <p>أدخل رقم التتبع لمعرفة آخر حالة مسجلة وسجل تحديثات الشحنة.</p>
+      <form id="trackingForm">
+        <input id="trackingCode" name="code" autocomplete="off" spellcheck="false" maxlength="26" placeholder="MGXXXXXXXXXXXXXXXXXXXXXXXX" aria-label="رقم التتبع" required>
+        <button id="trackButton" type="submit">تتبع الشحنة</button>
+      </form>
+      <p id="trackingMessage" class="message" role="status" aria-live="polite"></p>
+      <section id="trackingResult" class="result" hidden aria-live="polite">
+        <span id="trackingState" class="status"></span>
+        <div class="meta">
+          <div><small>رقم التتبع</small><strong id="trackingNumber"></strong></div>
+          <div><small>آخر تحديث</small><strong id="trackingUpdated"></strong></div>
+        </div>
+        <h2>سجل حركة الشحنة</h2>
+        <ol id="trackingEvents"></ol>
+      </section>
+    </section>
+    <p style="text-align:center;font-size:12px;margin-top:18px">يعرض التتبع الحالة المسجلة فقط، ولا يعرض موقع المندوب أو موعد وصول مضمون.</p>
+  </main>
+  <script src="/shipping-app/track.js" defer></script>
+</body>
+</html>

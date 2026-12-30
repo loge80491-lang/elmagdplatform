@@ -1,0 +1,86 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shipping_staging
+      POSTGRES_USER: shipping
+      POSTGRES_PASSWORD: ${SHIPPING_DATABASE_PASSWORD:?Set SHIPPING_DATABASE_PASSWORD in the private runtime environment}
+    volumes:
+      - shipping-staging-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shipping -d shipping_staging"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [shipping-private]
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: postgres://shipping:${SHIPPING_DATABASE_PASSWORD:?Set SHIPPING_DATABASE_PASSWORD}@db:5432/shipping_staging
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: shipping_staging
+    command: ["npm", "run", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [shipping-private]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgres://shipping:${SHIPPING_DATABASE_PASSWORD:?Set SHIPPING_DATABASE_PASSWORD}@db:5432/shipping_staging
+      PGSSLMODE: disable
+      SESSION_TOKEN_PEPPER: ${SESSION_TOKEN_PEPPER:?Set SESSION_TOKEN_PEPPER to a random value of at least 32 characters}
+      PRIVATE_DOCUMENTS_DIR: /var/lib/shipping-private-documents
+      DB_POOL_MAX: "10"
+    volumes:
+      - shipping-private-documents:/var/lib/shipping-private-documents
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+    networks: [shipping-private]
+
+  outbox-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "scripts/outbox-worker.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://shipping:${SHIPPING_DATABASE_PASSWORD:?Set SHIPPING_DATABASE_PASSWORD}@db:5432/shipping_staging
+      PGSSLMODE: disable
+      OUTBOX_MAX_ATTEMPTS: "12"
+      OUTBOX_BATCH_SIZE: "25"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [shipping-private]
+
+volumes:
+  shipping-staging-db:
+  shipping-private-documents:
+
+networks:
+  shipping-private:
+    driver: bridge

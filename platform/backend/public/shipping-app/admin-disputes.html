@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f2040">
+<meta name="robots" content="noindex,nofollow">
+<title>إدارة نزاعات الشحن | المجد</title>
+<link rel="stylesheet" href="/shipping-app/app.css">
+<style>
+.admin-wrap{max-width:1050px;margin:auto}.admin-login{max-width:480px;margin:40px auto}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.admin-tabs button{background:#edf1f6;color:#0f2040}.admin-tabs button.active{background:#0f2040;color:#fff}.dispute-card{background:#fff;border:1px solid #e5e9f0;border-radius:16px;padding:18px;margin:12px 0}.dispute-meta{display:flex;gap:8px;flex-wrap:wrap;color:#69758a;font-size:12px}.dispute-card h3{margin:8px 0;color:#0f2040}.dispute-card p{overflow-wrap:anywhere}.review-form{border-top:1px solid #e5e9f0;margin-top:14px;padding-top:14px}.review-form textarea{display:block;width:100%;min-height:84px;border:1px solid #d8dee8;border-radius:10px;padding:12px;font:inherit}.review-actions{display:flex;gap:8px;flex-wrap:wrap}.admin-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.admin-muted{color:#69758a;font-size:13px}
+</style>
+</head>
+<body>
+<main class="shell admin-wrap">
+<header class="topbar"><a class="brand" href="/shipping-app/"><img src="/shipping-app/icon.svg" alt=""><span>المجد <small>إدارة الشحن</small></span></a><div class="top-actions"><span id="adminIdentity" class="pill">غير مسجل</span><button id="adminLogout" class="quiet" hidden>خروج</button></div></header>
+<section id="adminLogin" class="panel admin-login">
+<h1 style="color:#0f2040;font-size:24px">إدارة نزاعات العملاء</h1>
+<p class="admin-muted">دخول مخصص لحساب مشرف شحن معتمد.</p>
+<form id="adminLoginForm">
+<label>رقم الهاتف أو البريد الإلكتروني<input id="adminIdentityInput" autocomplete="username" required></label>
+<label>كلمة المرور<input id="adminPassword" type="password" autocomplete="current-password" required></label>
+<button class="primary" type="submit">دخول لوحة النزاعات</button>
+<p id="adminLoginError" class="error" role="alert"></p>
+</form></section>
+<section id="adminWorkspace" hidden>
+<div class="panel">
+<div class="admin-head"><div><h1 style="margin:0;color:#0f2040">لوحة متابعة النزاعات</h1><p class="admin-muted">مراجعة الحالات وتسجيل قرار المشرف في سجل الأحداث.</p></div><button id="adminRefresh" class="quiet">تحديث القائمة</button></div>
+<div class="admin-tabs" role="tablist" aria-label="حالة النزاع">
+<button type="button" data-status="open" class="active">مفتوحة</button>
+<button type="button" data-status="in_review">قيد المراجعة</button>
+<button type="button" data-status="resolved">تم حلها</button>
+<button type="button" data-status="rejected">مرفوضة</button>
+</div>
+<p id="adminNotice" class="notice" aria-live="polite"></p>
+<div id="disputeList" aria-live="polite"><div class="empty">جارٍ تحميل النزاعات…</div></div>
+</div>
+</section>
+<footer>المجد للمقاولات والاستثمار العقاري — إدارة الشحن</footer>
+</main>
+<script src="/shipping-app/admin-disputes.js" defer></script>
+</body></html>

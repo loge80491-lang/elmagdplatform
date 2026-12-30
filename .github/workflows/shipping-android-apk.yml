@@ -8,8 +8,7 @@ on:
       - ".github/workflows/shipping-android-apk.yml"
   push:
     branches:
-      - work/shipping-atomic-lifecycle-r1
-      - main
+      - work/shipping-rides-parity-20261230
     paths:
       - "platform/backend/public/shipping-app/**"
       - "platform/backend/shipping-android/**"
@@ -44,6 +43,9 @@ jobs:
       - name: Build dedicated shipping debug APK
         working-directory: platform/backend/shipping-android
         run: |
+          node --check ../public/shipping-app/app.js
+          node --check ../public/shipping-app/track.js
+          node --check ../public/shipping-app/quote.js
           npm run prepare:web
           npx cap add android
           npx cap sync android
