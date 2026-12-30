@@ -330,7 +330,7 @@ const server = http.createServer(async (req, res) => {
       if (!['open','in_review','resolved','rejected'].includes(status)) return json(res,400,{error:'invalid_dispute_status'});
       const result=await pool.query(
         `SELECT d.id,d.shipment_id,d.category,d.subject,d.description,d.status,d.resolution_note,d.created_at,d.resolved_at,
-          s.tracking_code,o.display_name AS opened_by_name,o.role AS opened_by_role
+          s.tracking_code,COALESCE(o.display_name,'عميل') AS opened_by_name,COALESCE(o.role,'customer') AS opened_by_role
          FROM shipping.disputes d
          JOIN shipping.shipments s ON s.id=d.shipment_id
          LEFT JOIN shipping.operators o ON o.id=d.opened_by_operator_id
@@ -1157,6 +1157,69 @@ const server = http.createServer(async (req, res) => {
         Date.now()-new Date(location.location_at).getTime() <= 120000;
       return json(res,200,{sharing_enabled:!!location.sharing_enabled,
         location:fresh?{latitude:Number(location.latitude),longitude:Number(location.longitude),updated_at:location.location_at}:null});
+    }
+
+    const customerQuoteDisputesMatch=/^\/v1\/customer\/quote-requests\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/disputes$/.exec(url.pathname);
+    if ((req.method==='POST' || req.method==='GET') && customerQuoteDisputesMatch) {
+      const accessToken=String(req.headers['x-customer-access-token']||'');
+      if (!/^[A-Za-z0-9_-]{40,60}$/.test(accessToken)) return json(res,401,{error:'customer_access_required'});
+      const ip=req.socket.remoteAddress || 'unknown';
+      if (req.method==='POST' && !await rateLimit('customer-dispute-ip',ip,5)) return json(res,429,{error:'rate_limited'});
+      const client=req.method==='POST'?await pool.connect():null;
+      try {
+        if (client) await client.query('BEGIN');
+        const requestQuery=client?client.query.bind(client):pool.query.bind(pool);
+        const lockSuffix=client?' FOR UPDATE':'';
+        const request=(await requestQuery(
+          'SELECT q.id,q.customer_subject,q.status,q.shipment_id FROM shipping.quote_requests q WHERE q.id=$1 AND q.customer_access_token_hash=$2'+lockSuffix,
+          [customerQuoteDisputesMatch[1],tokenDigest(accessToken)]
+        )).rows[0];
+        if (!request || request.status!=='awarded' || !request.shipment_id) {
+          if (client) await client.query('ROLLBACK');
+          return json(res,404,{error:'customer_shipment_not_found'});
+        }
+        if (req.method==='GET') {
+          const disputes=await pool.query(
+            'SELECT id,category,subject,description,status,resolution_note,created_at,resolved_at FROM shipping.disputes WHERE shipment_id=$1 AND customer_subject=$2 ORDER BY created_at DESC',
+            [request.shipment_id,request.customer_subject]
+          );
+          return json(res,200,{disputes:disputes.rows});
+        }
+        const body=await readBody(req);
+        const category=String(body.category||'');
+        const subject=typeof body.subject==='string'?body.subject.trim():'';
+        const description=typeof body.description==='string'?body.description.trim():'';
+        if (!['delay','damage','missing_item','payment','conduct','other'].includes(category) ||
+            subject.length<5 || subject.length>160 || description.length<10 || description.length>4000) {
+          await client.query('ROLLBACK');
+          return json(res,400,{error:'invalid_dispute'});
+        }
+        const existing=await client.query(
+          "SELECT id FROM shipping.disputes WHERE shipment_id=$1 AND customer_subject=$2 AND status IN ('open','in_review') LIMIT 1",
+          [request.shipment_id,request.customer_subject]
+        );
+        if (existing.rowCount) {
+          await client.query('ROLLBACK');
+          return json(res,409,{error:'customer_dispute_already_open'});
+        }
+        const created=(await client.query(
+          'INSERT INTO shipping.disputes(shipment_id,customer_subject,category,subject,description) VALUES($1,$2,$3,$4,$5) RETURNING id,shipment_id,category,subject,description,status,created_at',
+          [request.shipment_id,request.customer_subject,category,subject,description]
+        )).rows[0];
+        await client.query(
+          "INSERT INTO shipping.dispute_events(dispute_id,event_type,to_status,note) VALUES($1,'dispute.opened','open',$2)",
+          [created.id,subject]
+        );
+        await client.query(
+          "INSERT INTO shipping.shipment_events(shipment_id,event_type,payload) VALUES($1,'shipment.dispute_opened',$2::jsonb)",
+          [request.shipment_id,JSON.stringify({disputeId:created.id,category,source:'customer'})]
+        );
+        await client.query('COMMIT');
+        return json(res,201,{dispute:created});
+      } catch(error) {
+        if (client) await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      } finally { if (client) client.release(); }
     }
 
     const shipmentDisputesMatch=/^\/v1\/shipping\/shipments\/([0-9a-f-]{36})\/disputes$/.exec(url.pathname);
