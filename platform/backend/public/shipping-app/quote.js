@@ -54,6 +54,42 @@ function renderOffers(data){
   root.append(card);
  }
 }
+ if(request.status==='awarded'){
+  $('customerDisputePanel').classList.remove('hidden');
+  loadCustomerDisputes();
+ }else{
+  $('customerDisputePanel').classList.add('hidden');
+ }
+}
+async function loadCustomerDisputes(){
+ if(!activeRequestId||!activeToken)return;
+ try{
+  const data=await call('/v1/customer/quote-requests/'+encodeURIComponent(activeRequestId)+'/disputes',{headers:{'x-customer-access-token':activeToken}});
+  const root=$('customerDisputeHistory');root.replaceChildren();
+  if(!Array.isArray(data.disputes)||!data.disputes.length){root.textContent='لا توجد شكاوى مسجلة لهذه الشحنة.';return}
+  const labels={open:'مفتوح',in_review:'قيد المراجعة',resolved:'تم الحل',rejected:'مرفوض'};
+  for(const item of data.disputes){
+   const card=document.createElement('article');card.className='offer';
+   const title=document.createElement('strong');title.textContent=item.subject;
+   const status=document.createElement('p');status.textContent='الحالة: '+(labels[item.status]||item.status);
+   const note=document.createElement('p');note.textContent=item.resolution_note||'لا توجد ملاحظة إدارية بعد.';
+   card.append(title,status,note);root.append(card);
+  }
+ }catch(error){show('customerDisputeMessage',error.message||'تعذر تحميل الشكاوى.',true)}
+}
+$('customerDisputeForm').addEventListener('submit',async event=>{
+ event.preventDefault();if(!activeRequestId||!activeToken)return;
+ const button=$('customerDisputeSubmit');button.disabled=true;show('customerDisputeMessage','جارٍ إرسال الشكوى…');
+ try{
+  const data=await call('/v1/customer/quote-requests/'+encodeURIComponent(activeRequestId)+'/disputes',{
+   method:'POST',headers:{'x-customer-access-token':activeToken},
+   body:JSON.stringify({category:$('customerDisputeCategory').value,subject:$('customerDisputeSubject').value.trim(),description:$('customerDisputeDescription').value.trim()})
+  });
+  show('customerDisputeMessage','تم تسجيل الشكوى. رقمها: '+data.dispute.id);
+  $('customerDisputeForm').reset();await loadCustomerDisputes();
+ }catch(error){show('customerDisputeMessage',error.message||'تعذر إرسال الشكوى.',true)}
+ finally{button.disabled=false}
+});
 async function acceptOffer(offerId,button){
  if(!activeRequestId||!activeToken)return;
  if(!window.confirm('هل تريد قبول هذا العرض وإنشاء شحنة بناءً عليه؟'))return;
