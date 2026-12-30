@@ -8,16 +8,30 @@ Branch: `work/shipping-pwa-contract-matrix-20261230`
 
 This matrix records the real HTTP paths called by the current Shipping PWA clients before any API-base change. It is a test-planning and traceability artifact, not evidence that every live request/response contract has passed.
 
-## Existing CI baseline
+## Existing automated coverage
 
-The following GitHub Actions runs completed successfully before PR #41 was merged:
+The repository already contains a broad PostgreSQL-backed integration suite at `platform/shipping-api/tests/auth.integration.test.cjs`. It starts the actual HTTP server and exercises real requests against a disposable database. The suite already covers:
+
+- PWA-compatible login aliases, actor/token response, sessions and session revocation.
+- Carrier and courier partner application, upload-token resume, private document uploads and admin review/approval.
+- Carrier shipment creation using the PWA's snake_case payload and idempotency header.
+- Courier discovery, carrier assignment, courier lifecycle, location sharing and owner-scoped location reads.
+- Carrier quote requests/offers, guest customer quote creation, access-token offer lookup/acceptance, replay protection and customer disputes.
+- Public tracking with restricted response fields.
+- Notifications, unread filtering and owner-scoped mark-read.
+- Admin dispute listing/review and partner approval/suspension.
+- Invalid credentials, wrong-role actions, invalid state transitions, duplicate actions and marketplace route fail-closed behavior.
+
+The suite was extended on this branch to exercise the exact admin-disputes PWA login contract: `identity`, `device_label`, and the expected `actor.kind === "shipping_admin"`, `actor.state === "approved"`, and `token` response aliases. This closes a specific gap where admin dispute API operations had previously been tested using a manually inserted session rather than the PWA login flow.
+
+The existing CI baseline runs are:
 
 - Shipping API container QA: run `52752101484`.
 - Shipping isolated API verification: run `52752101762`.
 - Shipping Android debug APK build: run `52752101556`.
 - WordPress shipping inbox static QA: run `52752101511`.
 
-These runs validate the source/build and the selected isolated database/API workflows. They do not prove that every PWA route is compatible with a deployed Staging runtime.
+These runs validate selected API/database/build workflows. They do not prove that every live browser interaction is compatible with an actually deployed Staging runtime.
 
 ## PWA route inventory
 
@@ -54,13 +68,13 @@ These runs validate the source/build and the selected isolated database/API work
 | Admin disputes page | `GET /v1/admin/disputes?status=:status` | Shipping admin Bearer | Admin role guard, filters and list response |
 | Admin disputes page | `POST /v1/admin/disputes/:id/review` | Shipping admin Bearer | Allowed transitions, note validation and audit response |
 
-## Required execution plan
+## Remaining verification work
 
-1. Add an executable contract test harness that sends the exact payloads and headers produced by each PWA surface against the isolated API and asserts status codes, JSON keys/types, and error codes.
-2. Cover each actor independently: guest, carrier, courier, customer-token holder, and shipping administrator.
-3. Include negative cases: missing/invalid credentials, wrong actor, cross-owner access, invalid payloads, stale/expired tokens, duplicate submissions, rate limits, invalid state transitions, and unavailable private storage.
-4. Run the suite against a disposable PostgreSQL database in CI. Preserve all current isolation and no-production guarantees.
-5. Only after CI contract coverage is complete, execute the same flows against an isolated HTTPS Staging deployment and browser-test the PWA.
+1. Continue extending the existing HTTP integration suite rather than creating a parallel test framework. Add assertions for any PWA route or error shape not already exercised, especially admin login and browser-specific response assumptions.
+2. Run the complete integration suite on the PR head and record the latest CI run, not just historical successful run IDs.
+3. Add browser-level tests for the actual PWA pages (main app, quote page, tracking page and admin disputes) against an isolated API runtime. The HTTP integration suite alone does not prove DOM wiring, page assets, cookie/origin behavior or browser navigation.
+4. Obtain an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end.
+5. Preserve all existing no-production guarantees. Do not change PWA API base or Android URL until the Staging browser tests pass.
 
 ## Explicitly not authorized by this matrix
 
@@ -73,4 +87,4 @@ These runs validate the source/build and the selected isolated database/API work
 
 ## Gate status
 
-The baseline CI/build step has passed. Full actor-by-actor PWA contract verification and an actual isolated Staging E2E run remain open. The APK artifact from the baseline run is a debug build artifact only; it is not evidence of a working deployed Shipping API connection.
+A broad actor-by-actor HTTP integration suite already exists and is being extended. The new PWA admin-login assertion is pending CI execution on this branch. Browser-level PWA verification and an actual isolated HTTPS Staging E2E run remain open. The APK artifact from the baseline run is a debug build artifact only; it is not evidence of a working deployed Shipping API connection.
