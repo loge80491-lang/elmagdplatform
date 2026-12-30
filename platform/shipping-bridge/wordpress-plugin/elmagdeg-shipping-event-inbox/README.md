@@ -32,7 +32,7 @@ The sender must allowlist the exact WordPress hostname in `STORE_ORDER_WEBHOOK_A
 - `issuer`: `elmagdeg-shipping`
 - `schema_version`: `1`
 - `event_id`: UUID
-- `event_type`: `shipping.store_order.shipment_created` or a linked shipment lifecycle event (`shipping.shipment.created`, `assigned`, `picked_up`, `in_transit`, `delivered`, `cancelled`, `failed`, or `returned`)
+- `event_type`: `shipping.store_order.shipment_created` or a linked shipment lifecycle event (`shipping.shipment.created`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed`, `returned`, or `cancelled`). The current worker only forwards shipment lifecycle events when a matching linked store order exists.
 - `issued_at`: ISO-8601 timestamp
 - `data.storeOrderId`: stable source order identifier
 
@@ -55,7 +55,7 @@ The sender refreshes `issued_at` on each delivery attempt. Therefore the receive
 Do not install this plugin on the live site yet. Before installation:
 1. Confirm the exact Staging WordPress environment and backup/rollback path.
 2. Configure a Staging-only key in both systems using secret storage.
-3. Run PHP lint and request-level tests for valid signature, invalid signature, stale timestamp, duplicate delivery, changed-payload conflict, unsupported event, oversized body, and database write failure.
+3. Run PHP lint and request-level tests for valid signature, invalid signature/key ID, stale header and envelope timestamps, duplicate delivery, changed-payload conflict, unsupported event, oversized body, missing order reference, and database write failure.
 4. Verify the callback reaches this endpoint from the isolated Staging Shipping worker and that retries settle as expected.
 5. Keep order mutation disabled until the actual store order source, payment/fulfilment policy, and order-to-shipment mapping are verified.
 
