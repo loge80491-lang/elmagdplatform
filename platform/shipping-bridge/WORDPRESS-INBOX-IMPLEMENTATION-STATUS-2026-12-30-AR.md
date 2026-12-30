@@ -1,0 +1,38 @@
+# تنفيذ مستقبل أحداث المجد للشحن في WordPress — 2026-12-30
+
+## النتيجة
+أضيف مصدر إضافة WordPress مستقلة إلى فرع التطوير:
+`platform/shipping-bridge/wordpress-plugin/elmagdeg-shipping-event-inbox/`
+
+الملفات:
+- `elmagdeg-shipping-event-inbox.php`: REST receiver على `/wp-json/elmagdeg-shipping/v1/events`.
+- `README.md`: متطلبات المفتاح، شكل الحدث، وسياج التثبيت.
+
+أضيف كذلك GitHub Actions workflow:
+`.github/workflows/shipping-wordpress-inbox.yml`
+ويتحقق من PHP 8.1 syntax وبعض حواجز النطاق والأمان.
+
+## ما ينفذه المصدر
+- HMAC-SHA256 على timestamp والنص الخام للطلب دون إعادة تسلسل JSON.
+- مقارنة ثابتة الزمن عبر `hash_equals`.
+- نافذة توقيت 5 دقائق.
+- حد جسم 64 KiB.
+- تحقق من Key ID وissuer وschema version وUUID وevent type وissued_at ومرجع الطلب.
+- تخزين في جدول Inbox مستقل مع unique event_id.
+- تكرار نفس الحدث ومحتواه يرجع 200 duplicate؛ إعادة استخدام event_id بمحتوى مختلف ترجع 409.
+- بصمة منع التكرار تستثني issued_at لأن عامل Outbox يولّد issued_at جديدًا عند إعادة المحاولة، لكنها تشمل issuer ونوع الحدث والإصدار والبيانات.
+- لا توجد كتابة إلى WooCommerce أو HivePress أو حالة الدفع أو رسوم الشحن.
+
+## ما لم يتم
+- الإضافة لم تُثبت أو تُفعّل على الموقع.
+- لا يوجد مفتاح أو URL Staging مضبوط.
+- لم يُنفذ اختبار PHP runtime أو WordPress REST حقيقي حتى الآن.
+- بحث CI عن تشغيل workflow الجديد لم يُظهر run على commit الحالي؛ لذلك لا أسجل نجاح lint بعد.
+- لم يُثبت بعد أن كل أسماء أحداث الحالة التي يرسلها العامل تقع ضمن القائمة المسموحة في الإضافة.
+- لا دمج PR ولا نشر ولا تغيير Production.
+
+## بوابة العمل التالية
+1. مطابقة كل event_type الفعلي الصادر من Outbox مع allowlist.
+2. تنفيذ اختبارات PHP/REST فعلية تشمل التوقيع والتكرار والتعارض والوقت والحد الأقصى والحفظ.
+3. اختبار الإضافة على WordPress Staging مع مفتاح Staging فقط.
+4. بعد ذلك فقط، دراسة ربط سجل الطلب الفعلي في المتجر؛ لا يجوز اعتبار HivePress listing طلب بيع دون إثبات.
