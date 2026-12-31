@@ -48,6 +48,12 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await adminDb.collection("captainPresence").doc(captainB.uid).set({location:point(31.2,30.1),updatedAt:new Date()});
   const nearbyB=await captainB.call("listNearbyTrips",{});
   assert.equal(nearbyB.data.trips.some(t=>t.id===tripId),false,"nearby dispatch hides trips outside the 15 km radius");
+  await assert.rejects(captainB.call("acceptTrip",{tripId,requestId:id("far-accept")}));
+  await assert.rejects(captainB.call("offerPrice",{tripId,price:99,requestId:id("far-offer")}));
+  await adminDb.collection("captainPresence").doc(captainA.uid).set({location:pickup,updatedAt:new Date(Date.now()-120_000)});
+  const staleNearby=await captainA.call("listNearbyTrips",{});
+  assert.equal(staleNearby.data.trips.length,0,"stale captain GPS must not receive open trips");
+  await adminDb.collection("captainPresence").doc(captainA.uid).set({location:pickup,updatedAt:new Date()});
   await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date()});
   const initialLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
   assert.equal(initialLocations.customerId,customer.uid);
