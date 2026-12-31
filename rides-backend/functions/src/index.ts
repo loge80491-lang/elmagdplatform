@@ -342,7 +342,7 @@ export const offerPrice = onCall(async r => {
 /** Only the trip's customer may accept or reject a captain's offer. Acceptance is atomic. */
 export const respondToOffer = onCall(async r => {
   const customerId=uid(r), {tripId,captainId,decision,requestId}=r.data??{};
-  if(typeof tripId!=="string"||typeof captainId!=="string"||typeof requestId!=="string"||requestId.length<8
+  if(typeof tripId!=="string"||tripId.length<8||typeof captainId!=="string"||captainId.length<8||typeof requestId!=="string"||requestId.length<8
     ||!["accept","reject"].includes(decision))
     throw new HttpsError("invalid-argument","بيانات الرد على العرض غير صحيحة");
   const tripRef=db.collection("trips").doc(tripId);
