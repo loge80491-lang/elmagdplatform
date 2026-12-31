@@ -3,7 +3,7 @@
 Date: 2026-12-30
 Baseline: `main` after PR #41 squash merge
 Branch: `work/shipping-pwa-contract-matrix-20261230`
-Validated PR head: `c139459abdb20b6d2124c5a5945c970cd7fd4432`
+Validated PR head: `a2edd5e8a755403aa0311c4ff44f2b399ecb7999`
 
 ## Purpose
 
@@ -27,13 +27,13 @@ The PR extends this suite to exercise the admin-disputes PWA login contract: `id
 
 ## Latest CI validation on PR head
 
-Commit `c139459abdb20b6d2124c5a5945c970cd7fd4432` passed all four PR workflows:
+Commit `a2edd5e8a755403aa0311c4ff44f2b399ecb7999` passed all four PR workflows:
 
 | Workflow | Run ID | Result | Verified scope |
 | --- | ---: | --- | --- |
-| Shipping API Container QA (Staging) | 52909896933 | PASS | Isolated Shipping API container build and QA |
-| Shipping isolated API verification | 52909896904 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests and expanded live API-backed PWA browser journeys |
-| Elmagd Platform R90 preflight | 52909896918 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |\n| Shipping Android APK (Staging) | 52909896943 | PASS | Dedicated Capacitor Android debug APK build; artifact uploaded for download |
+| Shipping API Container QA (Staging) | 52940070035 | PASS | Isolated Shipping API container build and QA |
+| Shipping isolated API verification | 52940069876 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests and expanded live API-backed PWA browser journeys |
+| Elmagd Platform R90 preflight | 52940069988 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |\n| Shipping Android APK (Staging) | 52940069985 | PASS | Dedicated Capacitor Android debug APK build; artifact uploaded for download |
 
 The shipping isolated workflow passes eleven real-browser journeys through the actual PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that shipment; guest quote-request creation and access-token issuance; carrier publication of an offer; customer retrieval and acceptance of the offer, creating a shipment; public tracking of the quote-created shipment; and shipping-admin login plus dispute-list retrieval; partner application submission and three private document uploads; admin document review and partner approval; carrier assignment to an eligible courier; and courier pickup, in-transit and delivered lifecycle transitions. The test asserts that both API-created tracking codes are rendered/retrieved through the real tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
 
