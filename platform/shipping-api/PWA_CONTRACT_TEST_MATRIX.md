@@ -7,7 +7,7 @@ Validated PR head: `452953baea9f20c4765b1bb4ace934b526edd0b9`
 
 ## Purpose
 
-This matrix records the real HTTP paths called by the current Shipping PWA clients before any API-base change. It is a test-planning and traceability artifact, not evidence that the live application is deployed or that every browser-to-live-server journey has passed.
+This matrix records the real HTTP paths called by the current Shipping PWA clients and their tested API contracts. It is a test-planning and traceability artifact, not evidence that the live application is deployed or that every browser-to-live-server journey has passed.
 
 ## Automated coverage
 
@@ -25,19 +25,22 @@ The PostgreSQL-backed integration suite at `platform/shipping-api/tests/auth.int
 
 The PR extends this suite to exercise the admin-disputes PWA login contract: `identity`, `device_label`, `actor.kind === "shipping_admin"`, `actor.state === "approved"`, and the `token` response alias.
 
-## Latest CI validation on PR head
+## Latest CI validation on implementation head
 
-Commit `452953baea9f20c4765b1bb4ace934b526edd0b9` passed all four PR workflows:
-
+Implementation commit `452953baea9f20c4765b1bb4ace934b526edd0b9` passed all four workflows:
+ 
 | Workflow | Run ID | Result | Verified scope |
 | --- | ---: | --- | --- |
 | Shipping API Container QA (Staging) | 52943178699 | PASS | Isolated container build and verification that startup rejects missing secrets |
 | Shipping isolated API verification | 52943178761 | PASS | Syntax, Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook checks and PWA browser journeys |
-| Elmagd Platform R90 preflight | 52940069988 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |\n| Shipping Android APK (Staging) | 52940069985 | PASS | Dedicated Capacitor Android debug APK build; artifact uploaded for download |
+| Elmagd Platform R90 preflight | 52943178708 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |
+| Shipping Android APK (Staging) | 52943178744 | PASS | Dedicated Capacitor Android debug APK build; artifact `18320274517` uploaded |
 
-The shipping isolated workflow passes eleven real-browser journeys through the actual PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that shipment; guest quote-request creation and access-token issuance; carrier publication of an offer; customer retrieval and acceptance of the offer, creating a shipment; public tracking of the quote-created shipment; and shipping-admin login plus dispute-list retrieval; partner application submission and three private document uploads; admin document review and partner approval; carrier assignment to an eligible courier; and courier pickup, in-transit and delivered lifecycle transitions. The test asserts that both API-created tracking codes are rendered/retrieved through the real tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
+A subsequent documentation-only commit, `a4173b6e7a48fb76232efcd0a78378167addf7a1`, corrected this matrix and did not change application code. The workflows above validate the implementation commit; GitHub may run the workflows again for the documentation update.
 
-The database hostname in the isolated Shipping workflow was corrected from `localhost` to the PostgreSQL service hostname `postgres`; the migration and subsequent database checks pass in CI. The Android Capacitor configuration now targets `https://elmagdeg.com/shipping-app/` rather than the WordPress root, with cleartext traffic disabled. The generated artifact is a debug APK, not a signed release build.
+The shipping isolated workflow passes the real-browser journeys through the actual PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs. Coverage includes carrier login/dashboard refresh and shipment creation; public tracking; guest quote-request creation; carrier offer publication; customer retrieval and acceptance; shipping-admin login and dispute-list retrieval; partner application submission and three private document uploads; admin document review and partner approval; carrier assignment to an eligible courier; and courier pickup, in-transit and delivered transitions. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
+
+The database hostname in the isolated Shipping workflow is the PostgreSQL service hostname `postgres`. The Android Capacitor configuration targets `https://elmagdeg.com/shipping-app/` rather than the WordPress root, with cleartext traffic disabled. The generated artifact is a debug APK, not a signed release build.
 
 ## PWA route inventory
 
@@ -77,9 +80,9 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 
 ## Remaining gates
 
-1. Provide an isolated HTTPS Staging runtime with independent database, private document storage and supervised worker, then execute the same user journeys end to end against that deployed runtime.
-2. After the expanded browser suite passes in CI, provide isolated HTTPS Staging and repeat the same partner, dispatch and shipment lifecycle journeys against that deployed runtime.
-3. Only after HTTPS Staging passes, evaluate API-base and Android URL changes. No URL change is included in this PR.
+1. Provide an isolated HTTPS Staging runtime with an independent database, private document storage and supervised worker, then execute the same user journeys against that deployed runtime.
+2. Install and verify the dedicated `/shipping-app/` route on the Staging origin, then validate the Android debug build on a physical device against that Staging service.
+3. After Staging acceptance, prepare a separately signed release APK and review production release prerequisites. This PR does not deploy Staging or Production.
 
 ## Explicit safety boundaries
 
