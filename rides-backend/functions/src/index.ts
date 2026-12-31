@@ -281,8 +281,8 @@ export const respondToOffer = onCall(async r => {
       tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
       return;
     }
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
-      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified")
+      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا أو تم حظره");
     const price=offer.data()!.price;
     tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
@@ -377,8 +377,14 @@ export const adminSetCommission = onCall(async r => {
   const actor=await requireAdmin(r), value=r.data?.commissionPercent;
   if(typeof value!=="number"||!Number.isFinite(value)||value<0||value>50)
     throw new HttpsError("invalid-argument","العمولة يجب أن تكون بين 0 و50 بالمئة");
-  await db.collection("adminSettings").doc("main").set({commissionPercent:value,updatedAt:FieldValue.serverTimestamp(),updatedBy:actor},{merge:true});
-  await db.collection("adminAudit").add({actor,action:"commission_update",commissionPercent:value,at:FieldValue.serverTimestamp()});
+  await db.runTransaction(async tx=>{
+    tx.set(db.collection("adminSettings").doc("main"),{
+      commissionPercent:value,updatedAt:FieldValue.serverTimestamp(),updatedBy:actor
+    },{merge:true});
+    tx.create(db.collection("adminAudit").doc(),{
+      actor,action:"commission_update",commissionPercent:value,at:FieldValue.serverTimestamp()
+    });
+  });
   return {commissionPercent:value};
 });
 /** Real wallet funding is intentionally disabled in this release. */
