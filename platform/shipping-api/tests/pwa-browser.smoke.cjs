@@ -238,6 +238,10 @@ async function main() {
     await page.locator('#signupForm button').click();
     const partnerResponse=await partnerResponsePromise;
     assert.equal(partnerResponse.status(),201,'PWA partner application was not created');
+    // The fetch response can resolve before the signup submit handler finishes
+    // revealing the private-document section; wait for the UI state transition.
+    await page.locator('#applicationDocuments').waitFor({state:'visible'});
+    await page.locator('#signupForm').waitFor({state:'hidden'});
     const partnerBody=await partnerResponse.json();
     const partnerId=partnerBody.application.id;
     const tinyPng=Buffer.from([137,80,78,71,13,10,26,10,0]);
