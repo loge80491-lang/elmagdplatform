@@ -1,13 +1,7 @@
 name: Deploy Elmagd Rides
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "rides-frontend/**"
-      - "rides-backend/firestore.rules"
-      - "rides-backend/firebase.json"
-      - ".github/workflows/deploy-rides.yml"
+  # Production deployment is manual only; merging code must not publish it automatically.
   workflow_dispatch:
 
 permissions:
