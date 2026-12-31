@@ -44,7 +44,11 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(created.data.tripId,tripId);
   const nearbyA=await captainA.call("listNearbyTrips",{});
-  assert.ok(nearbyA.data.trips.some(t=>t.id===tripId),"nearby dispatch returns the trip to a nearby verified captain");
+  const nearbyTrip=nearbyA.data.trips.find(t=>t.id===tripId);
+  assert.ok(nearbyTrip,"nearby dispatch returns the trip to a nearby verified captain");
+  assert.equal("destination" in nearbyTrip,false,"pre-selection dispatch must not disclose destination coordinates");
+  assert.equal("customerId" in nearbyTrip,false,"pre-selection dispatch must not disclose customer identity");
+  assert.equal("pickup" in nearbyTrip,true,"minimal dispatch retains pickup needed for a captain price offer");
   await adminDb.collection("captainPresence").doc(captainB.uid).set({location:point(31.2,30.1),updatedAt:new Date()});
   const nearbyB=await captainB.call("listNearbyTrips",{});
   assert.equal(nearbyB.data.trips.some(t=>t.id===tripId),false,"nearby dispatch hides trips outside the 15 km radius");
