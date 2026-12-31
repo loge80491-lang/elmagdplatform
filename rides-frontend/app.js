@@ -149,6 +149,13 @@ function setAuthMode(mode){
 $("loginMode").addEventListener("click",()=>setAuthMode("login"));
 $("registerMode").addEventListener("click",()=>setAuthMode("register"));
 setAuthMode("login");
+$("togglePassword").addEventListener("click",()=>{
+ const field=$("password"), visible=field.type==="password";
+ field.type=visible?"text":"password";
+ $("togglePassword").textContent=visible?"إخفاء":"إظهار";
+ $("togglePassword").setAttribute("aria-label",visible?"إخفاء كلمة المرور":"إظهار كلمة المرور");
+ $("togglePassword").setAttribute("aria-pressed",String(visible));
+});
 
 // Run authentication directly from each button click. This avoids relying on WebView form submitter behavior.
 async function handleAuth(mode,btn){
