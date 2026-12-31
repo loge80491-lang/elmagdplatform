@@ -37,9 +37,10 @@ const fare = (distance:number, minutes:number, tariff:any) => {
 };
 
 export const createTrip = onCall(async r => {
-  const customerId=uid(r), {pickup,destination,requestId}=r.data ?? {};
-  if (!pointOk(pickup)||!pointOk(destination)||typeof requestId!=="string"||requestId.length<12)
-    throw new HttpsError("invalid-argument","بيانات الرحلة أو requestId غير صحيحة");
+  const customerId=uid(r), {pickup,destination,requestId,vehicleType}=r.data ?? {};
+  if (!pointOk(pickup)||!pointOk(destination)||typeof requestId!=="string"||requestId.length<12
+    ||(vehicleType!==undefined&&![ "car","motorcycle","large_car" ].includes(vehicleType)))
+    throw new HttpsError("invalid-argument","بيانات الرحلة أو requestId أو نوع المركبة غير صحيحة");
   const ref=db.collection("trips").doc(requestId);
   const userRef=db.collection("users").doc(customerId);
   await db.runTransaction(async tx=>{
@@ -53,7 +54,7 @@ export const createTrip = onCall(async r => {
         throw new HttpsError("already-exists","requestId مستخدم لطلب مختلف");
       return;
     }
-    tx.create(ref,{customerId,captainId:null,pickup,destination,state:"requested" as State,requestedAt:FieldValue.serverTimestamp()});
+    tx.create(ref,{customerId,captainId:null,pickup,destination,vehicleType:vehicleType??"car",state:"requested" as State,requestedAt:FieldValue.serverTimestamp()});
     tx.create(db.collection("tripEvents").doc(requestId).collection("events").doc("created"),
       {actorId:customerId,from:null,to:"requested",at:FieldValue.serverTimestamp()});
     // Create the initial location record atomically with the trip to avoid racing an immediate captain acceptance.
