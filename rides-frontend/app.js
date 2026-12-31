@@ -229,8 +229,9 @@ async function handleAuth(mode,btn){
   adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
-  const messages={"auth/invalid-credential":"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا لم يكن لديك حساب، اختر «إنشاء حساب جديد».","auth/user-not-found":"لا يوجد حساب بهذا البريد. اختر «إنشاء حساب جديد».","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
-  msg("authMessage",messages[err.code]||err.message||"تعذر إتمام العملية.");
+  const messages={"auth/invalid-credential":"رفض Firebase بيانات الدخول. لا يمكن الجزم أن كلمة المرور وحدها هي السبب؛ تأكد من استخدام البريد نفسه الذي سُجل به الحساب في نسخة Staging، ومن اختيار نوع الحساب الصحيح.","auth/user-not-found":"لم يعثر Firebase على حساب بهذا البريد في مشروع Staging الحالي. تأكد من البريد المستخدم عند إنشاء الحساب.","auth/wrong-password":"Firebase أفاد بأن كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
+  const detail=err?.code?`\\nرمز التشخيص: ${err.code}`:"";
+  msg("authMessage",(messages[err.code]||err.message||"تعذر إتمام العملية.")+detail);
  }finally{
   registrationInProgress=false;
   authButtons.forEach(button=>setBusy(button,false));
