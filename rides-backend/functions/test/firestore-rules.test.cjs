@@ -173,6 +173,28 @@ test("Firestore rules allow only verified online captain to atomically accept an
  const bad=env.authenticatedContext("unverified-accept").firestore();
  await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
 });
+test("Firestore rules block suspended captains from direct trip acceptance and offer creation", async()=>{
+ const customerId="blocked-customer", blockedId="blocked-captain", tripId="blocked-captain-trip", offerTripId="blocked-captain-offer-trip";
+ await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
+  await setDoc(doc(db,"users",customerId),{role:"customer"});
+  await setDoc(doc(db,"captains",blockedId),{role:"captain",verificationStatus:"verified",availability:"online",blocked:true});
+  await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
+  await setDoc(doc(db,"trips",offerTripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+ });
+ const db=env.authenticatedContext(blockedId).firestore();
+ const tripRef=doc(db,"trips",tripId);
+ await assertFails(runTransaction(db,async tx=>{
+  await tx.get(tripRef); await tx.get(doc(db,"captains",blockedId));
+  tx.update(tripRef,{captainId:blockedId,state:"accepted",acceptedAt:serverTimestamp()});
+  tx.set(doc(db,"tripEvents",tripId,"events","accept_"+blockedId),{actorId:blockedId,from:"requested",to:"accepted",at:serverTimestamp()});
+  tx.set(doc(db,"tripLocations",tripId),{customerId,captainId:blockedId,updatedAt:serverTimestamp()},{merge:true});
+ }));
+ await assertFails(setDoc(doc(db,"trips",offerTripId,"offers",blockedId),{
+  captainId:blockedId,captainName:"Blocked Captain",price:100,status:"pending",
+  requestId:"blocked-offer-request-1",createdAt:serverTimestamp()
+ }));
+});
 test("Firestore rules deny offer creation by strangers and allow customer rejection only with matching event", async()=>{
  const customerId="reject-customer", captainId="reject-captain", tripId="reject-trip";
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
