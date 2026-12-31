@@ -46,6 +46,59 @@ jobs:
           done
       - name: Build isolated API container
         run: docker build --pull -t elmagdeg-shipping-api:staging ./platform/shipping-api
+      - name: Boot isolated staging stack and verify service health
+        working-directory: platform/shipping-api
+        env:
+          SHIPPING_DATABASE_PASSWORD: ci-runtime-db-password-0123456789abcdef
+          SESSION_TOKEN_PEPPER: ci-runtime-session-pepper-32-characters-minimum
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker compose -f compose.staging.yaml down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+
+          docker compose -f compose.staging.yaml build
+          docker compose -f compose.staging.yaml up -d db
+
+          for attempt in $(seq 1 40); do
+            db_health="$(docker inspect "$(docker compose -f compose.staging.yaml ps -q db)" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}')"
+            if [ "$db_health" = "healthy" ]; then
+              break
+            fi
+            if [ "$attempt" -eq 40 ]; then
+              docker compose -f compose.staging.yaml logs db
+              echo "Staging database did not become healthy."
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker compose -f compose.staging.yaml --profile tools run --rm migrate
+          docker compose -f compose.staging.yaml up -d api outbox-worker
+
+          for service in api outbox-worker; do
+            healthy=false
+            for attempt in $(seq 1 40); do
+              container_id="$(docker compose -f compose.staging.yaml ps -q "$service")"
+              service_health="$(docker inspect "$container_id" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}')"
+              if [ "$service_health" = "healthy" ]; then
+                healthy=true
+                break
+              fi
+              if [ "$service_health" = "unhealthy" ]; then
+                break
+              fi
+              sleep 2
+            done
+            if [ "$healthy" != true ]; then
+              docker compose -f compose.staging.yaml logs "$service"
+              echo "Staging service did not become healthy: $service"
+              exit 1
+            fi
+            echo "Staging service is healthy: $service"
+          done
+
       - name: Verify container starts with missing secrets rejected
         run: |
           if docker run --rm elmagdeg-shipping-api:staging 2>&1 | grep -q "Missing required environment variable"; then
