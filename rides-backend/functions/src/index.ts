@@ -72,7 +72,10 @@ export const acceptTrip = onCall(async r=>{
   const event=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locations=db.collection("tripLocations").doc(tripId);
   await db.runTransaction(async tx=>{
-    const [t,e,c]=await Promise.all([tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId))]);
+    const [t,e,c,presence]=await Promise.all([
+      tx.get(trip),tx.get(event),tx.get(db.collection("captains").doc(captainId)),
+      tx.get(db.collection("captainPresence").doc(captainId))
+    ]);
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(e.exists) {
       const d=t.data()!;
@@ -84,6 +87,10 @@ export const acceptTrip = onCall(async r=>{
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
     if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
+    const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
+    if(!presence.exists||!pointOk(presenceData?.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
+      ||km(presenceData.location,t.data()!.pickup)>15)
+      throw new HttpsError("failed-precondition","يجب أن تكون قريبًا من موقع الانطلاق وأن يكون موقعك محدثًا خلال آخر 90 ثانية");
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
     tx.create(event,{actorId:captainId,from:"requested",to:"accepted",at:FieldValue.serverTimestamp()});
     // Bind the captain to the location document in the same transaction as acceptance.
@@ -296,12 +303,19 @@ export const offerPrice = onCall(async r => {
   const captainRef=db.collection("captains").doc(captainId);
   const offerRef=tripRef.collection("offers").doc(captainId);
   await db.runTransaction(async tx=>{
-    const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
+    const [trip,captain,old,presence]=await Promise.all([
+      tx.get(tripRef),tx.get(captainRef),tx.get(offerRef),
+      tx.get(db.collection("captainPresence").doc(captainId))
+    ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(trip.data()?.state!=="requested"||trip.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
     if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
       throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
+    const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
+    if(!presence.exists||!pointOk(presenceData?.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
+      ||km(presenceData.location,trip.data()!.pickup)>15)
+      throw new HttpsError("failed-precondition","يجب أن تكون قريبًا من موقع الانطلاق وأن يكون موقعك محدثًا خلال آخر 90 ثانية");
     if(old.exists) {
       if(old.data()?.requestId===requestId&&old.data()?.captainId===captainId) return;
       throw new HttpsError("already-exists","سبق إرسال عرض لهذه الرحلة من حسابك");
@@ -363,6 +377,8 @@ export const saveContactPhone = onCall(async r => {
   const userRef=db.collection("users").doc(actor), captainRef=db.collection("captains").doc(actor);
   await db.runTransaction(async tx=>{
     const [u,c]=await Promise.all([tx.get(userRef),tx.get(captainRef)]);
+    if(u.exists&&u.data()?.blocked===true) throw new HttpsError("permission-denied","الحساب موقوف");
+    if(c.exists&&c.data()?.blocked===true) throw new HttpsError("permission-denied","الحساب موقوف");
     if(u.exists) tx.update(userRef,{phone,phoneUpdatedAt:FieldValue.serverTimestamp()});
     else if(c.exists) tx.update(captainRef,{phone,phoneUpdatedAt:FieldValue.serverTimestamp()});
     else throw new HttpsError("failed-precondition","ملف الحساب غير موجود");
