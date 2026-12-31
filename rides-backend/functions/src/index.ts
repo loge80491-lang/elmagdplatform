@@ -59,7 +59,7 @@ export const createTrip = onCall(async r => {
       return;
     }
     tx.create(ref,{customerId,captainId:null,pickup,destination,vehicleType:vehicleType??"car",state:"requested" as State,
-      dispatchRadiusKm:15,dispatchMaxCaptains:20,dispatchCaptainIds:selected.map(c=>c.id),
+      dispatchRadiusKm:15,dispatchMaxCaptains:20,
       dispatchCount:selected.length,requestedAt:FieldValue.serverTimestamp()});
     for(const captain of selected) {
       tx.create(ref.collection("invitedCaptains").doc(captain.id),{
