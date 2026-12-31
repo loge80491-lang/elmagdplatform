@@ -261,7 +261,7 @@ async function handleAuth(mode,btn){
    const phaseLabels={"admin-profile-read":"قراءة صلاحيات حساب الإدارة","profile-read":"قراءة ملف الحساب","profile-reread":"إعادة قراءة ملف الحساب بعد إنشائه","customer-profile-create":"إنشاء ملف العميل","captain-profile-create":"إنشاء ملف الكابتن","phone-save":"حفظ رقم الهاتف","profile-hydration":"تحميل بيانات الحساب بعد تسجيل الدخول"};
    const phase=phaseLabels[authStep]||"عملية Firebase ("+authStep+")";
    const explanation=code==="permission-denied"?"رفضت قواعد Firebase صلاحية هذه العملية.":"تعذر الاتصال بخدمة Firebase أثناء هذه العملية.";
-   msg("authMessage","تعذرت "+phase+": "+explanation+"\\nرمز التشخيص: "+code+"\\nمرحلة العملية: "+authStep+"\\nلا تغيّر كلمة المرور؛ احتفظ برمز التشخيص والمرحلة.");
+   msg("authMessage","تعذرت "+phase+": "+explanation+"\nرمز التشخيص: "+code+"\nمرحلة العملية: "+authStep+"\nلا تغيّر كلمة المرور؛ احتفظ برمز التشخيص والمرحلة.");
    return;
   }
   const messages={"auth/invalid-credential":"رفض Firebase بيانات الدخول. لا يمكن الجزم أن كلمة المرور وحدها هي السبب؛ تأكد من استخدام البريد نفسه الذي سُجل به الحساب في نسخة Staging، ومن اختيار نوع الحساب الصحيح.","auth/user-not-found":"لم يعثر Firebase على حساب بهذا البريد في مشروع Staging الحالي. تأكد من البريد المستخدم عند إنشاء الحساب.","auth/wrong-password":"Firebase أفاد بأن كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
