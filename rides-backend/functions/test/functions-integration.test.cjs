@@ -169,6 +169,8 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
   captainDoc = (await adminDb.collection("captains").doc(captain.uid).get()).data();
   assert.equal(captainDoc.blocked, true);
   assert.equal(captainDoc.availability, "offline");
+  await assert.rejects(captain.call("setCaptainAvailability", {availability:"online"}),
+    e => e.code === "functions/permission-denied");
 
   await admin.call("adminSetAccountBlocked", {
     accountId:customer.uid, accountType:"customer", blocked:true, reason:"integration test"
