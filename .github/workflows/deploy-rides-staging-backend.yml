@@ -2,15 +2,8 @@ name: Deploy Elmagd Rides Backend (Staging)
 run-name: Staging direct API deploy • ${{ github.ref_name }} • ${{ github.sha }}
 
 on:
+  # Manual dispatch only. Never deploy automatically on a push to the feature branch.
   workflow_dispatch:
-  push:
-    branches:
-      - test/nearby-dispatch-15km-max20
-    paths:
-      - ".github/workflows/deploy-rides-staging-backend.yml"
-      - "rides-backend/functions/**"
-      - "rides-backend/firebase.json"
-      - "rides-backend/firestore.rules"
 
 permissions:
   contents: read
@@ -23,6 +16,10 @@ concurrency:
 jobs:
   deploy-staging:
     name: WIF direct REST and gcloud deploy (rides staging only)
+    # Dispatch is accepted only from the reviewed rides staging branch.
+    if: github.ref == 'refs/heads/test/nearby-dispatch-15km-max20'
+    environment: rides-staging
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     env:
       ELMAGD_RIDES_STAGING_PROJECT_ID: ${{ vars.ELMAGD_RIDES_STAGING_PROJECT_ID }}
