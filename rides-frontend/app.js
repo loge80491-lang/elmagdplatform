@@ -12,7 +12,22 @@ if(required.some(k=>!firebaseConfig[k]||firebaseConfig[k].startsWith("REPLACE_")
   throw new Error("Firebase web config is incomplete");
 }
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), functions=getFunctions(app);
-async function readProfileDocuments(uid){ await enableNetwork(db); const [userSnap,captainSnap]=await Promise.all([getDocFromServer(doc(db,"users",uid)),getDocFromServer(doc(db,"captains",uid))]); return {userSnap,captainSnap}; }
+async function readProfileDocuments(uid){
+ await enableNetwork(db);
+ const reads=await Promise.allSettled([
+  getDocFromServer(doc(db,"users",uid)),
+  getDocFromServer(doc(db,"captains",uid))
+ ]);
+ const failed=reads.find(result=>result.status==="rejected");
+ if(failed){
+  const cause=failed.reason||{};
+  const error=new Error(cause.message||"Firestore profile read failed");
+  error.code=cause.code||"firestore/read-failed";
+  error.firestoreCause=cause;
+  throw error;
+ }
+ return {userSnap:reads[0].value,captainSnap:reads[1].value};
+}
 const call=name=>async data=>{
  try{return await httpsCallable(functions,name)(data);}
  catch(error){
@@ -228,7 +243,13 @@ async function handleAuth(mode,btn){
  }catch(err){
   adminLoginInProgress=false;
   registrationInProgress=false;
-  if(err?.code==="unavailable"||/client is offline|failed to get document/i.test(err?.message||"")){msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن تعذر الاتصال بقاعدة بيانات الحساب. تحقق من الإنترنت ثم أعد المحاولة.");return;}
+  if(err?.code==="unavailable"||err?.code==="permission-denied"||/client is offline|failed to get document/i.test(err?.message||"")){
+   console.error("Firestore profile lookup failed:",err?.code,err?.message,err?.firestoreCause);
+   const code=err?.code||"firestore/unknown";
+   const explanation=code==="permission-denied"?"قواعد Firestore رفضت قراءة ملف الحساب.":"تعذر على التطبيق الوصول إلى Firestore.";
+   msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن "+explanation+"\nرمز التشخيص: "+code+"\nلا تغيّر كلمة المرور؛ أرسل رمز التشخيص للدعم.");
+   return;
+  }
   const messages={"auth/invalid-credential":"رفض Firebase بيانات الدخول. لا يمكن الجزم أن كلمة المرور وحدها هي السبب؛ تأكد من استخدام البريد نفسه الذي سُجل به الحساب في نسخة Staging، ومن اختيار نوع الحساب الصحيح.","auth/user-not-found":"لم يعثر Firebase على حساب بهذا البريد في مشروع Staging الحالي. تأكد من البريد المستخدم عند إنشاء الحساب.","auth/wrong-password":"Firebase أفاد بأن كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
   const detail=err?.code?`\\nرمز التشخيص: ${err.code}`:"";
   msg("authMessage",(messages[err.code]||err.message||"تعذر إتمام العملية.")+detail);
