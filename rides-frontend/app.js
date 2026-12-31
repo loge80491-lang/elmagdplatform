@@ -251,7 +251,7 @@ async function handleAuth(mode,btn){
    }
   }
   authStep="profile-hydration";
-  await hydrateUser(u);
+  await hydrateUser(u,{throwOnError:true});
  }catch(err){
   adminLoginInProgress=false;
   registrationInProgress=false;
@@ -420,7 +420,7 @@ function subscribeCaptainTrips(){
  snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة</strong><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
  const controls=document.createElement("div");controls.className="actions";const b=document.createElement("button");b.textContent="قبول الرحلة";b.onclick=async()=>{b.disabled=true;try{await acceptTripDirect(d.id);await loadTrip(d.id);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(d.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};controls.append(b,price,offer);card.append(controls);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
 }
-async function hydrateUser(u){
+async function hydrateUser(u,{throwOnError=false}={}){
  user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
  try{
   const {userSnap:us,captainSnap:cs}=await readProfileDocuments(u.uid);
@@ -433,6 +433,6 @@ async function hydrateUser(u){
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
- }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
+ }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");if(throwOnError)throw e;}
 }
 onAuthStateChanged(auth,u=>{if(registrationInProgress||adminLoginInProgress)return;hydrateUser(u);});
