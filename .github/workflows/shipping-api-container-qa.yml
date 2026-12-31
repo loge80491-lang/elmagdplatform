@@ -29,6 +29,21 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           npm run check
+      - name: Validate isolated staging Compose configuration
+        working-directory: platform/shipping-api
+        env:
+          # Disposable CI-only values; never used by a deployed environment.
+          SHIPPING_DATABASE_PASSWORD: ci-compose-only-password-0123456789abcdef
+          SESSION_TOKEN_PEPPER: ci-compose-only-session-pepper-32-characters-minimum
+        run: |
+          docker compose -f compose.staging.yaml config --quiet
+          services="$(docker compose -f compose.staging.yaml config --services)"
+          for required in db migrate api outbox-worker; do
+            printf '%s\\n' "$services" | grep -Fxq "$required" || {
+              echo "Missing required staging service: $required"
+              exit 1
+            }
+          done
       - name: Build isolated API container
         run: docker build --pull -t elmagdeg-shipping-api:staging ./platform/shipping-api
       - name: Verify container starts with missing secrets rejected
