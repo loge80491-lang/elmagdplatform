@@ -93,7 +93,7 @@ const respondToOfferDirect=async(tripId,captainId,decision)=>{
 const point=(lat,lng)=>({lat:Number(lat),lng:Number(lng)});
 const validPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=-90&&p.lat<=90&&p.lng>=-180&&p.lng<=180;
 const mapLink=p=>`https://www.google.com/maps?q=${encodeURIComponent(p.lat+","+p.lng)}`;
-function stopLive(){stopCaptainPresenceWatch();if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
+function stopLive(){if(stopOffers){stopOffers();stopOffers=null;}if(stopChat){stopChat();stopChat=null;}chatTripId=null;if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;watchTripId=null;if(stopLocations){stopLocations();stopLocations=null;}liveMarkers={};liveMapTripId=null;if(liveMap){liveMap.remove();liveMap=null;}}
 function setBusy(btn,busy){if(btn)btn.disabled=busy;}
 function updateRequestRoute(){
  if(requestMarkers.destination)requestMarkers.destination.remove();
@@ -437,7 +437,7 @@ function subscribeCaptainTrips(){
  stopAvailableTrips=()=>{stopped=true;clearInterval(timer);};
 }
 async function hydrateUser(u){
- user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
+ user=u;if(!u){stopCaptainPresenceWatch();if(stopAvailableTrips){stopAvailableTrips();stopAvailableTrips=null;}stopLive();if(stopOwnTrips)stopOwnTrips();stopOwnTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
  try{
   const {userSnap:us,captainSnap:cs}=await readProfileDocuments(u.uid);
   profile=us.exists()?us.data():cs.exists()?{role:"captain",...cs.data()}:null;
