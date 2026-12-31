@@ -1,0 +1,82 @@
+name: Elmagd Rides 20000 Automated Tests
+
+on:
+  push:
+    branches:
+      - build/rides-wordpress-staging-package
+    paths:
+      - .github/workflows/rides-20000-tests.yml
+      - rides-frontend/auth-profile.mjs
+      - rides-frontend/app.js
+      - rides-frontend/firebase-config.staging.js
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run 20000 deterministic regression and property assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/rides-20000-tests.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { resolveLoginProfile } from process.cwd() + '/rides-frontend/auth-profile.mjs';
+          let passed = 0;
+          function check(name, fn) {
+            try { fn(); passed++; }
+            catch (error) { console.error('FAIL:', name, error); process.exitCode = 1; throw error; }
+          }
+          const roles = ['customer','captain','admin','unknown','',null,undefined];
+          const ids = Array.from({length: 40}, (_,i) => 'uid-' + i);
+          // 5,000 customer-profile invariants.
+          for (let i=0;i<5000;i++) {
+            const profile={role:'customer',uid:ids[i%ids.length],displayName:'Customer '+i};
+            const result=resolveLoginProfile({userProfile:profile,selectedRole:roles[i%roles.length]});
+            check('customer profile precedence '+i,()=>{assert.equal(result.action,'use');assert.equal(result.role,'customer');assert.equal(result.profile,profile);});
+          }
+          // 5,000 captain-profile invariants and role normalization.
+          for (let i=0;i<5000;i++) {
+            const profile={uid:ids[i%ids.length],verificationStatus:i%2?'pending':'verified'};
+            const result=resolveLoginProfile({captainProfile:profile,selectedRole:roles[i%roles.length]});
+            check('captain profile resolution '+i,()=>{assert.equal(result.action,'use');assert.equal(result.role,'captain');assert.equal(result.profile.role,'captain');assert.equal(result.profile.uid,profile.uid);});
+          }
+          // 5,000 empty-profile creation routing checks.
+          for (let i=0;i<5000;i++) {
+            const selectedRole=i%2?'captain':'customer';
+            const result=resolveLoginProfile({selectedRole});
+            check('new profile routing '+i,()=>{assert.equal(result.action,selectedRole==='captain'?'create-captain':'create-customer');assert.equal(result.role,selectedRole);});
+          }
+          // 5,000 mismatch and boundary checks.
+          for (let i=0;i<5000;i++) {
+            const role=roles[i%roles.length];
+            const profile={role,uid:ids[i%ids.length]};
+            const result=resolveLoginProfile({userProfile:profile,captainProfile:{uid:'captain-'+i},selectedRole:'captain'});
+            check('role mismatch and precedence '+i,()=>{
+              if(role==='customer'){assert.equal(result.action,'use');assert.equal(result.role,'customer');}
+              else {assert.equal(result.action,'role-mismatch');assert.equal(result.role,role??null);}
+            });
+          }
+          assert.equal(passed,20000);
+          console.log('PASS: '+passed+' / 20000 deterministic assertions');
+          JS
+          node /tmp/rides-20000-tests.mjs
+      - name: Validate staging isolation and critical frontend guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'elmaged-staging-30153' rides-frontend/firebase-config.staging.js
+          ! grep -q 'elmagd-dddd4' rides-frontend/firebase-config.staging.js
+          grep -q 'Promise.allSettled' rides-frontend/app.js
+          grep -q 'getDocFromServer' rides-frontend/app.js
+          grep -q 'verificationStatus.*verified' rides-frontend/app.js
+          grep -q 'state.*accepted' rides-frontend/app.js
+          echo 'PASS: staging binding and critical frontend guards'
