@@ -37,10 +37,28 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
 
   const tripId=id("trip");
   const pickup=point(30.0444,31.2357), destination=point(30.0626,31.2497);
+  await adminDb.collection("captainPresence").doc(captainA.uid).set({location:pickup,updatedAt:new Date()});
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date()});
   await assert.rejects(customer.call("createTrip",{pickup:point(91,31),destination,requestId:id("bad-coordinate")}));
   await assert.rejects(captainA.call("createTrip",{pickup,destination,requestId:id("captain-trip")}));
   const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(created.data.tripId,tripId);
+  const nearbyA=await captainA.call("listNearbyTrips",{});
+  const nearbyTrip=nearbyA.data.trips.find(t=>t.id===tripId);
+  assert.ok(nearbyTrip,"nearby dispatch returns the trip to a nearby verified captain");
+  assert.equal("destination" in nearbyTrip,false,"pre-selection dispatch must not disclose destination coordinates");
+  assert.equal("customerId" in nearbyTrip,false,"pre-selection dispatch must not disclose customer identity");
+  assert.equal("pickup" in nearbyTrip,true,"minimal dispatch retains pickup needed for a captain price offer");
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:point(31.2,30.1),updatedAt:new Date()});
+  const nearbyB=await captainB.call("listNearbyTrips",{});
+  assert.equal(nearbyB.data.trips.some(t=>t.id===tripId),false,"nearby dispatch hides trips outside the 15 km radius");
+  await assert.rejects(captainB.call("acceptTrip",{tripId,requestId:id("far-accept")}));
+  await assert.rejects(captainB.call("offerPrice",{tripId,price:99,requestId:id("far-offer")}));
+  await adminDb.collection("captainPresence").doc(captainA.uid).set({location:pickup,updatedAt:new Date(Date.now()-120_000)});
+  const staleNearby=await captainA.call("listNearbyTrips",{});
+  assert.equal(staleNearby.data.trips.length,0,"stale captain GPS must not receive open trips");
+  await adminDb.collection("captainPresence").doc(captainA.uid).set({location:pickup,updatedAt:new Date()});
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date()});
   const initialLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
   assert.equal(initialLocations.customerId,customer.uid);
   assert.equal(initialLocations.captainId,null,"new trip location record must be initialized atomically with trip creation");
@@ -107,6 +125,10 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"accept",requestId:id("blocked-offer-accept")}),
     e => e.code === "functions/failed-precondition");
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date(Date.now()-120_000)});
+  await assert.rejects(customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("stale-offer-accept")}),
+    e => e.code === "functions/failed-precondition");
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date()});
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
   const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
   assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
@@ -132,6 +154,10 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const pending=await captainRequest.call("requestCaptainAccess",{displayName:"Pending Captain"});
   assert.equal(pending.data.verificationStatus,"pending");
   await assert.rejects(captainRequest.call("setCaptainAvailability",{availability:"online"}));
+  const blockedCustomer=await makeActor("blocked-customer");
+  await adminDb.collection("users").doc(blockedCustomer.uid).set({displayName:"Blocked Customer",role:"customer",blocked:true});
+  await assert.rejects(blockedCustomer.call("createTrip",{pickup,destination,requestId:id("blocked-create")}));
+  await assert.rejects(blockedCustomer.call("saveContactPhone",{phone:"201000000099"}));
 });
 
 
