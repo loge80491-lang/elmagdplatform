@@ -53,6 +53,8 @@ service cloud.firestore {
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
       return signedIn() && request.auth.uid == captainId && verifiedOnlineCaptain()
+        && exists(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(captainId))
+        && get(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(captainId)).data.status == 'invited'
         && trip.state == 'requested' && trip.captainId == null
         && request.resource.data.keys().hasAll(['captainId','captainName','price','status','requestId','createdAt'])
         && request.resource.data.keys().hasOnly(['captainId','captainName','price','status','requestId','createdAt'])
@@ -66,7 +68,10 @@ service cloud.firestore {
       let eventId = 'accept_' + request.auth.uid;
       let eventPath = /databases/$(database)/documents/tripEvents/$(tripId)/events/$(eventId);
       let locationPath = /databases/$(database)/documents/tripLocations/$(tripId);
-      return signedIn() && verifiedOnlineCaptain() && resource.data.state == 'requested' && resource.data.captainId == null
+      return signedIn() && verifiedOnlineCaptain()
+        && exists(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid))
+        && get(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid)).data.status == 'invited'
+        && resource.data.state == 'requested' && resource.data.captainId == null
         && request.resource.data.captainId == request.auth.uid && request.resource.data.state == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','acceptedAt'])
         && request.resource.data.acceptedAt == request.time
@@ -86,6 +91,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['captainId','state','agreedPrice','acceptedAt','acceptedOfferId'])
         && request.resource.data.acceptedOfferId == captainId && request.resource.data.acceptedAt == request.time
         && verifiedCaptain(captainId) && !captainBlocked(captainId)
+        && exists(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(captainId))
+        && get(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(captainId)).data.status == 'invited'
         && get(offerPath).data.status == 'pending' && getAfter(offerPath).data.status == 'accepted'
         && request.resource.data.agreedPrice == get(offerPath).data.price
         && getAfter(eventPath).data.actorId == request.auth.uid && getAfter(eventPath).data.captainId == captainId
@@ -160,8 +167,10 @@ service cloud.firestore {
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
       allow read: if isAdmin() || tripMember(resource.data)
-        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
-      allow create: if validTripCreate(tripId);
+        || (signedIn() && resource.data.state == 'requested'
+          && exists(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid))
+          && get(/databases/$(database)/documents/trips/$(tripId)/invitedCaptains/$(request.auth.uid)).data.status == 'invited');
+      allow create: if false;
       allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
       allow delete: if false;
     }
@@ -174,6 +183,13 @@ service cloud.firestore {
         allow update: if validOfferResponse(tripId, captainId);
         allow delete: if false;
       }
+    }
+    match /{path=**}/invitedCaptains/{captainId} {
+      // Collection-group listeners must be provably scoped to the signed-in captain.
+      allow get: if signedIn() && request.auth.uid == captainId
+        && resource.data.captainId == request.auth.uid;
+      allow list: if signedIn() && resource.data.captainId == request.auth.uid;
+      allow write: if false;
     }
     match /trips/{tripId}/messages/{messageId} {
       function parentTrip() {
