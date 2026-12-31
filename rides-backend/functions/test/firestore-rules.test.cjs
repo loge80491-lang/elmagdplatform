@@ -168,8 +168,10 @@ test("Firestore rules keep trip acceptance server-authoritative, including for v
   tx.set(doc(db,"tripEvents",tripId,"events","accept_"+captainId),{actorId:captainId,from:"requested",to:"accepted",at:serverTimestamp()});
   tx.set(doc(db,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
- const adminDb=env.withSecurityRulesDisabled(ctx=>ctx.firestore());
- assert.equal((await getDoc(doc(adminDb,"trips",tripId))).data().captainId,null);
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const adminDb=ctx.firestore();
+  assert.equal((await getDoc(doc(adminDb,"trips",tripId))).data().captainId,null);
+ });
  const bad=env.authenticatedContext("unverified-accept").firestore();
  await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
 });
