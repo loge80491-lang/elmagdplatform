@@ -145,7 +145,16 @@ service cloud.firestore {
     match /captains/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationStatus','availability','adminUpdatedAt','adminUpdatedBy','blocked','blockedReason','blockedAt']) && ((!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationStatus','availability'])) || (request.resource.data.verificationStatus in ['pending','verified','rejected','suspended'] && request.resource.data.availability == 'offline')) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked','blockedReason','blockedAt']) || (request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time)) && request.resource.data.adminUpdatedBy == request.auth.uid);
-      allow create, delete: if false;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['displayName','role','verificationStatus','availability','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayName','role','verificationStatus','availability','createdAt'])
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() >= 2 && request.resource.data.displayName.size() <= 100
+        && request.resource.data.role == 'captain'
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.availability == 'offline'
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/users/$(uid));
+      allow delete: if false;
     }
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
