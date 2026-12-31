@@ -56,19 +56,17 @@ jobs:
           This package binds only to Firebase project elmaged-staging-30153.
           It does not deploy Firebase rules, Cloud Functions, billing, or production assets.
           TXT
-          cd dist
-          zip -qr elmagd-rides-staging.zip elmagd-rides
       - name: Validate package structure and staging Firebase binding
         shell: bash
         run: |
           set -euo pipefail
-          unzip -l dist/elmagd-rides-staging.zip
+          test -f dist/elmagd-rides/elmagd-rides.php
           grep -q 'elmaged-staging-30153' dist/elmagd-rides/app/firebase-config.js
           ! grep -q 'elmagd-dddd4' dist/elmagd-rides/app/firebase-config.js
-      - name: Upload WordPress plugin ZIP
+      - name: Upload WordPress plugin directory
         uses: actions/upload-artifact@v4
         with:
           name: elmagd-rides-wordpress-staging-plugin
-          path: dist/elmagd-rides-staging.zip
+          path: dist/elmagd-rides/
           if-no-files-found: error
           retention-days: 7
