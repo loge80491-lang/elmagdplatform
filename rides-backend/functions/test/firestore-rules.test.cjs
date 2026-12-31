@@ -181,6 +181,9 @@ test("Firestore rules block suspended captains from direct trip acceptance and o
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
   await setDoc(doc(db,"trips",offerTripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
+  const activeTripId="blocked-captain-active-trip";
+  await setDoc(doc(db,"trips",activeTripId),{customerId,captainId:blockedId,state:"started",requestedAt:new Date()});
+  await setDoc(doc(db,"tripLocations",activeTripId),{customerId,captainId:blockedId,createdAt:new Date()});
  });
  const db=env.authenticatedContext(blockedId).firestore();
  const tripRef=doc(db,"trips",tripId);
@@ -193,6 +196,9 @@ test("Firestore rules block suspended captains from direct trip acceptance and o
  await assertFails(setDoc(doc(db,"trips",offerTripId,"offers",blockedId),{
   captainId:blockedId,captainName:"Blocked Captain",price:100,status:"pending",
   requestId:"blocked-offer-request-1",createdAt:serverTimestamp()
+ }));
+ await assertFails(updateDoc(doc(db,"tripLocations","blocked-captain-active-trip"),{
+  captainId:blockedId,updatedAt:serverTimestamp()
  }));
 });
 test("Firestore rules deny offer creation by strangers and allow customer rejection only with matching event", async()=>{
