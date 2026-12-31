@@ -96,12 +96,13 @@ The database hostname in the isolated Shipping workflow is the PostgreSQL servic
 
 ## Gate status
 
-- [x] Shipping API container QA on current PR head (`52943178699`).
-- [x] Shipping PostgreSQL migration and isolation checks on current PR head (`52943178761`).
+- [x] Shipping API container QA on the validated implementation head (`52943178699`).
+- [x] Shipping PostgreSQL migration and isolation checks on the validated implementation head (`52943178761`).
 - [x] Shipping API integration, authentication, lifecycle, notification outbox and webhook checks.
-- [x] Eleven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs (`52943178761`).
+- [x] PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs (`52943178761`).
 - [x] Guest quote offer publication and acceptance, followed by tracking of the resulting shipment.
 - [ ] Isolated HTTPS Staging end-to-end validation.
-- [x] Expanded partner document upload/review, courier assignment and shipment lifecycle browser coverage passes on the validated implementation head in CI.\n- [x] Android debug APK build completed and artifact uploaded; this is not a signed release APK.
+- [x] Partner document upload/review, courier assignment and shipment lifecycle browser coverage passed on the validated implementation head.
+- [x] Android debug APK build completed and artifact `18320274517` uploaded; this is not a signed release APK.
 
 PR #43 remains open and unmerged. CI success is not a deployment signal.
