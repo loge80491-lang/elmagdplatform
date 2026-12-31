@@ -2,6 +2,12 @@ name: Rides Android APK (Staging)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "rides-frontend/**"
+      - "rides-android/**"
+      - ".github/workflows/rides-android-apk.yml"
   pull_request:
     paths:
       - "rides-frontend/**"
