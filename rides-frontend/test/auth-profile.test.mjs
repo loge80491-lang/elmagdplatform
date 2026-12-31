@@ -26,10 +26,10 @@ test("repairs an Auth-only customer account after interrupted registration", () 
   );
 });
 
-test("does not create an unapproved captain profile", () => {
+test("creates a new captain profile for self-registration, pending approval", () => {
   assert.deepEqual(
     resolveLoginProfile({ selectedRole: "captain" }),
-    { action: "missing", role: "captain" }
+    { action: "create-captain", role: "captain" }
   );
 });
 
