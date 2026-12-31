@@ -31,6 +31,8 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
   await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
   await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
+  await captainA.call("updateCaptainPresence",{location:point(30.045,31.236)});
+  await captainB.call("updateCaptainPresence",{location:point(30.046,31.237)});
   await customer.call("saveContactPhone",{phone:"201000000001"});
   await captainA.call("saveContactPhone",{phone:"201000000002"});
   await captainB.call("saveContactPhone",{phone:"201000000003"});
@@ -41,6 +43,8 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(captainA.call("createTrip",{pickup,destination,requestId:id("captain-trip")}));
   const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
   assert.equal(created.data.tripId,tripId);
+  assert.equal(created.data.dispatchCount,2,"only the two fresh nearby test captains should be invited");
+  assert.equal((await adminDb.collection("trips").doc(tripId).collection("invitedCaptains").get()).size,2);
   const initialLocations=(await adminDb.collection("tripLocations").doc(tripId).get()).data();
   assert.equal(initialLocations.customerId,customer.uid);
   assert.equal(initialLocations.captainId,null,"new trip location record must be initialized atomically with trip creation");
@@ -134,6 +138,44 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(captainRequest.call("setCaptainAvailability",{availability:"online"}));
 });
 
+
+test("callable dispatch invites only the nearest 20 of 25+ eligible captains within 15km", async () => {
+  const customer=await makeActor("dispatch-customer");
+  await adminDb.collection("users").doc(customer.uid).set({displayName:"Dispatch Customer",role:"customer"});
+  const pickup=point(30.0444,31.2357), destination=point(30.06,31.25);
+  // Keep this fixture independent from captains registered in earlier integration tests.
+  const priorPresence=await adminDb.collection("captainPresence").get();
+  await Promise.all(priorPresence.docs.map(snapshot=>snapshot.ref.delete()));
+  const captainIds=[];
+  for(let i=0;i<25;i++){
+    const captainId="dispatch-near-"+i+"-"+serial;
+    captainIds.push(captainId);
+    const location=point(30.0444+i*0.001,31.2357);
+    await adminDb.collection("captains").doc(captainId).set({
+      role:"captain",verificationStatus:"verified",availability:"online",blocked:false
+    });
+    await adminDb.collection("captainPresence").doc(captainId).set({
+      captainId,role:"captain",verificationStatus:"verified",availability:"online",blocked:false,
+      lastLocation:location,lastLocationAt:new Date()
+    });
+  }
+  const farId="dispatch-far-"+serial;
+  await adminDb.collection("captains").doc(farId).set({role:"captain",verificationStatus:"verified",availability:"online",blocked:false});
+  await adminDb.collection("captainPresence").doc(farId).set({
+    captainId:farId,role:"captain",verificationStatus:"verified",availability:"online",blocked:false,
+    lastLocation:point(30.35,31.2357),lastLocationAt:new Date()
+  });
+  const tripId=id("dispatch-limit");
+  const created=await customer.call("createTrip",{pickup,destination,requestId:tripId});
+  assert.equal(created.data.dispatchCount,20);
+  const invites=await adminDb.collection("trips").doc(tripId).collection("invitedCaptains").get();
+  assert.equal(invites.size,20);
+  const invitedIds=invites.docs.map(d=>d.id);
+  assert.deepEqual([...invitedIds].sort(),captainIds.slice(0,20).sort());
+  assert.ok(!invitedIds.includes(farId));
+  const distances=invites.docs.map(d=>d.data().distanceKm);
+  assert.ok(distances.every(d=>d<=15));
+});
 
 test("admin integration: approval, blocking, commission, wallet idempotency and trip overview", async () => {
   const admin = await makeActor("admin");
