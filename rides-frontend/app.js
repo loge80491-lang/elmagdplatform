@@ -65,14 +65,7 @@ const acceptTripDirect=async tripId=>{
  });
 };
 const offerPriceDirect=async(tripId,price)=>{
- const tripRef=doc(db,"trips",tripId), captainRef=doc(db,"captains",user.uid), offerRef=doc(db,"trips",tripId,"offers",user.uid);
- await runTransaction(db,async tx=>{
-  const [trip,captain,old]=await Promise.all([tx.get(tripRef),tx.get(captainRef),tx.get(offerRef)]);
-  if(!trip.exists()||trip.data().state!=="requested"||trip.data().captainId)throw new Error("الرحلة لم تعد متاحة للعروض.");
-  if(!captain.exists()||captain.data().role!=="captain"||captain.data().verificationStatus!=="verified"||captain.data().availability!=="online")throw new Error("تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط.");
-  if(old.exists()){if(old.data().captainId===user.uid)return;throw new Error("سبق إرسال عرض لهذه الرحلة من حسابك.");}
-  tx.set(offerRef,{captainId:user.uid,captainName:String(captain.data().displayName||"كابتن").slice(0,100),price:Math.round(price*100)/100,status:"pending",requestId:requestId(),createdAt:serverTimestamp()});
- });
+ await call("offerPrice")({tripId,price,requestId:requestId()});
 };
 const respondToOfferDirect=async(tripId,captainId,decision)=>{
  const tripRef=doc(db,"trips",tripId), offerRef=doc(db,"trips",tripId,"offers",captainId), eventRef=doc(db,"tripEvents",tripId,"events","offer_"+captainId+"_"+decision), captainRef=doc(db,"captains",captainId), locationRef=doc(db,"tripLocations",tripId);
@@ -420,15 +413,12 @@ function subscribeCaptainTrips(){
     const title=document.createElement("strong");title.textContent="طلب رحلة قريب — "+Number(t.distanceKm).toFixed(1)+" كم";
     const p1=document.createElement("p");p1.textContent="نقطة الانطلاق: ";
     const a1=document.createElement("a");a1.target="_blank";a1.rel="noopener";a1.href=mapLink(t.pickup);a1.textContent="عرض الموقع";p1.append(a1);
-    const p2=document.createElement("p");p2.textContent="الوجهة: ";
-    const a2=document.createElement("a");a2.target="_blank";a2.rel="noopener";a2.href=mapLink(t.destination);a2.textContent="عرض الموقع";p2.append(a2);
+    const privacy=document.createElement("p");privacy.textContent="ستظهر الوجهة وبيانات الرحلة بعد اختيار العميل لعرضك.";
     const controls=document.createElement("div");controls.className="actions";
-    const accept=document.createElement("button");accept.textContent="قبول الرحلة";
-    accept.onclick=async()=>{accept.disabled=true;try{await acceptTripDirect(t.id);await loadTrip(t.id);}catch(e){accept.disabled=false;alert(e.message||"لم تعد الرحلة متاحة.");}};
     const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";
-    const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";
+    const offer=document.createElement("button");offer.type="button";offer.textContent="إرسال عرض سعر";offer.className="secondary";
     offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا.");return;}offer.disabled=true;try{await offerPriceDirect(t.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};
-    controls.append(accept,price,offer);card.append(title,p1,p2,controls);el.append(card);
+    controls.append(price,offer);card.append(title,p1,privacy,controls);el.append(card);
    }
   }catch(e){if(!stopped)msg("captainStatus","تعذر تحميل الرحلات القريبة: "+(e.message||""));}
   finally{loading=false;}
