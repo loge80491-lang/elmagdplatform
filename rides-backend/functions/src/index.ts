@@ -151,8 +151,13 @@ export const updateCaptainLocation = onCall(async r=>{
   if(typeof tripId!=="string"||!pointOk(location))
     throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
   await db.runTransaction(async tx=>{
-    const trip=await tx.get(db.collection("trips").doc(tripId));
+    const [trip,captain]=await Promise.all([
+      tx.get(db.collection("trips").doc(tripId)),
+      tx.get(db.collection("captains").doc(captainId))
+    ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    if(!captain.exists||captain.data()?.blocked===true)
+      throw new HttpsError("permission-denied","تحديث الموقع غير متاح للحساب المحظور");
     const d=trip.data()!;
     if(d.captainId!==captainId)
       throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
