@@ -151,8 +151,13 @@ export const updateCaptainLocation = onCall(async r=>{
   if(typeof tripId!=="string"||!pointOk(location))
     throw new HttpsError("invalid-argument","بيانات الموقع غير صحيحة");
   await db.runTransaction(async tx=>{
-    const trip=await tx.get(db.collection("trips").doc(tripId));
+    const [trip,captain]=await Promise.all([
+      tx.get(db.collection("trips").doc(tripId)),
+      tx.get(db.collection("captains").doc(captainId))
+    ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
+    if(!captain.exists||captain.data()?.blocked===true)
+      throw new HttpsError("permission-denied","تحديث الموقع غير متاح للحساب المحظور");
     const d=trip.data()!;
     if(d.captainId!==captainId)
       throw new HttpsError("permission-denied","الموقع متاح للكابتن المعيّن فقط");
@@ -220,7 +225,7 @@ export const setCaptainAvailability = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
-    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.verificationStatus!=="verified")
+    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.blocked===true||snap.data()?.verificationStatus!=="verified")
       throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
   });
@@ -281,8 +286,8 @@ export const respondToOffer = onCall(async r => {
       tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
       return;
     }
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified")
-      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified")
+      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا أو تم حظره");
     const price=offer.data()!.price;
     tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
@@ -377,8 +382,14 @@ export const adminSetCommission = onCall(async r => {
   const actor=await requireAdmin(r), value=r.data?.commissionPercent;
   if(typeof value!=="number"||!Number.isFinite(value)||value<0||value>50)
     throw new HttpsError("invalid-argument","العمولة يجب أن تكون بين 0 و50 بالمئة");
-  await db.collection("adminSettings").doc("main").set({commissionPercent:value,updatedAt:FieldValue.serverTimestamp(),updatedBy:actor},{merge:true});
-  await db.collection("adminAudit").add({actor,action:"commission_update",commissionPercent:value,at:FieldValue.serverTimestamp()});
+  await db.runTransaction(async tx=>{
+    tx.set(db.collection("adminSettings").doc("main"),{
+      commissionPercent:value,updatedAt:FieldValue.serverTimestamp(),updatedBy:actor
+    },{merge:true});
+    tx.create(db.collection("adminAudit").doc(),{
+      actor,action:"commission_update",commissionPercent:value,at:FieldValue.serverTimestamp()
+    });
+  });
   return {commissionPercent:value};
 });
 /** Real wallet funding is intentionally disabled in this release. */

@@ -103,6 +103,9 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await captainB.call("offerPrice",{tripId:offerTrip,price:175.5,requestId:id("offer-b")});
   const offerA=(await adminDb.collection("trips").doc(offerTrip).collection("offers").doc(captainA.uid).get()).data();
   assert.equal(offerA.price,150);assert.equal(offerA.status,"pending");
+  await adminDb.collection("captains").doc(captainA.uid).update({blocked:true});
+  await assert.rejects(customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"accept",requestId:id("blocked-offer-accept")}),
+    e => e.code === "functions/failed-precondition");
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
   const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
@@ -166,6 +169,8 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
   captainDoc = (await adminDb.collection("captains").doc(captain.uid).get()).data();
   assert.equal(captainDoc.blocked, true);
   assert.equal(captainDoc.availability, "offline");
+  await assert.rejects(captain.call("setCaptainAvailability", {availability:"online"}),
+    e => e.code === "functions/permission-denied");
 
   await admin.call("adminSetAccountBlocked", {
     accountId:customer.uid, accountType:"customer", blocked:true, reason:"integration test"
