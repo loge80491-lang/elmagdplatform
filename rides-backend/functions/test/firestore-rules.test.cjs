@@ -71,11 +71,10 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(getDoc(doc(env.authenticatedContext("customer-4").firestore(),"tripLocations","finished")));
   await assertFails(getDoc(doc(env.authenticatedContext("customer-5").firestore(),"tripLocations","cancelled")));
   await assertFails(setDoc(doc(customer,"tripLocations","owned"),{customerId:"privacy-customer-1",captain:{lat:0,lng:0}}));
-  await assertSucceeds(getDoc(doc(verified,"trips","open")));
+  await assertFails(getDoc(doc(verified,"trips","open")));
   await assertFails(getDoc(doc(pending,"trips","open")));
   const openQuery=query(collection(verified,"trips"),where("state","==","requested"),orderBy("requestedAt","asc"));
-  const results=await assertSucceeds(getDocs(openQuery));
-  assert.ok(results.size>=2);
+  await assertFails(getDocs(openQuery));
 });
 test("Firestore rules allow only atomic customer trip creation with matching event and location", async () => {
   const customerId="trip-create-customer";
