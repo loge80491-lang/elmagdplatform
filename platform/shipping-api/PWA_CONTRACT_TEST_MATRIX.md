@@ -102,6 +102,6 @@ The database hostname in the isolated Shipping workflow is the PostgreSQL servic
 - [x] Eleven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs (`52943178761`).
 - [x] Guest quote offer publication and acceptance, followed by tracking of the resulting shipment.
 - [ ] Isolated HTTPS Staging end-to-end validation.
-- [x] Expanded partner document upload/review, courier assignment and shipment lifecycle browser coverage passes on the latest PR head in CI.\n- [x] Android debug APK build completed and artifact uploaded; this is not a signed release APK.
+- [x] Expanded partner document upload/review, courier assignment and shipment lifecycle browser coverage passes on the validated implementation head in CI.\n- [x] Android debug APK build completed and artifact uploaded; this is not a signed release APK.
 
 PR #43 remains open and unmerged. CI success is not a deployment signal.
