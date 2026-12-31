@@ -76,10 +76,10 @@ jobs:
           ]
           missing = [name for name in permissions if f'android:name="{name}"' not in s]
           if missing:
-              additions = "\\n".join(
+              additions = "\n".join(
                   f'    <uses-permission android:name="{name}" />' for name in missing
               )
-              s = s.replace(marker, marker + "\\n" + additions, 1)
+              s = s.replace(marker, marker + "\n" + additions, 1)
               p.write_text(s)
           remaining = [name for name in permissions if f'android:name="{name}"' not in p.read_text()]
           if remaining:
