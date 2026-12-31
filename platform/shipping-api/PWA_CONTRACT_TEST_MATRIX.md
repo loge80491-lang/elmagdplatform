@@ -3,7 +3,7 @@
 Date: 2026-12-30
 Baseline: `main` after PR #41 squash merge
 Branch: `work/shipping-pwa-contract-matrix-20261230`
-Validated browser-test commit: `e9157e443beb9af19517d359981e393e75574995`
+Validated PR head: `c139459abdb20b6d2124c5a5945c970cd7fd4432`
 
 ## Purpose
 
@@ -27,13 +27,13 @@ The PR extends this suite to exercise the admin-disputes PWA login contract: `id
 
 ## Latest CI validation on PR head
 
-Commit `e9157e443beb9af19517d359981e393e75574995` passed all three current PR workflows:
+Commit `c139459abdb20b6d2124c5a5945c970cd7fd4432` passed all four PR workflows:
 
 | Workflow | Run ID | Result | Verified scope |
 | --- | ---: | --- | --- |
-| Shipping API Container QA (Staging) | 52770955442 | PASS | API source checks, isolated API container build/start, missing-secret rejection |
-| Shipping isolated API verification | 52770955422 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests, seven live API-backed PWA browser journeys |
-| Elmagd Platform R90 preflight | 52770955423 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |
+| Shipping API Container QA (Staging) | 52909896933 | PASS | Isolated Shipping API container build and QA |
+| Shipping isolated API verification | 52909896904 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests and expanded live API-backed PWA browser journeys |
+| Elmagd Platform R90 preflight | 52909896918 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |\n| Shipping Android APK (Staging) | 52909896943 | PASS | Dedicated Capacitor Android debug APK build; artifact uploaded for download |
 
 The shipping isolated workflow passes eleven real-browser journeys through the actual PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that shipment; guest quote-request creation and access-token issuance; carrier publication of an offer; customer retrieval and acceptance of the offer, creating a shipment; public tracking of the quote-created shipment; and shipping-admin login plus dispute-list retrieval; partner application submission and three private document uploads; admin document review and partner approval; carrier assignment to an eligible courier; and courier pickup, in-transit and delivered lifecycle transitions. The test asserts that both API-created tracking codes are rendered/retrieved through the real tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
 
@@ -96,9 +96,9 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 - [x] Shipping API container QA on current PR head.
 - [x] Shipping PostgreSQL migration and isolation checks on current PR head.
 - [x] Shipping API integration, authentication, lifecycle, notification outbox and webhook checks.
-- [x] Seven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs.
+- [x] Eleven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs.
 - [x] Guest quote offer publication and acceptance, followed by tracking of the resulting shipment.
 - [ ] Isolated HTTPS Staging end-to-end validation.
-- [ ] Confirm expanded partner, courier assignment and lifecycle browser coverage passes on the latest PR head in CI.
+- [x] Expanded partner document upload/review, courier assignment and shipment lifecycle browser coverage passes on the latest PR head in CI.\n- [x] Android debug APK build completed and artifact uploaded; this is not a signed release APK.
 
 PR #43 remains open and unmerged. CI success is not a deployment signal.
