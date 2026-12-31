@@ -177,6 +177,7 @@ async function handleAuth(mode,btn){
  if(registrationInProgress)return;
  if(!$("authForm").reportValidity())return;
  registrationInProgress=true;
+ let authStep="validating";
  const authButtons=[...document.querySelectorAll('#authForm button[type="submit"]')];
  authButtons.forEach(button=>setBusy(button,true));
  try{
@@ -189,7 +190,9 @@ async function handleAuth(mode,btn){
   if(mode==="register"&&role==="admin")throw new Error("حساب الإدارة لا يُنشأ من التطبيق. استخدم حساب الإدارة المعتمد.");
   if(mode==="login"&&role==="admin"){
    adminLoginInProgress=true;
+   authStep="admin-authentication";
    credential=await signInWithEmailAndPassword(auth,email,password);
+   authStep="admin-profile-read";
    const adminSnap=await getDoc(doc(db,"adminUsers",credential.user.uid));
    const adminData=adminSnap.exists()?adminSnap.data():{};
    const allowed=adminData.enabled===true&&adminData.role==="admin"&&String(adminData.email||"").toLowerCase()===String(credential.user.email||"").toLowerCase();
@@ -200,16 +203,20 @@ async function handleAuth(mode,btn){
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
    try{
+    authStep="authentication-create";
     credential=await createUserWithEmailAndPassword(auth,email,password);
    }catch(createError){
     // Recover an interrupted first registration: Auth may exist even if the profile write did not finish.
     if(createError.code!=="auth/email-already-in-use")throw createError;
+    authStep="authentication-recovery";
     credential=await signInWithEmailAndPassword(auth,email,password);
    }
   }else{
+   authStep="authentication-login";
    credential=await signInWithEmailAndPassword(auth,email,password);
   }
   const u=credential.user;
+  authStep="profile-read";
   let {userSnap:snap,captainSnap}=await readProfileDocuments(u.uid);
   let profilePlan=resolveLoginProfile({
    userProfile:snap.exists()?snap.data():null,
@@ -218,12 +225,16 @@ async function handleAuth(mode,btn){
   });
   if(profilePlan.action==="create-customer"){
    const recoveredName=name||u.displayName||email.split("@")[0]||"عميل";
+   authStep="customer-profile-create";
    await setDoc(doc(db,"users",u.uid),{displayName:recoveredName,role:"customer",createdAt:serverTimestamp()});
+   authStep="profile-reread";
    ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
    profilePlan=resolveLoginProfile({userProfile:snap.exists()?snap.data():null,captainProfile:captainSnap.exists()?captainSnap.data():null,selectedRole:role});
   }else if(profilePlan.action==="create-captain"){
    const recoveredName=name||u.displayName||email.split("@")[0]||"كابتن";
+   authStep="captain-profile-create";
    await setDoc(doc(db,"captains",u.uid),{displayName:recoveredName,role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()});
+   authStep="profile-reread";
    ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
    profilePlan=resolveLoginProfile({userProfile:snap.exists()?snap.data():null,captainProfile:captainSnap.exists()?captainSnap.data():null,selectedRole:role});
   }
@@ -232,26 +243,29 @@ async function handleAuth(mode,btn){
   if(profilePlan.action!=="use")throw new Error("تعذر استعادة ملف الحساب. أعد المحاولة بعد التأكد من الاتصال.");
   if(profilePlan.role!==role)throw new Error("هذا الحساب مسجل كـ"+(profilePlan.role==="captain"?"كابتن":"عميل")+"؛ اختر نوع الحساب الصحيح.");
   if(contactPhone){
-   try{await saveContactPhone(u.uid,contactPhone,role);}
+   try{authStep="phone-save";await saveContactPhone(u.uid,contactPhone,role);}
    catch(phoneError){
     phoneSaveWarning=true;
     console.warn("Contact phone could not be saved:",phoneError.code||phoneError.message);
-    if(mode==="register")throw new Error("تم إنشاء بيانات الدخول، لكن تعذر حفظ رقم الهاتف. سجّل الدخول مرة أخرى ثم أضف الرقم.");
+    if(mode==="register"){const saveError=new Error("تم إنشاء بيانات الدخول، لكن تعذر حفظ رقم الهاتف. سجّل الدخول مرة أخرى ثم أضف الرقم.");saveError.code=phoneError.code;saveError.firestoreCause=phoneError;throw saveError;}
    }
   }
-  await hydrateUser(u);
+  authStep="profile-hydration";
+  await hydrateUser(u,{throwOnError:true});
  }catch(err){
   adminLoginInProgress=false;
   registrationInProgress=false;
   if(err?.code==="unavailable"||err?.code==="permission-denied"||/client is offline|failed to get document/i.test(err?.message||"")){
-   console.error("Firestore profile lookup failed:",err?.code,err?.message,err?.firestoreCause);
-   const code=err?.code||"firestore/unknown";
-   const explanation=code==="permission-denied"?"قواعد Firestore رفضت قراءة ملف الحساب.":"تعذر على التطبيق الوصول إلى Firestore.";
-   msg("authMessage","تم التحقق من البريد وكلمة المرور، لكن "+explanation+"\nرمز التشخيص: "+code+"\nلا تغيّر كلمة المرور؛ أرسل رمز التشخيص للدعم.");
+   console.error("Firebase operation failed:",authStep,err?.code,err?.message,err?.firestoreCause);
+   const code=err?.code||"firebase/unknown";
+   const phaseLabels={"admin-profile-read":"قراءة صلاحيات حساب الإدارة","profile-read":"قراءة ملف الحساب","profile-reread":"إعادة قراءة ملف الحساب بعد إنشائه","customer-profile-create":"إنشاء ملف العميل","captain-profile-create":"إنشاء ملف الكابتن","phone-save":"حفظ رقم الهاتف","profile-hydration":"تحميل بيانات الحساب بعد تسجيل الدخول"};
+   const phase=phaseLabels[authStep]||"عملية Firebase ("+authStep+")";
+   const explanation=code==="permission-denied"?"رفضت قواعد Firebase صلاحية هذه العملية.":"تعذر الاتصال بخدمة Firebase أثناء هذه العملية.";
+   msg("authMessage","تعذرت "+phase+": "+explanation+"\nرمز التشخيص: "+code+"\nمرحلة العملية: "+authStep+"\nلا تغيّر كلمة المرور؛ احتفظ برمز التشخيص والمرحلة.");
    return;
   }
   const messages={"auth/invalid-credential":"رفض Firebase بيانات الدخول. لا يمكن الجزم أن كلمة المرور وحدها هي السبب؛ تأكد من استخدام البريد نفسه الذي سُجل به الحساب في نسخة Staging، ومن اختيار نوع الحساب الصحيح.","auth/user-not-found":"لم يعثر Firebase على حساب بهذا البريد في مشروع Staging الحالي. تأكد من البريد المستخدم عند إنشاء الحساب.","auth/wrong-password":"Firebase أفاد بأن كلمة المرور غير صحيحة.","auth/email-already-in-use":"هذا البريد مسجل بالفعل. استخدم «تسجيل الدخول».","auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.","auth/invalid-email":"صيغة البريد الإلكتروني غير صحيحة.","auth/operation-not-allowed":"تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication."};
-  const detail=err?.code?`\\nرمز التشخيص: ${err.code}`:"";
+  const detail=err?.code?`\nرمز التشخيص: ${err.code}`:"";
   msg("authMessage",(messages[err.code]||err.message||"تعذر إتمام العملية.")+detail);
  }finally{
   registrationInProgress=false;
@@ -406,7 +420,7 @@ function subscribeCaptainTrips(){
  snap.forEach(d=>{const t=d.data(),card=document.createElement("div");card.className="trip";card.innerHTML=`<strong>طلب رحلة</strong><p>نقطة الانطلاق: <a target="_blank" rel="noopener" href="${mapLink(t.pickup)}">عرض الموقع</a></p><p>الوجهة: <a target="_blank" rel="noopener" href="${mapLink(t.destination)}">عرض الموقع</a></p>`;
  const controls=document.createElement("div");controls.className="actions";const b=document.createElement("button");b.textContent="قبول الرحلة";b.onclick=async()=>{b.disabled=true;try{await acceptTripDirect(d.id);await loadTrip(d.id);}catch(e){b.disabled=false;alert(e.message||"سبق كابتن آخر إلى قبول الرحلة أو لا تملك الصلاحية.");}};const price=document.createElement("input");price.type="number";price.min="1";price.max="1000000";price.step="0.01";price.placeholder="السعر بالجنيه";price.setAttribute("aria-label","السعر المقترح");const offer=document.createElement("button");offer.type="button";offer.textContent="عرض سعر";offer.className="secondary";offer.onclick=async()=>{const value=Number(price.value);if(!Number.isFinite(value)||value<=0||value>1000000){alert("أدخل سعرًا صحيحًا أكبر من صفر.");return;}offer.disabled=true;try{await offerPriceDirect(d.id,value);offer.textContent="تم إرسال العرض";price.disabled=true;}catch(e){offer.disabled=false;alert(e.message||"تعذر إرسال العرض.");}};controls.append(b,price,offer);card.append(controls);el.append(card);});},e=>msg("captainStatus","تعذر تحميل الطلبات: "+e.message));
 }
-async function hydrateUser(u){
+async function hydrateUser(u,{throwOnError=false}={}){
  user=u;if(!u){stopLive();if(stopOwnTrips)stopOwnTrips();if(stopAvailableTrips)stopAvailableTrips();stopOwnTrips=null;stopAvailableTrips=null;activeTrip=null;profile=null;show("auth",true);show("app",false);return;}
  try{
   const {userSnap:us,captainSnap:cs}=await readProfileDocuments(u.uid);
@@ -419,6 +433,6 @@ async function hydrateUser(u){
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
- }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");}
+ }catch(e){msg("authMessage",e.message||"تعذر تحميل الحساب.");if(throwOnError)throw e;}
 }
 onAuthStateChanged(auth,u=>{if(registrationInProgress||adminLoginInProgress)return;hydrateUser(u);});
