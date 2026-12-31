@@ -7,8 +7,10 @@ This package prepares a self-hostable, isolated staging runtime. It does not dep
 - Dedicated PostgreSQL 16 database named `shipping_staging`; no host database port is published.
 - One-shot migration service with explicit database identity confirmation.
 - Persistent private-document volume outside the public web root.
-- Separate durable outbox worker.
+- Separate durable outbox worker with a process-presence health check and graceful stop window.
 - API health check and loopback-only host binding (`127.0.0.1:8080`).
+
+The worker health check verifies that the expected Node worker process is present in the container. It does not prove that callbacks are being delivered or that the outbox has no backlog; monitor delivery failures and dead-letter counts separately.
 
 ## Required private runtime values
 Set these in the host's secret manager or an untracked local environment file. Never commit them:
@@ -30,7 +32,8 @@ Store webhook secrets and outbound callback settings remain intentionally unset 
 2. Apply schema only to the explicitly named staging database: `docker compose -f compose.staging.yaml --profile tools run --rm migrate`.
 3. Start API and worker: `docker compose -f compose.staging.yaml up -d api outbox-worker`.
 4. Verify locally on the host: `curl --fail http://127.0.0.1:8080/healthz`.
-5. Place a TLS reverse proxy in front of loopback port 8080 before any remote access. Do not publish port 8080 directly to the internet.
+5. Check service health: `docker compose -f compose.staging.yaml ps`. The worker's health status only checks process presence, not successful event delivery.
+6. Place a TLS reverse proxy in front of loopback port 8080 before any remote access. Do not publish port 8080 directly to the internet.
 
 ## Important boundaries
 - This compose stack is for an isolated test host only; it does not create cloud hosting.
