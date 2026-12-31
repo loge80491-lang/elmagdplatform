@@ -89,7 +89,7 @@ export const acceptTrip = onCall(async r=>{
     if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
     const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
-    if(!presence.exists||!pointOk(presenceData?.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
+    if(!presence.exists||!presenceData||!pointOk(presenceData.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
       ||km(presenceData.location,t.data()!.pickup)>15)
       throw new HttpsError("failed-precondition","يجب أن تكون قريبًا من موقع الانطلاق وأن يكون موقعك محدثًا خلال آخر 90 ثانية");
     tx.update(trip,{captainId,state:"accepted",acceptedAt:FieldValue.serverTimestamp()});
@@ -280,7 +280,7 @@ export const listNearbyTrips = onCall(async r=>{
   if(!captain.exists||c?.role!=="captain"||c?.verificationStatus!=="verified"||c?.availability!=="online"||c?.blocked===true)
     throw new HttpsError("permission-denied","استقبال الرحلات متاح للكابتن المعتمد والمتصل فقط");
   const updated=p?.updatedAt?.toMillis?.()??0;
-  if(!presence.exists||!pointOk(p?.location)||!updated||Date.now()-updated>90_000||Date.now()<updated)
+  if(!presence.exists||!p||!pointOk(p.location)||!updated||Date.now()-updated>90_000||Date.now()<updated)
     return {trips:[]};
   const snap=await db.collection("trips").where("state","==","requested").orderBy("requestedAt","desc").limit(250).get();
   const trips=snap.docs.flatMap(d=>{
@@ -314,7 +314,7 @@ export const offerPrice = onCall(async r => {
     if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
       throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
     const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
-    if(!presence.exists||!pointOk(presenceData?.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
+    if(!presence.exists||!presenceData||!pointOk(presenceData.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
       ||km(presenceData.location,trip.data()!.pickup)>15)
       throw new HttpsError("failed-precondition","يجب أن تكون قريبًا من موقع الانطلاق وأن يكون موقعك محدثًا خلال آخر 90 ثانية");
     if(old.exists) {
