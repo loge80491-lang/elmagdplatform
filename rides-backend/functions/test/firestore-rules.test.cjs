@@ -152,7 +152,7 @@ test("legacy Auth-only customer can create its missing profile without overwriti
 
 test.after(async()=>{if(env)await env.cleanup();});
 
-test("Firestore rules allow only verified online captain to atomically accept an open trip", async()=>{
+test("Firestore rules keep trip acceptance server-authoritative, including for verified online captains", async()=>{
  const customerId="accept-customer", captainId="accept-captain", tripId="accept-trip";
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
@@ -162,13 +162,13 @@ test("Firestore rules allow only verified online captain to atomically accept an
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
  const db=env.authenticatedContext(captainId).firestore(), tripRef=doc(db,"trips",tripId);
- await assertSucceeds(runTransaction(db,async tx=>{
+ await assertFails(runTransaction(db,async tx=>{
   await tx.get(tripRef); await tx.get(doc(db,"captains",captainId));
   tx.update(tripRef,{captainId,state:"accepted",acceptedAt:serverTimestamp()});
   tx.set(doc(db,"tripEvents",tripId,"events","accept_"+captainId),{actorId:captainId,from:"requested",to:"accepted",at:serverTimestamp()});
   tx.set(doc(db,"tripLocations",tripId),{customerId,captainId,updatedAt:serverTimestamp()},{merge:true});
  }));
- assert.equal((await getDoc(tripRef)).data().captainId,captainId);
+ assert.equal((await getDoc(tripRef)).data().captainId,null);
  const bad=env.authenticatedContext("unverified-accept").firestore();
  await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
 });
