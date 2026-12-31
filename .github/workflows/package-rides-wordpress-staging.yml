@@ -1,0 +1,74 @@
+name: Package Rides WordPress Staging Plugin
+
+on:
+  push:
+    branches:
+      - build/rides-wordpress-staging-package
+    paths:
+      - .github/workflows/package-rides-wordpress-staging.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout staging package branch
+        uses: actions/checkout@v4
+      - name: Assemble isolated WordPress plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="dist/elmagd-rides"
+          mkdir -p "$ROOT/app/admin"
+          cp rides-frontend/index.html "$ROOT/app/"
+          cp rides-frontend/styles.css "$ROOT/app/"
+          cp rides-frontend/app.js "$ROOT/app/"
+          cp rides-frontend/auth-profile.mjs "$ROOT/app/"
+          cp rides-frontend/pwa.js "$ROOT/app/"
+          cp rides-frontend/manifest.webmanifest "$ROOT/app/"
+          cp rides-frontend/sw.js "$ROOT/app/"
+          cp rides-frontend/admin/index.html "$ROOT/app/admin/"
+          cp rides-frontend/admin/admin.css "$ROOT/app/admin/"
+          cp rides-frontend/admin/admin.js "$ROOT/app/admin/"
+          cp rides-frontend/firebase-config.staging.js "$ROOT/app/firebase-config.js"
+          cat > "$ROOT/elmagd-rides.php" <<'PHP'
+          <?php
+          /**
+           * Plugin Name: Elmagd Rides Staging
+           * Description: Isolated staging wrapper for the Elmagd Rides customer/captain web application.
+           * Version: 0.1.0
+           * Requires at least: 6.2
+           * Requires PHP: 7.4
+           */
+          if (!defined('ABSPATH')) { exit; }
+          add_shortcode('elmagd_rides_staging', function () {
+              $src = plugins_url('app/index.html', __FILE__);
+              return '<div class="elmagd-rides-staging-frame" style="width:100%;min-height:850px"><iframe title="Elmagd Rides Staging" src="' . esc_url($src) . '" style="width:100%;height:850px;border:0" loading="lazy" allow="geolocation"></iframe></div>';
+          });
+          PHP
+          cat > "$ROOT/README.txt" <<'TXT'
+          Elmagd Rides Staging
+          Shortcode: [elmagd_rides_staging]
+          This package binds only to Firebase project elmaged-staging-30153.
+          It does not deploy Firebase rules, Cloud Functions, billing, or production assets.
+          TXT
+          cd dist
+          zip -qr elmagd-rides-staging.zip elmagd-rides
+      - name: Validate package structure and staging Firebase binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -l dist/elmagd-rides-staging.zip
+          grep -q 'elmaged-staging-30153' dist/elmagd-rides/app/firebase-config.js
+          ! grep -q 'elmagd-dddd4' dist/elmagd-rides/app/firebase-config.js
+      - name: Upload WordPress plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: elmagd-rides-wordpress-staging-plugin
+          path: dist/elmagd-rides-staging.zip
+          if-no-files-found: error
+          retention-days: 7
