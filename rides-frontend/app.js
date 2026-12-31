@@ -175,7 +175,6 @@ async function handleAuth(mode,btn){
    window.location.replace("./admin/index.html");
    return;
   }
-  if(mode==="register"&&role==="captain")throw new Error("إنشاء حساب كابتن ذاتيًا غير متاح؛ يلزم اعتماد الإدارة أولًا.");
   if(mode==="register"&&!name)throw new Error("اكتب الاسم الكامل لإنشاء الحساب.");
   if(mode==="register"){
    try{
@@ -199,13 +198,14 @@ async function handleAuth(mode,btn){
    const recoveredName=name||u.displayName||email.split("@")[0]||"عميل";
    await setDoc(doc(db,"users",u.uid),{displayName:recoveredName,role:"customer",createdAt:serverTimestamp()});
    ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
-   profilePlan=resolveLoginProfile({
-    userProfile:snap.exists()?snap.data():null,
-    captainProfile:captainSnap.exists()?captainSnap.data():null,
-    selectedRole:role
-   });
+   profilePlan=resolveLoginProfile({userProfile:snap.exists()?snap.data():null,captainProfile:captainSnap.exists()?captainSnap.data():null,selectedRole:role});
+  }else if(profilePlan.action==="create-captain"){
+   const recoveredName=name||u.displayName||email.split("@")[0]||"كابتن";
+   await setDoc(doc(db,"captains",u.uid),{displayName:recoveredName,role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()});
+   ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
+   profilePlan=resolveLoginProfile({userProfile:snap.exists()?snap.data():null,captainProfile:captainSnap.exists()?captainSnap.data():null,selectedRole:role});
   }
-  if(profilePlan.action==="missing")throw new Error("لا يوجد ملف كابتن مرتبط بهذا الحساب. لا يمكن إنشاء حساب كابتن ذاتيًا؛ تواصل مع الإدارة.");
+  if(profilePlan.action==="missing")throw new Error("لا يوجد ملف حساب مرتبط بهذا البريد. اختر إنشاء حساب جديد أو تواصل مع الإدارة.");
   if(profilePlan.action==="role-mismatch")throw new Error("نوع الحساب لا يطابق الحساب المسجل. اختر النوع الصحيح.");
   if(profilePlan.action!=="use")throw new Error("تعذر استعادة ملف الحساب. أعد المحاولة بعد التأكد من الاتصال.");
   if(profilePlan.role!==role)throw new Error("هذا الحساب مسجل كـ"+(profilePlan.role==="captain"?"كابتن":"عميل")+"؛ اختر نوع الحساب الصحيح.");
