@@ -28,8 +28,7 @@ jobs:
           set -euo pipefail
           cat > /tmp/rides-20000-tests.mjs <<'JS'
           import assert from 'node:assert/strict';
-          import { readFile } from 'node:fs/promises';
-          import { resolveLoginProfile } from process.cwd() + '/rides-frontend/auth-profile.mjs';
+          const { resolveLoginProfile } = await import(process.cwd() + '/rides-frontend/auth-profile.mjs');
           let passed = 0;
           function check(name, fn) {
             try { fn(); passed++; }
