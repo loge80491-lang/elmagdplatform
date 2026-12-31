@@ -350,9 +350,10 @@ export const respondToOffer = onCall(async r => {
   const eventRef=db.collection("tripEvents").doc(tripId).collection("events").doc(requestId);
   const locationRef=db.collection("tripLocations").doc(tripId);
   await db.runTransaction(async tx=>{
-    const [trip,offer,event,captain,allOffers,customer]=await Promise.all([
+    const [trip,offer,event,captain,allOffers,customer,presence]=await Promise.all([
       tx.get(tripRef),tx.get(offerRef),tx.get(eventRef),tx.get(db.collection("captains").doc(captainId)),
-      tx.get(tripRef.collection("offers")),tx.get(db.collection("users").doc(customerId))
+      tx.get(tripRef.collection("offers")),tx.get(db.collection("users").doc(customerId)),
+      tx.get(db.collection("captainPresence").doc(captainId))
     ]);
     if(!trip.exists||trip.data()?.customerId!==customerId)
       throw new HttpsError("permission-denied","الرد متاح لصاحب الرحلة فقط");
@@ -369,8 +370,13 @@ export const respondToOffer = onCall(async r => {
       tx.create(eventRef,{actorId:customerId,from:"offer_pending",to:"offer_rejected",captainId,at:FieldValue.serverTimestamp()});
       return;
     }
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified")
-      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا أو تم حظره");
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true
+      ||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
+      throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا أو متصلًا أو تم حظره");
+    const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
+    if(!presence.exists||!presenceData||!pointOk(presenceData.location)||!presenceAt
+      ||Date.now()-presenceAt>90_000||Date.now()<presenceAt||km(presenceData.location,d.pickup)>15)
+      throw new HttpsError("failed-precondition","الكابتن لم يعد قريبًا أو أن موقعه غير محدث خلال آخر 90 ثانية");
     const price=offer.data()!.price;
     tx.update(tripRef,{captainId,state:"accepted",agreedPrice:price,acceptedAt:FieldValue.serverTimestamp(),acceptedOfferId:captainId});
     tx.update(offerRef,{status:"accepted",respondedAt:FieldValue.serverTimestamp()});
