@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { buildCaptainDispatchPlan } from "./dispatch-plan.js";
 import { canTransition, type TripState } from "./trip-state";
 
 initializeApp();
@@ -282,17 +283,29 @@ export const listNearbyTrips = onCall(async r=>{
   const updated=p?.updatedAt?.toMillis?.()??0;
   if(!presence.exists||!p||!pointOk(p.location)||!updated||Date.now()-updated>90_000||Date.now()<updated)
     return {trips:[]};
+  const nowMs=Date.now();
   const snap=await db.collection("trips").where("state","==","requested").orderBy("requestedAt","desc").limit(250).get();
+  const candidate={uid:captainId,status:{
+    verified:true,online:true,blocked:false,
+    location:p.location,locationUpdatedAtMs:updated
+  }};
   const trips=snap.docs.flatMap(d=>{
     const data=d.data();
-    if(!pointOk(data.pickup)||!pointOk(data.destination))return [];
-    const distanceKm=Math.round(km(p.location,data.pickup)*1000)/1000;
-    if(distanceKm>15)return [];
-    return [{id:d.id,pickup:data.pickup,destination:data.destination,vehicleType:data.vehicleType??"car",distanceKm,requestedAt:data.requestedAt?.toMillis?.()??null}];
+    if(!pointOk(data.pickup))return [];
+    const requestedAtMs=data.requestedAt?.toMillis?.()??Number.NaN;
+    const plan=buildCaptainDispatchPlan({
+      tripId:d.id,state:data.state,captainId:data.captainId??null,
+      pickup:data.pickup,requestedAtMs
+    },[candidate],nowMs,60_000,15,1);
+    if(!plan.length)return [];
+    const item=plan[0];
+    return [{
+      id:d.id,pickup:item.pickup,vehicleType:data.vehicleType??"car",
+      distanceKm:item.distanceKm??0,requestedAt:requestedAtMs
+    }];
   }).sort((a,b)=>a.distanceKm-b.distanceKm||a.id.localeCompare(b.id)).slice(0,20);
   return {trips};
 });
-
 
 /** A verified, online captain submits one private price offer for an open trip. */
 export const offerPrice = onCall(async r => {
