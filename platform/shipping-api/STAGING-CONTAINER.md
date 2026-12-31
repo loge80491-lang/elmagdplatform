@@ -12,8 +12,16 @@ This package prepares a self-hostable, isolated staging runtime. It does not dep
 
 ## Required private runtime values
 Set these in the host's secret manager or an untracked local environment file. Never commit them:
-- `SHIPPING_DATABASE_PASSWORD`: unique random database password.
+- `SHIPPING_DATABASE_PASSWORD`: unique random hexadecimal password. The compose file embeds this value in a PostgreSQL connection URI, so use URI-safe hexadecimal characters only.
 - `SESSION_TOKEN_PEPPER`: independent random secret, at least 32 characters.
+
+Generate two independent values on the host (do not reuse either value):
+```sh
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+The hexadecimal output avoids URI-reserved characters in `SHIPPING_DATABASE_PASSWORD`. Keep both values in the host's secret manager or an untracked environment file with restrictive permissions; never paste them into chat or commit them.
 
 Store webhook secrets and outbound callback settings remain intentionally unset until the WordPress receiver is installed on an isolated test site and the exact HTTPS callback host is approved.
 
