@@ -125,6 +125,10 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"accept",requestId:id("blocked-offer-accept")}),
     e => e.code === "functions/failed-precondition");
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainA.uid,decision:"reject",requestId:id("reject-offer")});
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date(Date.now()-120_000)});
+  await assert.rejects(customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("stale-offer-accept")}),
+    e => e.code === "functions/failed-precondition");
+  await adminDb.collection("captainPresence").doc(captainB.uid).set({location:pickup,updatedAt:new Date()});
   await customer.call("respondToOffer",{tripId:offerTrip,captainId:captainB.uid,decision:"accept",requestId:id("accept-offer")});
   const offerAssigned=(await adminDb.collection("trips").doc(offerTrip).get()).data();
   assert.equal(offerAssigned.state,"accepted");assert.equal(offerAssigned.captainId,captainB.uid);assert.equal(offerAssigned.agreedPrice,175.5);
