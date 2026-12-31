@@ -1,9 +1,9 @@
 # Shipping PWA/API contract verification matrix
 
-Date: 2026-12-30
+Date: 2026-12-31
 Baseline: `main` after PR #41 squash merge
 Branch: `work/shipping-pwa-contract-matrix-20261230`
-Validated PR head: `a2edd5e8a755403aa0311c4ff44f2b399ecb7999`
+Validated PR head: `452953baea9f20c4765b1bb4ace934b526edd0b9`
 
 ## Purpose
 
@@ -27,17 +27,17 @@ The PR extends this suite to exercise the admin-disputes PWA login contract: `id
 
 ## Latest CI validation on PR head
 
-Commit `a2edd5e8a755403aa0311c4ff44f2b399ecb7999` passed all four PR workflows:
+Commit `452953baea9f20c4765b1bb4ace934b526edd0b9` passed all four PR workflows:
 
 | Workflow | Run ID | Result | Verified scope |
 | --- | ---: | --- | --- |
-| Shipping API Container QA (Staging) | 52940070035 | PASS | Isolated Shipping API container build and QA |
-| Shipping isolated API verification | 52940069876 | PASS | Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook tests and expanded live API-backed PWA browser journeys |
+| Shipping API Container QA (Staging) | 52943178699 | PASS | Isolated container build and verification that startup rejects missing secrets |
+| Shipping isolated API verification | 52943178761 | PASS | Syntax, Shipping-only PostgreSQL migrations, schema isolation, restricted DB privileges, lifecycle/auth/partner/outbox/webhook checks and PWA browser journeys |
 | Elmagd Platform R90 preflight | 52940069988 | PASS | R90 archive/checksum, syntax and release checks, disposable PostgreSQL migrations and live integration suite, API container build |\n| Shipping Android APK (Staging) | 52940069985 | PASS | Dedicated Capacitor Android debug APK build; artifact uploaded for download |
 
 The shipping isolated workflow passes eleven real-browser journeys through the actual PWA pages and the running Shipping API process backed by disposable PostgreSQL, with no API route stubs: carrier login/dashboard refresh and shipment creation; public tracking of that shipment; guest quote-request creation and access-token issuance; carrier publication of an offer; customer retrieval and acceptance of the offer, creating a shipment; public tracking of the quote-created shipment; and shipping-admin login plus dispute-list retrieval; partner application submission and three private document uploads; admin document review and partner approval; carrier assignment to an eligible courier; and courier pickup, in-transit and delivered lifecycle transitions. The test asserts that both API-created tracking codes are rendered/retrieved through the real tracking page. This is end-to-end coverage inside CI's isolated environment, not evidence of an externally deployed HTTPS Staging service.
 
-The database hostname in the isolated Shipping workflow was corrected from `localhost` to the PostgreSQL service hostname `postgres`; the migration and subsequent database checks now pass in CI.
+The database hostname in the isolated Shipping workflow was corrected from `localhost` to the PostgreSQL service hostname `postgres`; the migration and subsequent database checks pass in CI. The Android Capacitor configuration now targets `https://elmagdeg.com/shipping-app/` rather than the WordPress root, with cleartext traffic disabled. The generated artifact is a debug APK, not a signed release build.
 
 ## PWA route inventory
 
@@ -83,20 +83,20 @@ The database hostname in the isolated Shipping workflow was corrected from `loca
 
 ## Explicit safety boundaries
 
-- No PWA API-base or Android URL change.
+- The Android URL is explicitly set to the dedicated `/shipping-app/` route; no Production deployment or live API migration is included.
 - No Production deployment or live database migration.
 - No Firebase Functions, billing, Render, paid hosting, or production secret changes.
 - No creation of shipments from HivePress listings or inquiries.
 - No OTP/SMS implementation or provider selection.
 - No claim that the API or WordPress bridge is deployed.
-- The Android debug APK artifact is not evidence of a working deployed Shipping API connection.
+- The Android debug APK artifact is not evidence of a working deployed Shipping API connection or physical-device acceptance.
 
 ## Gate status
 
-- [x] Shipping API container QA on current PR head.
-- [x] Shipping PostgreSQL migration and isolation checks on current PR head.
+- [x] Shipping API container QA on current PR head (`52943178699`).
+- [x] Shipping PostgreSQL migration and isolation checks on current PR head (`52943178761`).
 - [x] Shipping API integration, authentication, lifecycle, notification outbox and webhook checks.
-- [x] Eleven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs.
+- [x] Eleven PWA browser-to-API journeys across four pages against the running PostgreSQL-backed isolated Shipping API, without API stubs (`52943178761`).
 - [x] Guest quote offer publication and acceptance, followed by tracking of the resulting shipment.
 - [ ] Isolated HTTPS Staging end-to-end validation.
 - [x] Expanded partner document upload/review, courier assignment and shipment lifecycle browser coverage passes on the latest PR head in CI.\n- [x] Android debug APK build completed and artifact uploaded; this is not a signed release APK.
