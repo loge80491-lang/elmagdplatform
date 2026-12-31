@@ -161,8 +161,10 @@ service cloud.firestore {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
       // Open trip coordinates are private. Captains receive nearby trips only through listNearbyTrips.
       allow read: if isAdmin() || tripMember(resource.data);
-      allow create: if validTripCreate(tripId);
-      allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
+      // Trip creation is callable-only; the trusted function validates the active customer.
+      allow create: if false;
+      // Trip acceptance and offer decisions are callable-only; Admin SDK writes bypass client rules.
+      allow update: if false;
       allow delete: if false;
     }
     match /trips/{tripId} {
@@ -170,8 +172,8 @@ service cloud.firestore {
         allow read: if signedIn()
           && (get(/databases/$(database)/documents/trips/$(tripId)).data.customerId == request.auth.uid
             || request.auth.uid == captainId);
-        allow create: if validOfferCreate(tripId, captainId);
-        allow update: if validOfferResponse(tripId, captainId);
+        // Offer creation and responses are callable-only to enforce server-side GPS proximity.
+        allow create, update: if false;
         allow delete: if false;
       }
     }
