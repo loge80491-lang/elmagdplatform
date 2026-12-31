@@ -39,7 +39,7 @@ jobs:
           docker compose -f compose.staging.yaml config --quiet
           services="$(docker compose -f compose.staging.yaml config --services)"
           for required in db migrate api outbox-worker; do
-            printf '%s\\n' "$services" | grep -Fxq "$required" || {
+            printf '%s\n' "$services" | grep -Fxq "$required" || {
               echo "Missing required staging service: $required"
               exit 1
             }
