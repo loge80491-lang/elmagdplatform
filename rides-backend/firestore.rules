@@ -217,7 +217,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.state == 'accepted'
         && (request.auth.uid == resource.data.customerId
           || (request.auth.uid == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.captainId
-            && request.resource.data.captainId == request.auth.uid));
+            && request.resource.data.captainId == request.auth.uid
+            && !captainBlocked(request.auth.uid)));
       allow delete: if false;
     }
     match /tripEvents/{tripId}/events/{eventId} {
