@@ -247,7 +247,7 @@ async function handleAuth(mode,btn){
    catch(phoneError){
     phoneSaveWarning=true;
     console.warn("Contact phone could not be saved:",phoneError.code||phoneError.message);
-    if(mode==="register")throw new Error("تم إنشاء بيانات الدخول، لكن تعذر حفظ رقم الهاتف. سجّل الدخول مرة أخرى ثم أضف الرقم.");
+    if(mode==="register"){const saveError=new Error("تم إنشاء بيانات الدخول، لكن تعذر حفظ رقم الهاتف. سجّل الدخول مرة أخرى ثم أضف الرقم.");saveError.code=phoneError.code;saveError.firestoreCause=phoneError;throw saveError;}
    }
   }
   authStep="profile-hydration";
