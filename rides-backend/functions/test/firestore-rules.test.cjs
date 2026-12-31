@@ -35,7 +35,9 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   const pending=env.authenticatedContext("captain-pending").firestore();
   await assertSucceeds(setDoc(doc(customer,"users","privacy-customer-1"),{displayName:"Test Customer",role:"customer",createdAt:new Date()}));
   await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
-  await assertFails(setDoc(doc(customer,"captains","privacy-customer-1"),{displayName:"Self approved",verificationStatus:"verified"}));
+  await assertSucceeds(setDoc(doc(customer,"captains","privacy-customer-1"),{displayName:"Self registered",role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(stranger,"captains","someone-else"),{displayName:"Imposter",role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(customer,"captains","self-approved"),{displayName:"Self approved",role:"captain",verificationStatus:"verified",availability:"online",createdAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
   await assertSucceeds(getDoc(doc(customer,"trips","owned")));
   await assertFails(getDoc(doc(stranger,"trips","owned")));
