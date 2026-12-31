@@ -2,14 +2,14 @@
   "name": "elmagd-rides-functions",
   "private": true,
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "lib/index.js",
   "scripts": {
     "build": "tsc",
     "test": "npm run build && npm run test:unit",
     "serve": "npm run build && firebase emulators:start --only functions,firestore,auth",
-    "test:unit": "node --test test/trip-state.test.cjs",
+    "test:unit": "node --test test/trip-state.test.cjs test/nearby-dispatch.test.cjs",
     "test:emulator": "node --test test/firestore-rules.test.cjs test/admin-firestore-rules.test.cjs test/functions-integration.test.cjs"
   },
   "dependencies": {
