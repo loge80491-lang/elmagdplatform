@@ -47,7 +47,8 @@ service cloud.firestore {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online';
+        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online'
+        && !captainBlocked(request.auth.uid);
     }
     function validOfferCreate(tripId, captainId) {
       let trip = get(/databases/$(database)/documents/trips/$(tripId)).data;
