@@ -9,5 +9,6 @@ export function resolveLoginProfile({ userProfile = null, captainProfile = null,
     return { action: "use", role: "captain", profile: { role: "captain", ...captainProfile } };
   }
   if (selectedRole === "customer") return { action: "create-customer", role: "customer" };
+  if (selectedRole === "captain") return { action: "create-captain", role: "captain" };
   return { action: "missing", role: selectedRole };
 }
