@@ -159,8 +159,8 @@ service cloud.firestore {
     }
     match /trips/{tripId} {
       allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
-      allow read: if isAdmin() || tripMember(resource.data)
-        || (resource.data.state == 'requested' && verifiedOnlineCaptain());
+      // Open trip coordinates are private. Captains receive nearby trips only through listNearbyTrips.
+      allow read: if isAdmin() || tripMember(resource.data);
       allow create: if validTripCreate(tripId);
       allow update: if validCaptainAccept(tripId) || validCustomerOfferAccept(tripId);
       allow delete: if false;
