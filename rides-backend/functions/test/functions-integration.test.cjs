@@ -28,6 +28,8 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   const customer = await makeActor("customer");
   const captainA = await makeActor("captain");
   const captainB = await makeActor("captain");
+  await assert.rejects(customer.call("respondToOffer",{tripId:"x",captainId:"y",decision:"reject",requestId:id("short-offer-id")}),
+    e => e.code === "functions/invalid-argument");
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
   await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
   await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
