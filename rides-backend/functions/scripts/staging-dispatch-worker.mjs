@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import process from "node:process";
 
 const require = createRequire(import.meta.url);
-const { applicationDefault, initializeApp } = require("firebase-admin/app");
+const { cert, initializeApp } = require("firebase-admin/app");
 const { FieldPath, FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
 const { buildCaptainDispatchPlan } = require("../lib/dispatch-plan.js");
 const { isDispatchInboxStillEligible } = require("../lib/dispatch-inbox-eligibility.js");
@@ -323,7 +323,7 @@ async function main() {
 
   const app = initializeApp({
     projectId,
-    credential: require("firebase-admin/app").cert(serviceAccount),
+    credential: cert(serviceAccount),
   }, "elmagd-rides-skyhost-staging-dispatcher");
   const db = getFirestore(app);
   let stopping = false;
