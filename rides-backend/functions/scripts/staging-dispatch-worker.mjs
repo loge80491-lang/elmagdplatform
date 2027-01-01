@@ -304,7 +304,27 @@ async function revokeUnavailableInbox(db, areas) {
 
 async function main() {
   const projectId = requireStagingProject();
-  const app = initializeApp({ projectId, credential: applicationDefault() }, "elmagd-rides-local-staging-dispatcher");
+  const rawServiceAccount = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON;
+  if (!rawServiceAccount) {
+    throw new Error("تعذر التشغيل: أضف FIREBASE_STAGING_SERVICE_ACCOUNT_JSON كمتغير سري لخدمة Staging.");
+  }
+
+  let serviceAccount;
+  try {
+    serviceAccount = JSON.parse(rawServiceAccount);
+  } catch {
+    throw new Error("تعذر التشغيل: FIREBASE_STAGING_SERVICE_ACCOUNT_JSON ليس JSON صالحًا.");
+  }
+  if (serviceAccount.project_id !== projectId
+      || typeof serviceAccount.client_email !== "string"
+      || typeof serviceAccount.private_key !== "string") {
+    throw new Error("رفض التشغيل: بيانات اعتماد Firebase لا تطابق مشروع Staging المحدد أو تفتقد الحقول المطلوبة.");
+  }
+
+  const app = initializeApp({
+    projectId,
+    credential: require("firebase-admin/app").cert(serviceAccount),
+  }, "elmagd-rides-skyhost-staging-dispatcher");
   const db = getFirestore(app);
   let stopping = false;
   let busy = false;
