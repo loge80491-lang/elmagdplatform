@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import process from "node:process";
 
 const require = createRequire(import.meta.url);
-const { cert, initializeApp } = require("firebase-admin/app");
+const { applicationDefault, cert, initializeApp } = require("firebase-admin/app");
 const { FieldPath, FieldValue, Timestamp, getFirestore } = require("firebase-admin/firestore");
 const { buildCaptainDispatchPlan } = require("../lib/dispatch-plan.js");
 const { isDispatchInboxStillEligible } = require("../lib/dispatch-inbox-eligibility.js");
@@ -304,26 +304,31 @@ async function revokeUnavailableInbox(db, areas) {
 
 async function main() {
   const projectId = requireStagingProject();
+  // Prefer operator-managed Application Default Credentials (ADC). This
+  // matches the runbook and avoids storing service-account private keys.
+  // A JSON key is supported only as an explicit fallback for controlled CI.
   const rawServiceAccount = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON;
-  if (!rawServiceAccount) {
-    throw new Error("تعذر التشغيل: أضف FIREBASE_STAGING_SERVICE_ACCOUNT_JSON كمتغير سري لخدمة Staging.");
-  }
-
-  let serviceAccount;
-  try {
-    serviceAccount = JSON.parse(rawServiceAccount);
-  } catch {
-    throw new Error("تعذر التشغيل: FIREBASE_STAGING_SERVICE_ACCOUNT_JSON ليس JSON صالحًا.");
-  }
-  if (serviceAccount.project_id !== projectId
-      || typeof serviceAccount.client_email !== "string"
-      || typeof serviceAccount.private_key !== "string") {
-    throw new Error("رفض التشغيل: بيانات اعتماد Firebase لا تطابق مشروع Staging المحدد أو تفتقد الحقول المطلوبة.");
+  let credential;
+  if (rawServiceAccount) {
+    let serviceAccount;
+    try {
+      serviceAccount = JSON.parse(rawServiceAccount);
+    } catch {
+      throw new Error("تعذر التشغيل: FIREBASE_STAGING_SERVICE_ACCOUNT_JSON ليس JSON صالحًا.");
+    }
+    if (serviceAccount.project_id !== projectId
+        || typeof serviceAccount.client_email !== "string"
+        || typeof serviceAccount.private_key !== "string") {
+      throw new Error("رفض التشغيل: بيانات اعتماد Firebase لا تطابق مشروع Staging المحدد أو تفتقد الحقول المطلوبة.");
+    }
+    credential = cert(serviceAccount);
+  } else {
+    credential = applicationDefault();
   }
 
   const app = initializeApp({
     projectId,
-    credential: cert(serviceAccount),
+    credential,
   }, "elmagd-rides-skyhost-staging-dispatcher");
   const db = getFirestore(app);
   let stopping = false;
