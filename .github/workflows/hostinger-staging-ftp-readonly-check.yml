@@ -1,0 +1,101 @@
+name: Read-only Hostinger Staging FTP Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elmagd-rides-hostinger-staging-readonly
+  cancel-in-progress: false
+
+jobs:
+  ftp-readonly-check:
+    name: List and verify staging directory (read-only)
+    runs-on: ubuntu-latest
+    environment: rides-staging
+    steps:
+      - name: Check FTP directory and Coming Soon page without changing remote files
+        env:
+          HOSTINGER_FTP_SERVER: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          HOSTINGER_FTP_USERNAME: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          HOSTINGER_FTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          HOSTINGER_SERVER_DIR: ${{ vars.HOSTINGER_SERVER_DIR }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+          from ftplib import FTP_TLS, error_perm
+          from io import BytesIO
+
+          host = os.environ.get("HOSTINGER_FTP_SERVER", "")
+          username = os.environ.get("HOSTINGER_FTP_USERNAME", "")
+          password = os.environ.get("HOSTINGER_FTP_PASSWORD", "")
+          directory = os.environ.get("HOSTINGER_SERVER_DIR", "")
+
+          missing = [name for name, value in (
+              ("HOSTINGER_FTP_SERVER", host),
+              ("HOSTINGER_FTP_USERNAME", username),
+              ("HOSTINGER_FTP_PASSWORD", password),
+              ("HOSTINGER_SERVER_DIR", directory),
+          ) if not value]
+          if missing:
+              print("FAIL: missing required environment values: " + ", ".join(missing))
+              sys.exit(1)
+
+          if directory != "domains/test.elmagdeg.com/public_html/":
+              print("FAIL: refusing to inspect an unexpected directory value.")
+              sys.exit(1)
+
+          ftp = FTP_TLS()
+          try:
+              print("Connecting to staging FTP over explicit TLS...")
+              ftp.connect(host, 21, timeout=25)
+              ftp.login(username, password)
+              ftp.prot_p()
+              ftp.cwd(directory)
+              print("DIRECTORY_EXISTS: " + directory)
+
+              try:
+                  entries = list(ftp.mlsd())
+                  names = sorted(name for name, facts in entries if name not in (".", ".."))
+              except (error_perm, AttributeError):
+                  names = sorted(name for name in ftp.nlst() if name not in (".", ".."))
+
+              print("REMOTE_FILE_LIST_BEGIN")
+              for name in names:
+                  print(name)
+              print("REMOTE_FILE_LIST_END")
+              print("REMOTE_ENTRY_COUNT: " + str(len(names)))
+
+              candidates = [name for name in names if name.lower() in ("index.html", "index.htm", "index.php")]
+              if not candidates:
+                  print("FAIL: no index.html, index.htm, or index.php found in the requested directory.")
+                  sys.exit(2)
+
+              found_coming_soon = False
+              for name in candidates:
+                  payload = BytesIO()
+                  ftp.retrbinary("RETR " + name, payload.write)
+                  body = payload.getvalue().decode("utf-8", errors="ignore").lower()
+                  if "coming soon" in body or "قريبًا" in body or "قريبا" in body:
+                      print("COMING_SOON_PAGE_CONFIRMED: " + name)
+                      found_coming_soon = True
+                      break
+
+              if not found_coming_soon:
+                  print("FAIL: index file(s) found, but no Coming Soon marker was detected.")
+                  sys.exit(3)
+
+              print("READ_ONLY_CHECK: PASS")
+              print("REMOTE_CHANGES: NONE")
+          except Exception as exc:
+              print("READ_ONLY_CHECK: FAIL (" + type(exc).__name__ + "): " + str(exc))
+              sys.exit(1)
+          finally:
+              try:
+                  ftp.quit()
+              except Exception:
+                  pass
+          PY
