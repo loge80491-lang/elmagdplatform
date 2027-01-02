@@ -41,12 +41,11 @@ service cloud.firestore {
     function verifiedCaptain(uid) {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(uid)).data.role == 'captain'
-        && get(/databases/$(database)/documents/captains/$(uid)).data.verificationStatus == 'verified';
+        && get(/databases/$(database)/documents/captains/$(uid)).data.blocked != true;
     }
     function verifiedOnlineCaptain() {
       return signedIn()
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.role == 'captain'
-        && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.verificationStatus == 'verified'
         && get(/databases/$(database)/documents/captains/$(request.auth.uid)).data.availability == 'online'
         && !captainBlocked(request.auth.uid);
     }
@@ -138,6 +137,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'customer'
+        && !exists(/databases/$(database)/documents/adminUsers/$(uid))
         && !exists(/databases/$(database)/documents/captains/$(uid))
         && request.resource.data.keys().hasOnly(['displayName','role','createdAt']);
       allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked','blockedReason','blockedAt','adminUpdatedBy']) && request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time && request.resource.data.adminUpdatedBy == request.auth.uid);
@@ -145,13 +145,14 @@ service cloud.firestore {
     }
     match /captains/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationStatus','availability','adminUpdatedAt','adminUpdatedBy','blocked','blockedReason','blockedAt']) && ((!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationStatus','availability'])) || (request.resource.data.verificationStatus in ['pending','verified','rejected','suspended'] && request.resource.data.availability == 'offline')) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked','blockedReason','blockedAt']) || (request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time)) && request.resource.data.adminUpdatedBy == request.auth.uid);
+      allow update: if (signedIn() && request.auth.uid == uid && validPhoneProfileUpdate()) || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationStatus','availability','adminUpdatedAt','adminUpdatedBy','blocked','blockedReason','blockedAt']) && ((!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verificationStatus','availability'])) || (request.resource.data.verificationStatus in ['active','pending','verified','rejected','suspended'] && request.resource.data.availability == 'offline')) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked','blockedReason','blockedAt']) || (request.resource.data.blocked is bool && request.resource.data.blockedAt == request.time)) && request.resource.data.adminUpdatedBy == request.auth.uid);
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasAll(['displayName','role','verificationStatus','availability','createdAt'])
         && request.resource.data.keys().hasOnly(['displayName','role','verificationStatus','availability','createdAt'])
         && request.resource.data.displayName is string && request.resource.data.displayName.size() >= 2 && request.resource.data.displayName.size() <= 100
         && request.resource.data.role == 'captain'
-        && request.resource.data.verificationStatus == 'pending'
+        && !exists(/databases/$(database)/documents/adminUsers/$(uid))
+        && request.resource.data.verificationStatus == 'active'
         && request.resource.data.availability == 'offline'
         && request.resource.data.createdAt == request.time
         && !exists(/databases/$(database)/documents/users/$(uid));
