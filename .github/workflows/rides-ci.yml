@@ -6,6 +6,7 @@ on:
       - "rides-frontend/**"
       - ".github/workflows/rides-ci.yml"
       - ".github/workflows/deploy-rides-staging-backend.yml"
+      - ".github/workflows/deploy-rides-frontend-staging.yml"
   push:
     branches: ["main", "feat/elmagd-rides-firebase"]
     paths:
