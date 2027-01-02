@@ -163,6 +163,41 @@ async function authenticate(req) {
 }
 
 const STAGING_WEB_ORIGIN = 'https://test.elmagdeg.com';
+const staticRoot = path.resolve(__dirname, '../public');
+const staticMime = {
+  '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8',
+  '.css':'text/css; charset=utf-8', '.svg':'image/svg+xml',
+  '.webmanifest':'application/manifest+json; charset=utf-8',
+  '.json':'application/json; charset=utf-8', '.png':'image/png',
+  '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.ico':'image/x-icon'
+};
+async function serveStatic(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  if (pathname === '/') {
+    res.writeHead(302, {Location:'/shipping-app/', 'Cache-Control':'no-store'});
+    res.end();
+    return true;
+  }
+  if (!pathname.startsWith('/shipping-app/')) return false;
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch (_) { return false; }
+  const filePath = path.resolve(staticRoot, '.' + decoded);
+  if (!filePath.startsWith(path.resolve(staticRoot) + path.sep)) return false;
+  try {
+    const bytes = await fs.readFile(filePath);
+    const type = staticMime[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+    res.writeHead(200, {
+      'Content-Type':type,
+      'Content-Length':bytes.length,
+      'Cache-Control': type.startsWith('text/html') ? 'no-store' : 'public, max-age=300'
+    });
+    if (req.method === 'HEAD') res.end(); else res.end(bytes);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'EISDIR') return false;
+    throw error;
+  }
+}
 
 const server = http.createServer(async (req, res) => {
   const requestOrigin = req.headers.origin;
@@ -183,6 +218,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url,'http://shipping.local');
+    if (await serveStatic(req, res, url.pathname)) return;
     if (req.method==='GET' && url.pathname==='/healthz') {
       try {
         const result=await pool.query("SELECT current_database() AS database_name, EXISTS(SELECT 1 FROM information_schema.schemata WHERE schema_name='shipping') AS ready");
