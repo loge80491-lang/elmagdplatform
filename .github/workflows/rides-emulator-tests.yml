@@ -2,6 +2,11 @@ name: Elmagd Rides Emulator Tests
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "rides-backend/**"
+      - ".github/workflows/rides-emulator-tests.yml"
   push:
     branches: ["main"]
     paths:
