@@ -140,7 +140,21 @@ async function authenticate(req) {
   return result.rows[0];
 }
 
+const STAGING_WEB_ORIGIN = 'https://test.elmagdeg.com';
+
 const server = http.createServer(async (req, res) => {
+  const requestOrigin = req.headers.origin;
+  if (requestOrigin === STAGING_WEB_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', STAGING_WEB_ORIGIN);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, X-Application-Upload-Token');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') {
+    if (requestOrigin !== STAGING_WEB_ORIGIN) return json(res, 403, {error:'cors_origin_denied'});
+    return res.writeHead(204).end();
+  }
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Referrer-Policy','no-referrer');
