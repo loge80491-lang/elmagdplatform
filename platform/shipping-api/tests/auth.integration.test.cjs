@@ -460,12 +460,16 @@ async function main() {
     const adminDb2=new Client({connectionString:process.env.DATABASE_URL,ssl:false});
     const adminToken=crypto.randomBytes(32).toString('base64url');
     const adminTokenHash=crypto.createHmac('sha256','ci-shipping-session-pepper-32-characters-minimum').update(adminToken).digest('hex');
+    const adminPassword='CI-Shipping-Admin-Password-2026!';
+    const adminSalt=crypto.randomBytes(16);
+    const adminPasswordHash=['scrypt',adminSalt.toString('hex'),crypto.scryptSync(adminPassword,adminSalt,64).toString('hex')].join(String.fromCharCode(36));
     let adminId;
     try {
       await adminDb2.connect();
       await adminDb2.query("UPDATE shipping.operators SET status='pending' WHERE phone_e164=$1",[courierPhone]);
       adminId=(await adminDb2.query(
-        "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES('shipping_admin','CI Shipping Admin','+201099999999','ci-admin@example.test','test-hash','approved') RETURNING id"
+        "INSERT INTO shipping.operators(role,display_name,phone_e164,email,password_hash,status) VALUES('shipping_admin','CI Shipping Admin','+201099999999','ci-admin@example.test',$1,'approved') RETURNING id",
+        [adminPasswordHash]
       )).rows[0].id;
       await adminDb2.query(
         "INSERT INTO shipping.operator_sessions(operator_id,token_hash,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
@@ -480,15 +484,25 @@ async function main() {
         );
       }
     } finally { await adminDb2.end(); }
-    const adminOpenDisputes=await request('/v1/admin/disputes?status=open','GET',undefined,adminToken);
+    const adminPwaLogin=await request('/v1/auth/login','POST',{
+      identity:'+201099999999',password:adminPassword,device_label:'Shipping disputes admin PWA'
+    });
+    assert.equal(adminPwaLogin.status,200);
+    assert.equal(adminPwaLogin.body.actor.kind,'shipping_admin');
+    assert.equal(adminPwaLogin.body.actor.state,'approved');
+    assert.equal(adminPwaLogin.body.actor.display_name,'CI Shipping Admin');
+    assert.equal(adminPwaLogin.body.token,adminPwaLogin.body.session.token);
+    const adminPwaSession=await request('/v1/admin/disputes?status=open','GET',undefined,adminPwaLogin.body.token);
+    assert.equal(adminPwaSession.status,200);
+    const adminOpenDisputes=await request('/v1/admin/disputes?status=open','GET',undefined,adminPwaLogin.body.token);
     assert.equal(adminOpenDisputes.status,200);
     assert.ok(adminOpenDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
     const adminReviewDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
       status:'in_review',note:'Reviewing the delivery evidence.'
-    },adminToken);
+    },adminPwaLogin.body.token);
     assert.equal(adminReviewDispute.status,200);
     assert.equal(adminReviewDispute.body.dispute.status,'in_review');
-    const adminInReviewDisputes=await request('/v1/admin/disputes?status=in_review','GET',undefined,adminToken);
+    const adminInReviewDisputes=await request('/v1/admin/disputes?status=in_review','GET',undefined,adminPwaLogin.body.token);
     assert.ok(adminInReviewDisputes.body.disputes.some(item=>item.id===openedDispute.body.dispute.id));
     const adminResolveDispute=await request(`/v1/admin/disputes/${openedDispute.body.dispute.id}/review`,'POST',{
       status:'resolved',note:'Resolved after reviewing the evidence.'
@@ -508,7 +522,7 @@ async function main() {
     assert.equal(applicationDocuments.status,200);
     assert.equal(applicationDocuments.body.documents.length,3);
     const privateDocumentDownload=await fetch(base+`/v1/admin/partners/${pwaApplication.body.application.id}/documents/${uploadedPartnerDocuments[0].id}/file`,{
-      headers:{authorization:`Bearer ${adminToken}`}
+      headers:{authorization:`Bearer ${adminPwaLogin.body.token}`}
     });
     assert.equal(privateDocumentDownload.status,200);
     assert.equal(privateDocumentDownload.headers.get('cache-control'),'no-store');
@@ -548,7 +562,7 @@ async function main() {
 
     const badPassword=await request('/v1/auth/login','POST',{identifier:phone,password:'wrong-password'});
     assert.equal(badPassword.status,401);
-    console.log('Shipping API integration passed: registration, duplicate protection, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, customer dispute creation, private status lookup and duplicate protection, admin partner approval/suspension audit, logout revocation.');
+    console.log('Shipping API integration passed: registration, duplicate protection, PWA admin login/role contract, login, approval gates, legacy PWA shipment creation and replay safety, idempotent shipment creation, privacy-limited public tracking, replay safety, atomic courier assignment, state transitions, invalid-transition rejection, dispatch profile, eligible courier discovery, carrier quote request listing/offers, guest customer quote creation, private offer retrieval, atomic offer acceptance and replay safety, customer dispute creation, private status lookup and duplicate protection, admin partner approval/suspension audit, logout revocation.');
   } finally {
     child.kill('SIGTERM');
     await new Promise(resolve=>child.once('exit',resolve));

@@ -5,8 +5,8 @@ const config: CapacitorConfig = {
   appName: 'المجد للشحن',
   webDir: 'www',
   server: {
-    // Load the shipping app from the site root, with no route suffix.
-    url: 'https://elmagdeg.com/',
+    // Load the dedicated shipping PWA route, not the WordPress site root.
+    url: 'https://elmagdeg.com/shipping-app/',
     cleartext: false,
     allowNavigation: ['elmagdeg.com']
   },
