@@ -181,4 +181,4 @@ if (require.main === module) {
     .finally(() => pool.end());
 }
 
-module.exports = { processBatch, recipientsFor, storeWebhookConfig, deliverStoreEvent };
+module.exports = { processBatch, recipientsFor, storeWebhookConfig, deliverStoreEvent, close: () => pool.end() };
