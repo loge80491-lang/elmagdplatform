@@ -1,0 +1,84 @@
+name: Deploy Elmagd Rides Frontend (Staging)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elmagd-rides-hostinger-staging
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate isolated staging release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify staging Firebase configuration
+        run: |
+          node --input-type=module <<'NODE'
+          import { firebaseConfig } from "./rides-frontend/firebase-config.staging.js";
+          if (firebaseConfig.projectId !== "elmaged-staging-30153") {
+            throw new Error("Refusing release: Firebase project is not the approved rides staging project.");
+          }
+          if (!firebaseConfig.appId || !firebaseConfig.authDomain.endsWith(".firebaseapp.com")) {
+            throw new Error("Staging Firebase web configuration is incomplete.");
+          }
+          NODE
+
+      - name: Validate frontend JavaScript
+        run: |
+          node --input-type=module --check < rides-frontend/app.js
+          node --input-type=module --check < rides-frontend/admin/admin.js
+
+  deploy:
+    name: Upload frontend to isolated Hostinger staging directory
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: rides-staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require dedicated staging FTP settings
+        env:
+          HOSTINGER_FTP_SERVER: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          HOSTINGER_FTP_USERNAME: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          HOSTINGER_FTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          HOSTINGER_SERVER_DIR: ${{ vars.HOSTINGER_SERVER_DIR }}
+        run: |
+          test -n "$HOSTINGER_FTP_SERVER" || { echo "::error::Missing staging HOSTINGER_FTP_SERVER"; exit 1; }
+          test -n "$HOSTINGER_FTP_USERNAME" || { echo "::error::Missing staging HOSTINGER_FTP_USERNAME"; exit 1; }
+          test -n "$HOSTINGER_FTP_PASSWORD" || { echo "::error::Missing staging HOSTINGER_FTP_PASSWORD"; exit 1; }
+          test -n "$HOSTINGER_SERVER_DIR" || { echo "::error::Missing staging HOSTINGER_SERVER_DIR"; exit 1; }
+          case "$HOSTINGER_SERVER_DIR" in
+            *test.elmagdeg.com*|*/test/*) ;;
+            *) echo "::error::Refusing upload: staging directory must clearly identify test.elmagdeg.com or a /test/ path."; exit 1 ;;
+          esac
+
+      - name: Prepare staging-only Firebase config
+        run: |
+          cp rides-frontend/firebase-config.staging.js rides-frontend/firebase-config.js
+          node --input-type=module <<'NODE'
+          import { firebaseConfig } from "./rides-frontend/firebase-config.js";
+          if (firebaseConfig.projectId !== "elmaged-staging-30153") {
+            throw new Error("Refusing upload: frontend does not target the approved Firebase staging project.");
+          }
+          NODE
+
+      - name: Upload only the rides frontend to Hostinger staging
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          protocol: ftps
+          security: strict
+          local-dir: rides-frontend/
+          server-dir: ${{ vars.HOSTINGER_SERVER_DIR }}
+          dangerous-clean-slate: false
+          log-level: standard
