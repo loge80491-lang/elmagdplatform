@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+test('trip counterpart contact details are returned only from own trip query',()=>{assert.match(src,/mobility\/trips\/mine.*WHERE \$\{field\}=\$1/s);assert.match(src,/cp\.phone_e164/);assert.match(src,/cu\.phone_e164/);assert.match(src,/LEFT JOIN actors cp/);});
+test('open trip availability does not expose contact phone fields',()=>{const i=src.indexOf("path==='/v1/mobility/trips/available'");const block=src.slice(i,i+350);assert.doesNotMatch(block,/phone_e164/);});
+test('portal displays counterpart name and phone when available',()=>{assert.match(ui,/counterpart_name/);assert.match(ui,/counterpart_phone/);});

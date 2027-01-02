@@ -1,0 +1,47 @@
+name: Elmagd Platform CI
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: elmagd_test
+          POSTGRES_USER: elmagd
+          POSTGRES_PASSWORD: elmagd_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://elmagd:elmagd_ci_password@localhost:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd:elmagd_ci_password@localhost:5432/elmagd_test
+      JWT_SECRET: ci-only-secret-012345678901234567890123456789
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: 5432
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install API dependencies
+        working-directory: backend
+        run: npm install --ignore-scripts
+      - name: Apply PostgreSQL migrations
+        working-directory: backend
+        run: npm run migrate
+      - name: Consolidated release checks and PostgreSQL integration tests
+        working-directory: backend
+        run: npm run release-check
+      - name: Build container image
+        run: docker build -t elmagd-platform-api:ci ./backend

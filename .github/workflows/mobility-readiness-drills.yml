@@ -1,0 +1,159 @@
+name: Mobility readiness drills (bounded load + backup restore)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [ops/export-r90-source]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobility-readiness-drills-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bounded-load-and-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: elmagd_test
+          POSTGRES_PASSWORD: elmagd_test_password
+          POSTGRES_DB: elmagd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd_test -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd_test:elmagd_test_password@127.0.0.1:5432/elmagd_test
+      JWT_SECRET: ci-only-secret-012345678901234567890123456789
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: 127.0.0.1
+      MIGRATION_CONFIRM_PORT: "5432"
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+      PGPASSWORD: elmagd_test_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Apply migrations to disposable PostgreSQL
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm run migrate
+      - name: Run source checks and automated suite
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: |
+          npm run check
+          npm test
+          npm run release-check
+      - name: Start API on disposable CI database
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: |
+          set -euo pipefail
+          nohup node src/server.js > "$RUNNER_TEMP/elmagd-api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/elmagd-api.pid"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8080/health/ready >/dev/null; then
+              echo "API readiness endpoint is healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/elmagd-api.log"
+          exit 1
+      - name: Bounded readiness HTTP load smoke (12 workers, 20 seconds)
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        env:
+          READINESS_BASE_URL: http://127.0.0.1:8080
+          LOAD_CONCURRENCY: "12"
+          LOAD_DURATION_SECONDS: "20"
+        run: node scripts/readiness-load-smoke.js
+      - name: Stop API process
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/elmagd-api.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/elmagd-api.pid")" 2>/dev/null || true
+          fi
+      - name: Full disposable platform database backup and restore rehearsal
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_container="$(docker ps --filter 'ancestor=postgres:17' --format '{{.ID}}' | head -1)"
+          test -n "$pg_container"
+          docker exec -i "$pg_container" psql -U elmagd_test -d elmagd_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE ci_restore_probe(id integer PRIMARY KEY, marker text NOT NULL);
+          INSERT INTO ci_restore_probe VALUES (1, 'elmagd-full-schema-restore-check'), (2, 'second-row');
+          SQL
+          docker exec "$pg_container" createdb -U elmagd_test readiness_restore_target
+          archive="$RUNNER_TEMP/elmagd-platform-full.dump"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --format=custom --no-owner --no-acl > "$archive"
+          test -s "$archive"
+          sha256sum "$archive" | tee "$archive.sha256"
+          sha256sum --check "$archive.sha256"
+          docker exec -i "$pg_container" pg_restore --list < "$archive" >/dev/null
+          docker exec -i "$pg_container" pg_restore -U elmagd_test -d readiness_restore_target --no-owner --no-acl < "$archive"
+          source_migrations="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM elmagd_schema_migrations")"
+          restored_migrations="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM elmagd_schema_migrations")"
+          source_probe="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM ci_restore_probe WHERE marker IN ('elmagd-full-schema-restore-check','second-row')")"
+          restored_probe="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM ci_restore_probe WHERE marker IN ('elmagd-full-schema-restore-check','second-row')")"
+          source_tables="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          restored_tables="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          test "$source_migrations" = "$restored_migrations"
+          test "$source_probe" = "2"
+          test "$restored_probe" = "$source_probe"
+          test "$source_tables" = "$restored_tables"
+          # Compare the complete PostgreSQL schema definitions, not only table counts.
+          source_schema="$RUNNER_TEMP/elmagd-source-schema.sql"
+          restored_schema="$RUNNER_TEMP/elmagd-restored-schema.sql"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d elmagd_test --schema-only --no-owner --no-acl > "$source_schema"
+          docker exec "$pg_container" pg_dump -U elmagd_test -d readiness_restore_target --schema-only --no-owner --no-acl > "$restored_schema"
+          diff -u "$source_schema" "$restored_schema"
+          # Compare logical row contents in stable order; pg_dump row order is not guaranteed after restore.
+          # Compare row counts for every public base table after the restore.
+          table_list="$RUNNER_TEMP/elmagd-public-tables.txt"
+          docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$table_list"
+          while IFS= read -r table; do
+            [[ -n "$table" ]] || continue
+            # Escape embedded double quotes before interpolating catalog identifiers.
+            quoted_table="${table//\"/\"\"}"
+            source_count="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT count(*) FROM public.\"$quoted_table\"")"
+            restored_count="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT count(*) FROM public.\"$quoted_table\"")"
+            if [[ "$source_count" != "$restored_count" ]]; then
+              echo "Restore row-count mismatch for public.$table: source=$source_count restored=$restored_count" >&2
+              exit 1
+            fi
+            source_rows="$RUNNER_TEMP/elmagd-source-rows.txt"
+            restored_rows="$RUNNER_TEMP/elmagd-restored-rows.txt"
+            docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT row_to_json(t)::text FROM public.\"$quoted_table\" AS t ORDER BY row_to_json(t)::text" > "$source_rows"
+            docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT row_to_json(t)::text FROM public.\"$quoted_table\" AS t ORDER BY row_to_json(t)::text" > "$restored_rows"
+            if ! diff -u "$source_rows" "$restored_rows"; then
+              echo "Restore row-content mismatch for public.$table" >&2
+              exit 1
+            fi
+          done < "$table_list"
+          # Compare sequence state, including whether nextval has ever been called.
+          sequence_list="$RUNNER_TEMP/elmagd-public-sequences.txt"
+          docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT sequencename FROM pg_sequences WHERE schemaname='public' ORDER BY sequencename" > "$sequence_list"
+          while IFS= read -r sequence; do
+            [[ -n "$sequence" ]] || continue
+            quoted_sequence="${sequence//\"/\"\"}"
+            source_state="$(docker exec "$pg_container" psql -U elmagd_test -d elmagd_test -Atc "SELECT last_value || ':' || is_called FROM public.\"$quoted_sequence\"")"
+            restored_state="$(docker exec "$pg_container" psql -U elmagd_test -d readiness_restore_target -Atc "SELECT last_value || ':' || is_called FROM public.\"$quoted_sequence\"")"
+            if [[ "$source_state" != "$restored_state" ]]; then
+              echo "Restore sequence mismatch for public.$sequence: source=$source_state restored=$restored_state" >&2
+              exit 1
+            fi
+          done < "$sequence_list"
+          echo "Full disposable platform restore passed: migrations=$restored_migrations tables=$restored_tables probe_rows=$restored_probe; schema, table row counts, and sequence states match"

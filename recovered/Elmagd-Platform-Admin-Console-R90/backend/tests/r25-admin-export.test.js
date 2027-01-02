@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/admin-live.js'),'utf8');
+test('ledger and event endpoints require admin and bound result sizes',()=>{assert.match(src,/admin\/commission-ledger.*needAuth\(req,res,\['admin'\]\)/s);assert.match(src,/admin\/events.*needAuth\(req,res,\['admin'\]\)/s);assert.match(src,/Math\.min\(200/);});
+test('commission ledger endpoint supports validated service filtering and paging',()=>{assert.match(src,/invalid_service_code/);assert.match(src,/LIMIT \$2 OFFSET \$3/);assert.match(src,/settlement_state/);});
+test('admin UI displays events and exports commission CSV',()=>{assert.match(ui,/admin\/commission-ledger/);assert.match(ui,/admin\/events/);assert.match(ui,/text\/csv/);});

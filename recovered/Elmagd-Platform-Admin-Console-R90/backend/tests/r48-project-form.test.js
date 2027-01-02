@@ -1,0 +1,3 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ui=fs.readFileSync(require('node:path').join(__dirname,'../public/portal.js'),'utf8');
+test('project request form uses structured service and category selectors',()=>{assert.match(ui,/type:'select'/);assert.match(ui,/value:'engineering'/);assert.match(ui,/value:'construction'/);assert.match(ui,/value:'supply'/);});
+test('project categories change with the selected service group',()=>{assert.match(ui,/const options=\{engineering:/);assert.match(ui,/construction:\[\['general_construction'/);assert.match(ui,/supply:\[\['materials_supply'/);assert.match(ui,/group\.addEventListener\('change',update\)/);});

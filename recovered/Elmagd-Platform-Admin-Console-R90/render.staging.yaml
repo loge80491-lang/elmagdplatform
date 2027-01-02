@@ -1,0 +1,22 @@
+# Isolated staging API only. Uses the dedicated Neon staging branch; never points to production.
+services:
+  - type: web
+    name: elmagd-platform-api-staging
+    runtime: node
+    plan: free
+    rootDir: recovered/Elmagd-Platform-Admin-Console-R90/backend
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health/ready
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PGSSLMODE
+        value: require
+      - key: OSRM_BASE_URL
+        sync: false

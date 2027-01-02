@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const src=fs.readFileSync(path.join(root,'src/server.js'),'utf8');const ui=fs.readFileSync(path.join(root,'public/portal.js'),'utf8');
+test('merchant courier list is authenticated and role-scoped',()=>{assert.match(src,/merchant\/couriers\/approved.*needAuth\(req,res,\['merchant'\]\)/s);});
+test('order assignment verifies merchant ownership, ready state, and approved courier',()=>{assert.match(src,/s\.merchant_id=\$2 AND o\.state='ready' AND o\.courier_id IS NULL/);assert.match(src,/x\.kind='courier' AND x\.state='approved'/);assert.match(src,/order\.courier_assigned/);});
+test('merchant portal exposes order assignment form and courier suggestions',()=>{assert.match(ui,/assign-order/);assert.match(ui,/merchant\/couriers\/approved/);assert.match(ui,/merchantOrders/);});

@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..','..');const src=fs.readFileSync(path.join(root,'backend/src/server.js'),'utf8');const compose=fs.readFileSync(path.join(root,'docker-compose.yml'),'utf8');
+test('server exposes liveness and readiness checks',()=>{assert.match(src,/health\/live/);assert.match(src,/health\/ready/);});
+test('HTTP timeouts and graceful shutdown are configured',()=>{for(const v of ['requestTimeout=15000','headersTimeout=10000','keepAliveTimeout=5000','timeout=30000','maxRequestsPerSocket=1000'])assert.ok(src.includes(v));assert.match(src,/process\.on\('SIGINT',shutdown\)/);});
+test('container healthcheck uses database readiness',()=>{assert.match(compose,/health\/ready/);});

@@ -1,0 +1,125 @@
+name: R90 recovered source validation
+# Re-run source validation when backend cancellation regression tests change.
+# Include customer cancellation live-location cleanup regression.
+# Include API-level cancellation location privacy integration coverage.
+# Validate the corrected cancellation event assertion.
+# Validate create-only initial administrator provisioning.
+# Include admin suspension/reactivation token-revocation regression.
+# Keep downstream integration checks on the newly issued customer session.
+# Include actionable API error-code diagnostics for account-state regression.
+# Validate explicit enum casts in administrative account-state SQL.
+# Align all account-state and captain-approval guards with enum-cast SQL.
+on:
+  push:
+    branches:
+      - ops/export-r90-source
+    paths:
+      - "recovered/Elmagd-Platform-Admin-Console-R90/backend/**"
+      - ".github/workflows/r90-recovered-validation.yml"
+  pull_request:
+    paths:
+      - "recovered/Elmagd-Platform-Admin-Console-R90/backend/**"
+      - ".github/workflows/r90-recovered-validation.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: elmagd_test
+          POSTGRES_USER: elmagd
+          POSTGRES_PASSWORD: elmagd_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elmagd -d elmagd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://elmagd:elmagd_ci_password@localhost:5432/elmagd_test
+      TEST_DATABASE_URL: postgresql://elmagd:elmagd_ci_password@localhost:5432/elmagd_test
+      JWT_SECRET: ci-only-secret-012345678901234567890123456789
+      PGSSLMODE: disable
+      MIGRATION_CONFIRM_HOST: localhost
+      MIGRATION_CONFIRM_PORT: 5432
+      MIGRATION_CONFIRM_DATABASE: elmagd_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm install --ignore-scripts
+      - name: Apply PostgreSQL test schema (keep private-document migration gated)
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
+          for migration in \
+            002_atomic_workflows.sql \
+            003_api_foundation.sql \
+            004_operations_and_audit.sql \
+            005_mobility_lifecycle.sql \
+            006_marketplace_catalog.sql \
+            007_mobility_location.sql \
+            008_platform_projects.sql \
+            009_append_only_audit.sql \
+            010_actor_token_version.sql \
+            011_trip_location_retention.sql \
+            012_project_quotes.sql \
+            013_shared_rate_limits.sql \
+            014_mobility_captain_presence.sql \
+            015_mobility_nearest_dispatch.sql \
+            016_mobility_route_fares.sql \
+            017_mobility_pickup_code.sql \
+            018_mobility_cash_ratings.sql \
+            019_mobility_cancellation_incidents.sql \
+            021_mobility_accept_lock_order.sql \
+            022_mobility_accept_requires_online_captain.sql \
+            023_mobility_accept_requires_fresh_presence.sql \
+            024_mobility_accept_serializes_captain_assignments.sql \
+            025_mobility_admin_suspension_guard.sql; do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const { Pool } = require('pg');
+          const files = [
+            'schema.sql',
+            '002_atomic_workflows.sql','003_api_foundation.sql','004_operations_and_audit.sql',
+            '005_mobility_lifecycle.sql','006_marketplace_catalog.sql','007_mobility_location.sql',
+            '008_platform_projects.sql','009_append_only_audit.sql','010_actor_token_version.sql',
+            '011_trip_location_retention.sql','012_project_quotes.sql','013_shared_rate_limits.sql',
+            '014_mobility_captain_presence.sql','015_mobility_nearest_dispatch.sql','016_mobility_route_fares.sql',
+            '017_mobility_pickup_code.sql','018_mobility_cash_ratings.sql','019_mobility_cancellation_incidents.sql',
+            '021_mobility_accept_lock_order.sql','022_mobility_accept_requires_online_captain.sql',
+            '023_mobility_accept_requires_fresh_presence.sql','024_mobility_accept_serializes_captain_assignments.sql','025_mobility_admin_suspension_guard.sql'
+          ];
+          (async () => {
+            const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+            try {
+              await pool.query(`CREATE TABLE IF NOT EXISTS elmagd_schema_migrations(
+                file_name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()
+              )`);
+              for (const file of files) {
+                const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+                await pool.query('INSERT INTO elmagd_schema_migrations(file_name,sha256) VALUES($1,$2)', [file, sha]);
+              }
+            } finally { await pool.end(); }
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+      - name: Syntax and unit tests
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: npm run check && npm test
+      - name: PostgreSQL release checks
+        working-directory: recovered/Elmagd-Platform-Admin-Console-R90/backend
+        run: env -u TEST_DATABASE_URL npm run release-check
+      - name: Build API container
+        run: docker build -t elmagd-platform-api:r90-recovered recovered/Elmagd-Platform-Admin-Console-R90/backend

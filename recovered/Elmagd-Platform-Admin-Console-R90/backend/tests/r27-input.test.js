@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const src=fs.readFileSync(require('node:path').join(__dirname,'../src/server.js'),'utf8');
+test('request body size is measured in bytes and JSON objects are enforced',()=>{assert.match(src,/size\+=part\.length/);assert.match(src,/size>65536/);assert.match(src,/json_object_required/);});
+test('duplicate cart product lines are aggregated before stock checks',()=>{assert.match(src,/const quantities=new Map\(\)/);assert.match(src,/const normalized=\[\.\.\.quantities\.entries\(\)\]/);assert.match(src,/subtotalCents\+=unitCents\*item\.quantity/);});
+test('monetary inputs are bounded to numeric database precision',()=>{assert.match(src,/price>9999999999\.99/);assert.match(src,/fee>9999999999\.99/);assert.match(src,/cod>9999999999\.99/);});
