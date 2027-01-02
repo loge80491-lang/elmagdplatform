@@ -1,4 +1,4 @@
-name: Deploy Elmagd Rides Backend (Staging)
+name: Deploy Elmagd Rides Firestore Rules (Staging)
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: elmagd-rides-staging-backend
+  group: elmagd-rides-staging-firestore-rules
   cancel-in-progress: false
 
 jobs:
-  deploy-staging:
-    name: Deploy rules and Functions to isolated Firebase staging
+  deploy-staging-rules:
+    name: Deploy Firestore rules to isolated Firebase staging
     runs-on: ubuntu-latest
     env:
       FIREBASE_STAGING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT }}
@@ -24,7 +24,7 @@ jobs:
       - name: Verify isolated rides staging credentials
         run: |
           test -n "$ELMAGD_RIDES_STAGING_PROJECT_ID" || {
-            echo "::error::Missing repository variable ELMAGD_RIDES_STAGING_PROJECT_ID. Provision a dedicated rides staging Firebase project first. No deployment was attempted."
+            echo "::error::Missing repository variable ELMAGD_RIDES_STAGING_PROJECT_ID. No deployment was attempted."
             exit 1
           }
           test "$ELMAGD_RIDES_STAGING_PROJECT_ID" = "elmaged-staging-30153" || {
@@ -51,19 +51,15 @@ jobs:
           printf '%s' "$FIREBASE_STAGING_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-staging-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-staging-service-account.json" >> "$GITHUB_ENV"
 
-      - name: Install backend dependencies
+      - name: Install Firebase CLI dependencies
         working-directory: rides-backend/functions
         run: npm install --no-audit --no-fund
 
-      - name: Build Cloud Functions
-        working-directory: rides-backend/functions
-        run: npm run build
-
-      - name: Verify Firebase target and deploy only isolated staging rules and Functions
+      - name: Verify target and deploy Firestore rules only
         working-directory: rides-backend
         run: |
           node -e 'const a=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(a.project_id!==process.env.ELMAGD_RIDES_STAGING_PROJECT_ID) process.exit(1)'
-          ./functions/node_modules/.bin/firebase deploy --only firestore:rules,functions --project "$ELMAGD_RIDES_STAGING_PROJECT_ID" --non-interactive
+          ./functions/node_modules/.bin/firebase deploy --only firestore:rules --project "$ELMAGD_RIDES_STAGING_PROJECT_ID" --non-interactive
 
       - name: Remove temporary credentials
         if: always()
