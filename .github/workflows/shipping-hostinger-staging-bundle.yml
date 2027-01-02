@@ -7,6 +7,9 @@ on:
     paths:
       - "platform/backend/public/shipping-app/**"
       - ".github/workflows/shipping-hostinger-staging-bundle.yml"
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
