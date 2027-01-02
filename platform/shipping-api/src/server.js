@@ -29,6 +29,28 @@ const pool = new Pool({
   application_name: 'elmagd-shipping-api'
 });
 
+// The staging plan has a single application service, so supervise the durable
+// outbox worker in-process rather than provisioning a second Railway service.
+const {processBatch: processOutboxBatch, close: closeOutboxPool} = require('../scripts/outbox-worker');
+let outboxRunning = false;
+let outboxLastRunAt = null;
+let outboxLastError = null;
+const outboxTimer = setInterval(async () => {
+  if (outboxRunning) return;
+  outboxRunning = true;
+  try {
+    await processOutboxBatch();
+    outboxLastRunAt = new Date().toISOString();
+    outboxLastError = null;
+  } catch (error) {
+    outboxLastError = String(error.message || error).slice(0, 300);
+    process.stderr.write('Shipping outbox worker error: ' + outboxLastError + '\\n');
+  } finally {
+    outboxRunning = false;
+  }
+}, 2000);
+outboxTimer.unref();
+
 const json = (res, status, body) => {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'});
   res.end(JSON.stringify(body));
@@ -164,7 +186,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method==='GET' && url.pathname==='/healthz') {
       try {
         const result=await pool.query("SELECT current_database() AS database_name, EXISTS(SELECT 1 FROM information_schema.schemata WHERE schema_name='shipping') AS ready");
-        return json(res,result.rows[0].ready?200:503,{ok:!!result.rows[0].ready,service:'shipping-api'});
+        if (!result.rows[0].ready) return json(res,503,{ok:false,service:'shipping-api'});
+        const queue=await pool.query("SELECT count(*) FILTER (WHERE delivered_at IS NULL AND dead_letter_at IS NULL)::int AS pending, count(*) FILTER (WHERE dead_letter_at IS NOT NULL)::int AS dead_letter FROM shipping.integration_outbox");
+        return json(res,200,{ok:true,service:'shipping-api',outbox:{supervised:true,lastRunAt:outboxLastRunAt,lastError:outboxLastError,pending:queue.rows[0].pending,deadLetter:queue.rows[0].dead_letter}});
       } catch (_) { return json(res,503,{ok:false,service:'shipping-api',reason:'database_unavailable'}); }
     }
 
@@ -1416,7 +1440,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port,'0.0.0.0',()=>process.stdout.write(`Shipping API listening on port ${port}\\n`));
 async function shutdown() {
-  server.close(async()=>{await pool.end();process.exit(0);});
+  clearInterval(outboxTimer);
+  server.close(async()=>{await closeOutboxPool();await pool.end();process.exit(0);});
   setTimeout(()=>process.exit(1),10000).unref();
 }
 process.on('SIGTERM',shutdown);
