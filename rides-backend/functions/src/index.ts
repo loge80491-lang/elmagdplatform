@@ -87,7 +87,7 @@ export const acceptTrip = onCall(async r=>{
     }
     if(t.data()?.state!=="requested"||t.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.verificationStatus!=="verified"||c.data()?.availability!=="online")
+    if(!c.exists||c.data()?.role!=="captain"||c.data()?.blocked===true||c.data()?.availability!=="online")
       throw new HttpsError("permission-denied","الكابتن غير معتمد أو غير متاح");
     const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
     if(!presence.exists||!presenceData||!pointOk(presenceData.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
@@ -119,9 +119,10 @@ export const advanceTrip = onCall(async r=>{
     if(!t.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     const d=t.data()!, state=d.state as State;
     if(d.customerId!==actor&&d.captainId!==actor) throw new HttpsError("permission-denied","ليست رحلتك");
+    if(d.captainId===actor&&captainAccount.data()?.blocked===true) throw new HttpsError("permission-denied","حساب الكابتن موقوف إداريًا");
     if(d.customerId===actor&&(!customerAccount.exists||customerAccount.data()?.role!=="customer"||customerAccount.data()?.blocked===true))
       throw new HttpsError("permission-denied","حساب العميل غير مؤهل لتنفيذ الإجراء");
-    if(d.captainId===actor&&(!captainAccount.exists||captainAccount.data()?.role!=="captain"||captainAccount.data()?.verificationStatus!=="verified"||captainAccount.data()?.blocked===true))
+    if(d.captainId===actor&&(!captainAccount.exists||captainAccount.data()?.role!=="captain"||captainAccount.data()?.blocked===true))
       throw new HttpsError("permission-denied","حساب الكابتن غير مؤهل لتنفيذ الإجراء");
     if(e.exists) {
       if(e.data()?.actorId!==actor||e.data()?.to!==nextState)
@@ -170,7 +171,7 @@ export const updateCaptainLocation = onCall(async r=>{
       tx.get(db.collection("captains").doc(captainId))
     ]);
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.verificationStatus!=="verified"||captain.data()?.blocked===true)
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true)
       throw new HttpsError("permission-denied","تحديث الموقع متاح للكابتن المعتمد وغير المحظور فقط");
     const d=trip.data()!;
     if(d.captainId!==captainId)
@@ -189,21 +190,24 @@ export const updateCaptainLocation = onCall(async r=>{
 /** A captain may request access, but only a trusted administrator may verify or enable the account. */
 export const requestCaptainAccess = onCall(async r=>{
   const captainId=uid(r), displayName=String(r.data?.displayName??"").trim();
+  const adminRecord=await db.collection("adminUsers").doc(captainId).get();
+  if(adminRecord.exists) throw new HttpsError("permission-denied","حساب الإدارة لا يمكن استخدامه ككابتن");
   if(displayName.length<2||displayName.length>100)
     throw new HttpsError("invalid-argument","الاسم مطلوب وبطول صحيح");
   const ref=db.collection("captains").doc(captainId);
   const userRef=db.collection("users").doc(captainId);
-  let status="pending";
+  let status="active";
   await db.runTransaction(async tx=>{
     const [snap,user]=await Promise.all([tx.get(ref),tx.get(userRef)]);
     if(user.exists) throw new HttpsError("failed-precondition","حساب العميل لا يمكن تحويله إلى كابتن");
     if(snap.exists){
       const d=snap.data()!;
-      status=String(d.verificationStatus??"pending");
-      if(status==="verified") return;
+      status=String(d.verificationStatus??"active");
+      if(d.blocked===true) throw new HttpsError("permission-denied","حساب الكابتن موقوف إداريًا");
+      if(status==="active") return;
       tx.update(ref,{displayName,updatedAt:FieldValue.serverTimestamp()});
     } else {
-      tx.create(ref,{displayName,role:"captain",verificationStatus:"pending",availability:"offline",createdAt:FieldValue.serverTimestamp()});
+      tx.create(ref,{displayName,role:"captain",verificationStatus:"active",availability:"offline",createdAt:FieldValue.serverTimestamp()});
     }
   });
   return {verificationStatus:status};
@@ -244,7 +248,7 @@ export const setCaptainAvailability = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
-    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.blocked===true||snap.data()?.verificationStatus!=="verified")
+    if(!snap.exists||snap.data()?.role!=="captain"||snap.data()?.blocked===true)
       throw new HttpsError("permission-denied","اعتماد الكابتن مطلوب قبل تفعيل الإتاحة");
     tx.update(ref,{availability,updatedAt:FieldValue.serverTimestamp()});
   });
@@ -260,7 +264,7 @@ export const updateCaptainPresence = onCall(async r=>{
   const ref=db.collection("captains").doc(captainId);
   await db.runTransaction(async tx=>{
     const captain=await tx.get(ref), d=captain.data();
-    if(!captain.exists||d?.role!=="captain"||d?.verificationStatus!=="verified"||d?.availability!=="online"||d?.blocked===true)
+    if(!captain.exists||d?.role!=="captain"||d?.availability!=="online"||d?.blocked===true)
       throw new HttpsError("permission-denied","يجب أن يكون الكابتن معتمدًا ومتصلًا وغير محظور");
     tx.set(db.collection("captainPresence").doc(captainId),{
       captainId,location:{lat:location.lat,lng:location.lng},
@@ -278,7 +282,7 @@ export const listNearbyTrips = onCall(async r=>{
     db.collection("captainPresence").doc(captainId).get()
   ]);
   const c=captain.data(), p=presence.data();
-  if(!captain.exists||c?.role!=="captain"||c?.verificationStatus!=="verified"||c?.availability!=="online"||c?.blocked===true)
+  if(!captain.exists||c?.role!=="captain"||c?.availability!=="online"||c?.blocked===true)
     throw new HttpsError("permission-denied","استقبال الرحلات متاح للكابتن المعتمد والمتصل فقط");
   const updated=p?.updatedAt?.toMillis?.()??0;
   if(!presence.exists||!p||!pointOk(p.location)||!updated||Date.now()-updated>90_000||Date.now()<updated)
@@ -324,7 +328,7 @@ export const offerPrice = onCall(async r => {
     if(!trip.exists) throw new HttpsError("not-found","الرحلة غير موجودة");
     if(trip.data()?.state!=="requested"||trip.data()?.captainId)
       throw new HttpsError("failed-precondition","الرحلة لم تعد متاحة");
-    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
+    if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true||captain.data()?.availability!=="online")
       throw new HttpsError("permission-denied","تقديم العروض متاح للكباتن المعتمدين والمتصلين فقط");
     const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
     if(!presence.exists||!presenceData||!pointOk(presenceData.location)||!presenceAt||Date.now()-presenceAt>90_000||Date.now()<presenceAt
@@ -371,7 +375,7 @@ export const respondToOffer = onCall(async r => {
       return;
     }
     if(!captain.exists||captain.data()?.role!=="captain"||captain.data()?.blocked===true
-      ||captain.data()?.verificationStatus!=="verified"||captain.data()?.availability!=="online")
+      ||captain.data()?.availability!=="online")
       throw new HttpsError("failed-precondition","حساب الكابتن لم يعد معتمدًا أو متصلًا أو تم حظره");
     const presenceData=presence.data(), presenceAt=presenceData?.updatedAt?.toMillis?.()??0;
     if(!presence.exists||!presenceData||!pointOk(presenceData.location)||!presenceAt
@@ -416,7 +420,7 @@ export const getTripContacts = onCall(async r => {
   if(!["accepted","arrived","started"].includes(d.state)||(d.customerId!==actor&&d.captainId!==actor))
     throw new HttpsError("permission-denied","بيانات التواصل متاحة لطرفي الرحلة بعد القبول فقط");
   const [customer,captain]=await Promise.all([db.collection("users").doc(d.customerId).get(),db.collection("captains").doc(d.captainId).get()]);
-  if(!customer.exists||customer.data()?.blocked===true||!captain.exists||captain.data()?.blocked===true||captain.data()?.verificationStatus!=="verified")
+  if(!customer.exists||customer.data()?.blocked===true||!captain.exists||captain.data()?.blocked===true)
     throw new HttpsError("permission-denied","بيانات التواصل غير متاحة لحساب موقوف أو غير معتمد");
   const clean=(v:any)=>({name:String(v?.displayName??"").slice(0,100),phone:String(v?.phone??"")});
   return {customer:clean(customer.data()),captain:clean(captain.data())};

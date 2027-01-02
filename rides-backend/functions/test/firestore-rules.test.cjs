@@ -37,8 +37,8 @@ test("Firestore rules enforce participant privacy and server-only trip writes", 
   await assertFails(setDoc(doc(customer,"users","someone-else"),{displayName:"Imposter",role:"customer",createdAt:new Date()}));
   const newCaptainId="privacy-new-captain";
   const newCaptain=env.authenticatedContext(newCaptainId).firestore();
-  await assertSucceeds(setDoc(doc(newCaptain,"captains",newCaptainId),{displayName:"Self registered",role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()}));
-  await assertFails(setDoc(doc(stranger,"captains","someone-else"),{displayName:"Imposter",role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()}));
+  await assertSucceeds(setDoc(doc(newCaptain,"captains",newCaptainId),{displayName:"Self registered",role:"captain",verificationStatus:"active",availability:"offline",createdAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(stranger,"captains","someone-else"),{displayName:"Imposter",role:"captain",verificationStatus:"active",availability:"offline",createdAt:serverTimestamp()}));
   const selfApproving=env.authenticatedContext("self-approved-captain").firestore();
   await assertFails(setDoc(doc(selfApproving,"captains","self-approved-captain"),{displayName:"Self approved",role:"captain",verificationStatus:"verified",availability:"online",createdAt:serverTimestamp()}));
   await assertFails(updateDoc(doc(customer,"users","privacy-customer-1"),{role:"captain"}));
@@ -123,7 +123,7 @@ test("Firestore rules keep trip acceptance server-authoritative, including for v
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();
   await setDoc(doc(db,"users",customerId),{role:"customer"});
   await setDoc(doc(db,"captains",captainId),{role:"captain",verificationStatus:"verified",availability:"online"});
-  await setDoc(doc(db,"captains","unverified-accept"),{role:"captain",verificationStatus:"pending",availability:"online"});
+  await setDoc(doc(db,"captains","registered-accept"),{role:"captain",verificationStatus:"active",availability:"online"});
   await setDoc(doc(db,"trips",tripId),{customerId,captainId:null,state:"requested",requestedAt:new Date()});
   await setDoc(doc(db,"tripLocations",tripId),{customerId,captainId:null,createdAt:new Date()});
  });
@@ -138,7 +138,7 @@ test("Firestore rules keep trip acceptance server-authoritative, including for v
   const adminDb=ctx.firestore();
   assert.equal((await getDoc(doc(adminDb,"trips",tripId))).data().captainId,null);
  });
- const bad=env.authenticatedContext("unverified-accept").firestore();
+ const bad=env.authenticatedContext("registered-accept").firestore();
  await assertFails(updateDoc(doc(bad,"trips",tripId),{captainId:"unverified-accept",state:"accepted",acceptedAt:serverTimestamp()}));
 });
 test("Firestore rules block suspended captains from direct trip acceptance and offer creation", async()=>{

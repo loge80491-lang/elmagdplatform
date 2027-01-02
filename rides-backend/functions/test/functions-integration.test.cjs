@@ -31,8 +31,8 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   await assert.rejects(customer.call("respondToOffer",{tripId:"x",captainId:"y",decision:"reject",requestId:id("short-offer-id")}),
     e => e.code === "functions/invalid-argument");
   await adminDb.collection("users").doc(customer.uid).set({displayName:"Test Customer",role:"customer"});
-  await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"verified",availability:"online"});
-  await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"verified",availability:"online"});
+  await adminDb.collection("captains").doc(captainA.uid).set({displayName:"Captain A",role:"captain",verificationStatus:"active",availability:"online"});
+  await adminDb.collection("captains").doc(captainB.uid).set({displayName:"Captain B",role:"captain",verificationStatus:"active",availability:"online"});
   await customer.call("saveContactPhone",{phone:"201000000001"});
   await captainA.call("saveContactPhone",{phone:"201000000002"});
   await captainB.call("saveContactPhone",{phone:"201000000003"});
@@ -47,7 +47,7 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal(created.data.tripId,tripId);
   const nearbyA=await captainA.call("listNearbyTrips",{});
   const nearbyTrip=nearbyA.data.trips.find(t=>t.id===tripId);
-  assert.ok(nearbyTrip,"nearby dispatch returns the trip to a nearby verified captain");
+  assert.ok(nearbyTrip,"nearby dispatch returns the trip to a nearby registered captain");
   assert.equal("destination" in nearbyTrip,false,"pre-selection dispatch must not disclose destination coordinates");
   assert.equal("customerId" in nearbyTrip,false,"pre-selection dispatch must not disclose customer identity");
   assert.equal("pickup" in nearbyTrip,true,"minimal dispatch retains pickup needed for a captain price offer");
@@ -153,9 +153,10 @@ test("callable integration: registration, atomic acceptance, GPS, lifecycle, far
   assert.equal((await adminDb.collection("tripLocations").doc(cancelId).get()).exists,false);
 
   const captainRequest=await makeActor("new-captain");
-  const pending=await captainRequest.call("requestCaptainAccess",{displayName:"Pending Captain"});
-  assert.equal(pending.data.verificationStatus,"pending");
-  await assert.rejects(captainRequest.call("setCaptainAvailability",{availability:"online"}));
+  const pending=await captainRequest.call("requestCaptainAccess",{displayName:"New Captain"});
+  assert.equal(pending.data.verificationStatus,"active");
+  await captainRequest.call("setCaptainAvailability",{availability:"online"});
+  assert.equal((await adminDb.collection("captains").doc(captainRequest.uid).get()).data().availability,"online");
   const blockedCustomer=await makeActor("blocked-customer");
   await adminDb.collection("users").doc(blockedCustomer.uid).set({displayName:"Blocked Customer",role:"customer",blocked:true});
   await assert.rejects(blockedCustomer.call("createTrip",{pickup,destination,requestId:id("blocked-create")}));
@@ -177,7 +178,7 @@ test("admin integration: approval, blocking, commission, wallet idempotency and 
   const customer = await makeActor("customer-to-block");
   await adminDb.collection("captains").doc(captain.uid).set({
     displayName:"Pending Test Captain", role:"captain",
-    verificationStatus:"pending", availability:"online"
+    verificationStatus:"active", availability:"online"
   });
   await adminDb.collection("users").doc(customer.uid).set({
     displayName:"Test Customer", role:"customer"

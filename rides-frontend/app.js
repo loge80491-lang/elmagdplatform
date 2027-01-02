@@ -186,7 +186,7 @@ async function handleAuth(mode,btn){
    profilePlan=resolveLoginProfile({userProfile:snap.exists()?snap.data():null,captainProfile:captainSnap.exists()?captainSnap.data():null,selectedRole:role});
   }else if(profilePlan.action==="create-captain"){
    const recoveredName=name||u.displayName||email.split("@")[0]||"كابتن";
-   await setDoc(doc(db,"captains",u.uid),{displayName:recoveredName,role:"captain",verificationStatus:"pending",availability:"offline",createdAt:serverTimestamp()});
+   await setDoc(doc(db,"captains",u.uid),{displayName:recoveredName,role:"captain",verificationStatus:"active",availability:"offline",createdAt:serverTimestamp()});
    ({userSnap:snap,captainSnap}=await readProfileDocuments(u.uid));
    profilePlan=resolveLoginProfile({userProfile:snap.exists()?snap.data():null,captainProfile:captainSnap.exists()?captainSnap.data():null,selectedRole:role});
   }
@@ -405,7 +405,7 @@ async function hydrateUser(u){
   if(!profile){show("auth",true);show("app",false);msg("authMessage","تم تسجيل الدخول، لكن ملف الحساب غير مكتمل. اختر «تسجيل الدخول» لإصلاح الملف تلقائيًا، أو تواصل مع الإدارة إذا كان الحساب لكابتن.");return;}
   show("auth",false);show("app",true);msg("welcome","مرحبًا "+(profile.displayName||u.email)+(phoneSaveWarning?" — تعذر حفظ رقم واتساب؛ يمكنك إعادة إدخاله لاحقًا.":""));
   if(profile.role==="customer"){show("customerBox",true);initRequestMap();setTimeout(()=>requestMap.invalidateSize(),150);show("captainBox",false);msg("accountState","حساب عميل");}
-  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");if(profile.verificationStatus!=="verified"){msg("captainStatus","حسابك قيد مراجعة الإدارة. لن تظهر الرحلات قبل اعتمادك.");$("captainOnline").disabled=true;return;}$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — جارٍ تحديد موقعك لاستقبال الرحلات القريبة");startCaptainPresenceWatch();subscribeCaptainTrips();}else{stopCaptainPresenceWatch();msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
+  else {show("customerBox",false);show("captainBox",true);msg("accountState","حساب كابتن");$("captainOnline").disabled=false;$("captainOnline").textContent=profile.availability==="online"?"إيقاف استقبال الرحلات":"تفعيل استقبال الرحلات";if(profile.availability==="online"){msg("captainStatus","متصل — جارٍ تحديد موقعك لاستقبال الرحلات القريبة");startCaptainPresenceWatch();subscribeCaptainTrips();}else{stopCaptainPresenceWatch();msg("captainStatus","غير متصل — فعّل استقبال الرحلات عند الاستعداد.");}}
   const field=profile.role==="customer"?"customerId":"captainId";
   const q=query(collection(db,"trips"),where(field,"==",u.uid),orderBy("requestedAt","desc"));
   if(stopOwnTrips)stopOwnTrips();stopOwnTrips=onSnapshot(q,s=>{const d=s.docs[0];if(d)loadTrip(d.id);});
