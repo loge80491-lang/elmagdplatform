@@ -30,8 +30,11 @@ test("Firestore-native admin identity is bound to UID and authenticated email", 
   const admin = env.authenticatedContext("admin-uid", { email: "loge80491@gmail.com" }).firestore();
   const spoofedEmail = env.authenticatedContext("admin-uid", { email: "attacker@example.com" }).firestore();
   const ordinary = env.authenticatedContext("ordinary-uid", { email: "ordinary@example.com" }).firestore();
+  // Firestore rules allow each signed-in user to read only their own admin record.
+  // The app must still validate role, enabled, and email after reading it.
   await assertSucceeds(getDoc(doc(admin, "adminUsers", "admin-uid")));
-  await assertFails(getDoc(doc(spoofedEmail, "adminUsers", "admin-uid")));
+  await assertSucceeds(getDoc(doc(spoofedEmail, "adminUsers", "admin-uid")));
+  await assertSucceeds(getDoc(doc(ordinary, "adminUsers", "ordinary-uid")));
   await assertFails(getDoc(doc(ordinary, "adminUsers", "admin-uid")));
   await assertFails(setDoc(doc(ordinary, "adminUsers", "ordinary-uid"), {
     email: "ordinary@example.com", role: "admin", enabled: true

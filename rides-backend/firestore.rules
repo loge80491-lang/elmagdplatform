@@ -253,7 +253,7 @@ service cloud.firestore {
 
     // Admin bootstrap records are provisioned only in Firebase Console.
     match /adminUsers/{uid} {
-      allow read: if isAdmin() && request.auth.uid == uid;
+      allow read: if signedIn() && request.auth.uid == uid;
       allow create, update, delete: if false;
     }
     match /adminSettings/{settingId} {
